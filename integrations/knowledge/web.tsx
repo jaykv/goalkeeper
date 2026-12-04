@@ -1,14 +1,17 @@
 import { Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
+import { defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 import type { Note } from './server.ts';
 
 function Knowledge() {
-  const notes = useApi<Note[]>('/knowledge');
+  const found = useApi<Note[]>('/knowledge');
+  const inProject = useInProject();
+  const projectId = useProject() || undefined;
+  const notes = { data: found.data && inProject(found.data, { shared: true }) };
   const [kind, setKind] = useState('note');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const add = useSend<void>(() => ['/knowledge', 'POST', { kind, title, body }]);
+  const add = useSend<void>(() => ['/knowledge', 'POST', { kind, title, body, projectId }]);
   const remove = useSend<string>(id => [`/knowledge/${id}`, 'DELETE']);
   return (
     <div className="space-y-3">

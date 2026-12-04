@@ -1,6 +1,6 @@
 /** The browser half of the integration contract: slots the shell renders and integrations fill. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { Session } from './primitives.ts';
 
 export interface RailItem {
@@ -38,6 +38,32 @@ export const useSlots = () => {
   if (!slots) throw new Error('Slots are only available inside the shell');
   return slots;
 };
+
+const PROJECT = 'goalkeeper.project';
+const watchers = new Set<() => void>();
+
+/** The project being looked at; empty for everything. */
+export function setProject(id: string): void {
+  localStorage.setItem(PROJECT, id);
+  watchers.forEach(changed => changed());
+}
+
+export function useProject() {
+  // With the integration off there is no switcher, so nothing may stay filtered.
+  const on = useContext(SlotsContext)?.panel.some(block => block.id === 'projects');
+  const chosen = useSyncExternalStore(
+    changed => (watchers.add(changed), () => void watchers.delete(changed)),
+    () => localStorage.getItem(PROJECT) ?? '',
+  );
+  return on ? chosen : '';
+}
+
+/** Keeps what belongs to the chosen project. `shared` also keeps what belongs to none. */
+export function useInProject() {
+  const project = useProject();
+  return <T extends { projectId?: string }>(items: T[], { shared = false } = {}) =>
+    project ? items.filter(i => i.projectId === project || (shared && !i.projectId)) : items;
+}
 
 const TOKEN = 'goalkeeper.token';
 

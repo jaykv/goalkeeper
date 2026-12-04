@@ -2,11 +2,24 @@
 
 export type SessionStatus = 'working' | 'waiting' | 'complete' | 'failed';
 
+/**
+ * The context you work in: a goal, the repositories it spans, and the Bots on it. The instance is
+ * the organization, so anything without a project applies everywhere.
+ */
+export interface Project {
+  id: string;
+  name: string;
+  goal: string;
+  repoIds: string[];
+  createdAt: number;
+}
+
 /** One conversation with an agent, working in its own clone of a repository. */
 export interface Session {
   id: string;
   title: string;
   repoId: string;
+  projectId?: string;
   runner: string;
   mode: string;
   status: SessionStatus;
@@ -48,6 +61,9 @@ export type SessionEvent =
 export interface Bot {
   id: string;
   name: string;
+  /** With a project, it may delegate into any of that project's repositories. */
+  projectId?: string;
+  /** Where it works from, and where its measure runs. */
   repoId: string;
   runner: string;
   goal: string;

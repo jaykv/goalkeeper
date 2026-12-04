@@ -1,6 +1,6 @@
-import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
+import type { Bot, Check, Decision, Project, Session } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
+import { defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Bot as BotIcon, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
@@ -22,7 +22,9 @@ function Avatar({ id, size = 28 }: { id: string; size?: number }) {
 }
 
 function BotList() {
-  const bots = useApi<BotView[]>('/bots');
+  const found = useApi<BotView[]>('/bots');
+  const inProject = useInProject();
+  const bots = { data: found.data && inProject(found.data) };
   return (
     <section className="mt-3">
       <div className="flex items-center justify-between px-2">
@@ -46,7 +48,9 @@ function BotList() {
 }
 
 function AllBots() {
-  const bots = useApi<BotView[]>('/bots');
+  const found = useApi<BotView[]>('/bots');
+  const inProject = useInProject();
+  const bots = { data: found.data && inProject(found.data) };
   return (
     <Page title="Bots" actions={<Button size="sm" render={<Link to="/bots/new" />}>New Bot</Button>}>
       {bots.data?.length === 0 && <Empty>Give a Bot a goal, not a backlog.</Empty>}
@@ -74,14 +78,19 @@ function AllBots() {
 }
 
 function NewBot() {
-  const repos = useApi<Repo[]>('/repos');
+  const all = useApi<Repo[]>('/repos');
+  const projects = useApi<Project[]>('/projects');
+  const current = useProject();
   const runners = useApi<{ id: string; label: string; unavailable: string | null }[]>('/runners');
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', repoId: '', runner: '', goal: '', measure: '', metricCommand: '', metricDirection: 'up', may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0' });
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }));
-  const repoId = form.repoId || repos.data?.[0]?.id || '';
+  const [chosen, setChosen] = useState<string>();
+  const project = projects.data?.find(p => p.id === (chosen ?? current));
+  const repos = { data: project ? all.data?.filter(r => project.repoIds.includes(r.id)) : all.data };
+  const repoId = repos.data?.find(r => r.id === form.repoId)?.id ?? repos.data?.[0]?.id ?? '';
   const runner = form.runner || runners.data?.find(r => !r.unavailable)?.id || '';
-  const create = useSend<void, Bot>(() => ['/bots', 'POST', { ...form, repoId, runner, intervalMinutes: Number(form.intervalMinutes) }]);
+  const create = useSend<void, Bot>(() => ['/bots', 'POST', { ...form, projectId: project?.id, repoId, runner, intervalMinutes: Number(form.intervalMinutes) }]);
   const input = (key: keyof typeof form, label: string, placeholder = '') => (
     <Labeled label={label}>
       <input className={field} value={form[key]} onChange={set(key)} placeholder={placeholder} />
@@ -92,7 +101,15 @@ function NewBot() {
       <div className="mx-auto max-w-xl space-y-3">
         <p className="text-sm text-muted-foreground">Describe the outcome it owns. It finds the work itself.</p>
         {input('name', 'Name', 'Release Bot')}
-        <Labeled label="Repository">
+        <Labeled label="Project">
+          <select className={field} value={project?.id ?? ''} onChange={e => setChosen(e.target.value)}>
+            <option value="">No project: one repository</option>
+            {projects.data?.map(p => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </Labeled>
+        <Labeled label={project ? 'Works from (it can delegate to any repository in the project)' : 'Repository'}>
           <select className={field} value={repoId} onChange={set('repoId')}>
             {repos.data?.map(r => (
               <option key={r.id} value={r.id}>{r.name}</option>

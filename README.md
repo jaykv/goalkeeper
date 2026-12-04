@@ -77,6 +77,17 @@ when the Mastra agent is chosen; Bots and triggers use the first.
 
 `GOALKEEPER_MASTRA_MODEL=provider/model`, with that provider's key, uses Mastra's model router.
 
+## Projects
+
+The context you switch between, from the list column. A project is a goal, **one or more
+repositories**, and the Bots on it, with its own knowledge and board posts. Your instance is the
+organization: anything outside a project applies to all of them. There are no further levels.
+
+A project's Bot works from one repository and may delegate into any of them; each change is reviewed
+and merged into its own repository. Agents can read the project's other repositories but only change
+their own copy. Changes across repositories are separate approvals, not one atomic merge. Dream
+memory is still kept per repository.
+
 ## Plan first, MCP, telemetry, hooks
 
 - **Plan first:** pick it under the composer. The agent changes nothing; its plan waits in Needs you,
@@ -168,6 +179,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 
 | Integration | Adds |
 |---|---|
+| `projects` | The context switcher: a goal, several repositories, its Bots |
 | `store`, `repos`, `sessions` | Records; repositories and clones; composer, session list, chat, restore to before a message |
 | `session-progress`, `-shell`, `-code`, `-editor`, `-browser` | The tool tabs |
 | `runner-claude-code`, `runner-mastra`, `providers` | What does the work, and on which models |

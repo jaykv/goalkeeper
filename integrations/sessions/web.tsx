@@ -1,6 +1,6 @@
-import type { Session } from '@goalkeeper/sdk';
+import type { Project, Session } from '@goalkeeper/sdk';
 import { field, Page, Problem } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
+import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Circle, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
@@ -17,7 +17,11 @@ interface RunnerInfo {
 }
 
 function Home() {
-  const repos = useApi<Repo[]>('/repos');
+  const all = useApi<Repo[]>('/repos');
+  const projects = useApi<Project[]>('/projects');
+  const projectId = useProject();
+  const project = projects.data?.find(p => p.id === projectId);
+  const repos = { data: project ? all.data?.filter(r => project.repoIds.includes(r.id)) : all.data };
   const runners = useApi<RunnerInfo[]>('/runners');
   const current = useCurrentRepo();
   const [runner, setRunner] = useState('');
@@ -30,7 +34,7 @@ function Home() {
   const create = useSend<{ prompt: string; mode: string }, Session>(({ prompt, mode }) => [
     '/sessions',
     'POST',
-    { prompt, mode, repoId: repo, runner: runner || ready[0]?.id, model: chosen },
+    { prompt, mode, repoId: repo, projectId: project?.id, runner: runner || ready[0]?.id, model: chosen },
   ]);
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-4">
@@ -144,8 +148,9 @@ function SessionRow({ session }: { session: Session }) {
 
 function SessionList() {
   const sessions = useApi<Session[]>('/sessions');
+  const inProject = useInProject();
   const [filter, setFilter] = useState('');
-  const shown = (sessions.data ?? []).filter(s => s.title.toLowerCase().includes(filter.toLowerCase()));
+  const shown = inProject(sessions.data ?? []).filter(s => s.title.toLowerCase().includes(filter.toLowerCase()));
   const groups = [
     ['Working', shown.filter(s => s.status === 'working')],
     ['Complete', shown.filter(s => s.status !== 'working').slice(0, 50)],

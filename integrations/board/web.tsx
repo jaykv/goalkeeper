@@ -1,5 +1,5 @@
 import { Button, field, Page, Problem, ago } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
+import { defineWebIntegration, useApi, useSend, useInProject, useProject } from '@goalkeeper/sdk/web';
 import { MessagesSquare, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router';
@@ -43,7 +43,8 @@ function Row({ message, replies, isReply, showChannel, onThread }: RowProps) {
 
 function Write({ channel, re, placeholder }: { channel: string; re?: string; placeholder: string }) {
   const [text, setText] = useState('');
-  const send = useSend<void>(() => ['/board/messages', 'POST', { channel, re, text }]);
+  const projectId = useProject() || undefined;
+  const send = useSend<void>(() => ['/board/messages', 'POST', { channel, re, text, projectId }]);
   return (
     <form
       className="space-y-1 p-3"
@@ -65,7 +66,8 @@ function BoardPage() {
   const { channel } = useParams();
   const [params, setParams] = useSearchParams();
   const board = useApi<Message[]>('/board', { interval: 1500 });
-  const messages = board.data ?? [];
+  const inProject = useInProject();
+  const messages = inProject(board.data ?? [], { shared: true });
   const channels = [...new Set(['general', ...messages.map(m => m.channel), ...(channel ? [channel] : [])])].sort();
   const thread = messages.find(m => m.id === params.get('thread'));
   // A channel shows its threads; activity shows the latest of everything.

@@ -1,12 +1,22 @@
-import type { Decision } from '@goalkeeper/sdk';
+import type { Decision, Session } from '@goalkeeper/sdk';
 import { Page } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi } from '@goalkeeper/sdk/web';
+import { defineWebIntegration, useApi, useProject } from '@goalkeeper/sdk/web';
 import { Inbox } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { DecisionStack } from './DecisionStack.tsx';
 
-function NeedsYou() {
+/** The chosen project's, and whatever belongs to no session, so nothing is lost from sight. */
+function useDecisions() {
   const decisions = useApi<Decision[]>('/decisions');
+  const sessions = useApi<Session[]>('/sessions');
+  const project = useProject();
+  if (!project) return decisions;
+  const mine = new Set(sessions.data?.filter(s => s.projectId === project).map(s => s.id));
+  return { ...decisions, data: decisions.data?.filter(d => !d.sessionId || mine.has(d.sessionId)) };
+}
+
+function NeedsYou() {
+  const decisions = useDecisions();
   return (
     <Page title="Needs you">
       <div className="mx-auto max-w-2xl">
@@ -17,7 +27,7 @@ function NeedsYou() {
 }
 
 function PanelLink() {
-  const decisions = useApi<Decision[]>('/decisions');
+  const decisions = useDecisions();
   const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
   return (
     <NavLink to="/needs-you" className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-muted' : 'hover:bg-card'}`}>

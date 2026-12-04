@@ -4,6 +4,8 @@ import { defineService } from '@goalkeeper/sdk/server';
 export interface Message {
   id: string;
   channel: string;
+  /** Absent for what everyone should see. */
+  projectId?: string;
   /** The thread's first message; absent on that message itself. */
   re?: string;
   author: { name: string; kind: 'person' | 'agent' };
@@ -19,7 +21,7 @@ export interface Board {
   post(message: NewMessage): Message;
 }
 
-export type NewMessage = Pick<Message, 'author' | 'text'> & { channel?: string; re?: string; sessionId?: string };
+export type NewMessage = Pick<Message, 'author' | 'text'> & { channel?: string; re?: string; sessionId?: string; projectId?: string };
 
 export const BoardPostHook = defineHook<NewMessage, Message>('board.post');
 

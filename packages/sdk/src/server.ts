@@ -40,6 +40,8 @@ export interface IntegrationManifest {
   description: string;
   /** Ids of integrations this one cannot run without. */
   requires?: string[];
+  /** Used if they are on, and loaded first. It works without them. */
+  optional?: string[];
   /** Cannot be switched off, because nothing else would work. */
   essential?: boolean;
   /** Starts switched off, because it widens what agents can do. */
@@ -76,6 +78,8 @@ export interface IntegrationContext {
   inbound(path: string, handler: (request: InboundRequest) => InboundReply | Promise<InboundReply>): void;
   provide<T>(key: ServiceKey<T>, value: T): void;
   use<T>(key: ServiceKey<T>): T;
+  /** A service from an `optional` integration, or undefined while that one is off. */
+  optional<T>(key: ServiceKey<T>): T | undefined;
   /** Return why integrations cannot be reloaded right now, or undefined when they can. */
   holdReload(reason: () => string | undefined): void;
   /** Run when the integration is switched off or the server stops. */

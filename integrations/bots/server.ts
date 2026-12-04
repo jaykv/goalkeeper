@@ -1,6 +1,7 @@
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ChecksService } from '../checks/api.ts';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
+import { ProjectsService } from '../projects/api.ts';
 import { ReposService } from '../repos/api.ts';
 import { SessionsService, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
@@ -18,6 +19,7 @@ const setup: ServerSetup = ctx => {
     sessions,
     inbox: ctx.use(InboxService),
     checks: ctx.use(ChecksService),
+    projects: ctx.optional(ProjectsService),
   });
   ctx.provide(BotsService, bots);
   ctx.after(TurnHook, bots.turnEnded);
@@ -33,9 +35,14 @@ const setup: ServerSetup = ctx => {
       throw new HttpError(400, 'Wake every 5 minutes or more, or 0 for only when asked');
     }
     const command = String(body.metricCommand ?? '').trim();
+    const repoId = repos.get(requireString(body, 'repoId')).id;
+    const projects = ctx.optional(ProjectsService);
+    const projectId = projects ? body.projectId || undefined : undefined;
+    if (projectId && !projects!.get(projectId).repoIds.includes(repoId)) throw new HttpError(400, 'That repository is not part of this project');
     return bots.create({
       name: requireString(body, 'name'),
-      repoId: repos.get(requireString(body, 'repoId')).id,
+      repoId,
+      projectId,
       runner: requireString(body, 'runner'),
       goal: requireString(body, 'goal'),
       measure: requireString(body, 'measure'),

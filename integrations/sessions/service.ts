@@ -194,6 +194,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         id,
         title: input.title ?? input.prompt.split('\n')[0]!.slice(0, 80),
         repoId: input.repoId,
+        projectId: input.projectId,
         runner: runner.id,
         model: input.model ?? offered[0]?.id,
         mode,

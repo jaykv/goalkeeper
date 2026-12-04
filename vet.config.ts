@@ -37,6 +37,7 @@ export default defineConfig({
     dreams: screen('/dreams', 'integrations/dreams/web.tsx', 'see "No measure is set"'),
     memory: screen('/dreams', 'integrations/dreams/web.tsx', 'tap "memory"', 'see "The suite has 12 tests"'),
     configure: screen('/settings/integrations', 'integrations/integrations-manager/web.tsx', 'tap "Configure OpenTelemetry"', 'see "Save and reload"'),
+    projects: screen('/projects', 'integrations/projects/web.tsx', 'see "Create project"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',

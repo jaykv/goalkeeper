@@ -72,6 +72,7 @@ export interface SessionMode {
 export interface NewSession {
   prompt: string;
   repoId: string;
+  projectId?: string;
   runner?: string;
   model?: string;
   mode?: string;

@@ -5,6 +5,7 @@ import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Checks } from '../checks/api.ts';
 import type { Inbox } from '../needs-you/api.ts';
+import type { Projects } from '../projects/api.ts';
 import type { Repos } from '../repos/api.ts';
 import { lastReply, type Sessions } from '../sessions/api.ts';
 import type { Store } from '../store/api.ts';
@@ -20,11 +21,13 @@ interface Deps {
   sessions: Sessions;
   inbox: Inbox;
   checks: Checks;
+  /** Absent while the projects integration is off. */
+  projects?: Projects;
 }
 
 export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt'>;
 
-export function createBots({ store, repos, sessions, inbox, checks, hooks }: Deps) {
+export function createBots({ store, repos, sessions, inbox, checks, hooks, projects }: Deps) {
   const bots = store.collection<Bot>('bots');
   /** Which check belongs to which delegated session. */
   const pending = store.collection<{ id: string; checkId?: string; expectation: string; note?: string }>('delegations');
@@ -42,6 +45,11 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
     bots.put({ ...get(id), memory: [...get(id).memory, ...facts].slice(-MEMORY_LIMIT) });
   };
   const own = (id: string) => sessions.list().filter(s => s.botId === id);
+  /** The repositories it may delegate into: its project's, or only its own. */
+  const reach = (bot: Bot) => {
+    const spanned = projects?.list().some(p => p.id === bot.projectId) ? projects.repos(bot.projectId!) : [];
+    return spanned.length ? spanned : [repos.get(bot.repoId)];
+  };
   const open = (id: string) => inbox.list().filter(d => d.botId === id && d.status === 'open');
   /** Bots whose plan is still being carried out. */
   const delegating = new Set<string>();
@@ -54,6 +62,8 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
       `How you know: ${bot.measure}`,
       bot.may && `You may: ${bot.may}`,
       bot.askFirst && `Ask first: ${bot.askFirst}`,
+      reach(bot).length > 1 &&
+        `You may delegate into any of these repositories; put its name in the task's "repo" (you are in ${repos.get(bot.repoId).name}): ${reach(bot).map(r => r.name).join(', ')}.`,
       bot.metric && `A person's measure runs on every change: \`${bot.metric.command}\` (better is ${bot.metric.direction}).`,
       bot.memory.length > 0 && `Your memory:\n${bot.memory.map(m => `- ${m}`).join('\n')}`,
       open(bot.id).length > 0 && `Still waiting on a person:\n${open(bot.id).map(d => `- ${d.title}`).join('\n')}`,
@@ -67,6 +77,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
       prompt: [briefing(bot, note), findings].filter(Boolean).join('\n\n'),
       shown: note ?? 'Wake up',
       repoId: bot.repoId,
+      projectId: bot.projectId,
       runner: bot.runner,
       mode: 'lead',
       title: `${bot.name}: ${note?.slice(0, 60) ?? 'wake-up'}`,
@@ -93,6 +104,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
         prompt: `${briefing(bot, note)}\n\nYour angle: ${lens}`,
         shown: lens,
         repoId: bot.repoId,
+        projectId: bot.projectId,
         runner: bot.runner,
         mode: 'investigate',
         title: `${bot.name}: investigator ${i + 1}`,
@@ -150,19 +162,27 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
       }
     }
     for (const item of plan.delegate) {
+      const target = item.repo ? reach(bot).find(r => r.name === item.repo) : repos.get(bot.repoId);
+      if (!target) {
+        remember(bot.id, [`"${item.title}" was not started: there is no repository "${item.repo}" in reach`]);
+        continue;
+      }
+      // The measure is a command for the Bot's own repository; elsewhere it would measure nothing.
+      const home = target.id === bot.repoId;
       const child = sessions.create({
         prompt: `${item.task}\n\nThis should improve: ${item.expectation}`,
-        repoId: bot.repoId,
+        repoId: target.id,
+        projectId: bot.projectId,
         runner: bot.runner,
         title: item.title,
         botId: bot.id,
         parentId: lead.id,
       });
       const check =
-        bot.metric && baseline
+        bot.metric && baseline && home
           ? checks.expect({ sessionId: child.id, botId: bot.id, expectation: item.expectation, baseline, ...bot.metric })
           : undefined;
-      pending.put({ id: child.id, expectation: item.expectation, checkId: check?.id, note });
+      pending.put({ id: child.id, expectation: item.expectation, checkId: check?.id, note: home ? note : 'the measure belongs to another repository' });
     }
     // A follow-up question that started nothing is answered in the chat, not in your inbox.
     const followUp = sessions.events(lead.id).filter(e => e.type === 'user').length > 1;
@@ -216,6 +236,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
     const removed = lines.filter(l => l.startsWith('-') && !l.startsWith('---')).length;
     const evidence = [
       { label: 'Expected', value: work.expectation },
+      { label: 'Repository', value: repos.get(child.repoId).name },
       { label: 'Change', value: `+${added} −${removed} on ${child.branch}` },
       ...noted,
     ];
@@ -242,7 +263,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
       botId: bot.id,
       sessionId: child.id,
       evidence,
-      action: { type: repos.get(bot.repoId).url ? 'push' : 'merge', payload: { repoId: bot.repoId, workdir: child.workdir, branch: child.branch } },
+      action: { type: repos.get(child.repoId).url ? 'push' : 'merge', payload: { repoId: child.repoId, workdir: child.workdir, branch: child.branch } },
     });
   }
 

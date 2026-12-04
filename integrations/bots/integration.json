@@ -1,1 +1,1 @@
-{ "id": "bots", "name": "Bots", "description": "Standing owners of a goal. They find the work, delegate it and bring you decisions.", "requires": ["store","repos","sessions","needs-you","checks"] }
+{"id": "bots", "name": "Bots", "description": "Standing owners of a goal. They find the work, delegate it and bring you decisions.", "requires": ["store", "repos", "sessions", "needs-you", "checks"], "optional": ["projects"]}

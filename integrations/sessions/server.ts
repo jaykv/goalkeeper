@@ -21,6 +21,7 @@ const setup: ServerSetup = ctx => {
     sessions.create({
       prompt: requireString(body, 'prompt'),
       repoId: requireString(body, 'repoId'),
+      projectId: body.projectId || undefined,
       runner: body.runner || undefined,
       model: body.model || undefined,
       person: true,

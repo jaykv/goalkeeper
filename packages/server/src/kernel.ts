@@ -57,6 +57,7 @@ export function loadOrder(integrations: LoadedIntegration[]): LoadedIntegration[
     const integration = byId.get(id);
     if (!integration) throw new Error(`Integration "${path.at(-1)}" requires "${id}", which is not installed`);
     for (const dependency of integration.manifest.requires ?? []) visit(dependency, [...path, id]);
+    for (const dependency of integration.manifest.optional ?? []) if (byId.has(dependency)) visit(dependency, [...path, id]);
     done.add(id);
     order.push(integration);
   };
@@ -213,6 +214,7 @@ export class Kernel {
     return this.integrations.map(({ manifest, hasWeb, setup }) => ({
       ...manifest,
       requires: manifest.requires ?? [],
+      optional: manifest.optional ?? [],
       essential: manifest.essential ?? false,
       enabled: this.isEnabled(manifest, choices),
       active: this.active.has(manifest.id),
@@ -304,6 +306,7 @@ export class Kernel {
         }
         return this.services.get(key.id) as T;
       },
+      optional: <T>(key: ServiceKey<T>) => this.services.get(key.id) as T | undefined,
       holdReload: reason => {
         this.holds.push(reason);
       },

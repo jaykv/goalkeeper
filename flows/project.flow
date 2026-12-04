@@ -1,0 +1,8 @@
+# screens: projects
+open /projects
+type project-name "Storefront"
+type project-goal "People can buy things"
+tap project-repo-0
+tap project-repo-1
+tap project-create
+see "Delete"

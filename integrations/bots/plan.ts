@@ -6,7 +6,7 @@ export const MAX_DELEGATIONS = 3;
 const planSchema = z.object({
   report: z.string().default(''),
   remember: z.array(z.string()).default([]),
-  delegate: z.array(z.object({ title: z.string().min(1), task: z.string().min(1), expectation: z.string().min(1) })).default([]),
+  delegate: z.array(z.object({ title: z.string().min(1), task: z.string().min(1), expectation: z.string().min(1), repo: z.string().optional() })).default([]),
   decisions: z
     .array(
       z.object({

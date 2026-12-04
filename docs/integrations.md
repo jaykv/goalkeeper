@@ -69,6 +69,7 @@ export default defineWebIntegration({
 | `ctx.provide(key, value)` / `ctx.use(key)` | Offer or use a service. List the provider in `requires`. |
 | `ctx.onDispose(fn)` | Stop timers and processes. |
 | `ctx.holdReload(fn)` | Return a reason to refuse an integration reload just now. |
+| `ctx.optional(key)` | A service from an integration listed under `optional`, or undefined while it is off. |
 | `ctx.env(name)` | A setting the manifest declares, saved or from the environment; any other name throws. |
 | `ctx.inbound(path, handler)` | An address at `/in/<path>` with no goalkeeper token. **The handler must authenticate every request.** |
 | `ctx.dataDir` | Where to keep files. |
