@@ -25,6 +25,13 @@ export function Shell() {
   useEffect(() => {
     if (narrow()) setOpen(false);
   }, [pathname]);
+  // Follow the window across the narrow line: beside the page when wide, out of the way when not.
+  useEffect(() => {
+    const query = matchMedia('(max-width: 767px)');
+    const changed = () => setOpen(!query.matches);
+    query.addEventListener('change', changed);
+    return () => query.removeEventListener('change', changed);
+  }, []);
   const active = (info.data ?? []).filter(p => p.active).map(p => p.id);
   const key = active.join(',');
   const collected = useMemo(() => collect(key ? key.split(',') : [], byId), [key]);

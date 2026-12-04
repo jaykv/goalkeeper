@@ -1,9 +1,10 @@
 import type { Decision, Session } from '@goalkeeper/sdk';
-import { Page } from '@goalkeeper/sdk/ui';
+import { ago, Card, Page } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useProject } from '@goalkeeper/sdk/web';
-import { Inbox } from 'lucide-react';
-import { NavLink } from 'react-router';
-import { DecisionStack } from './DecisionStack.tsx';
+import { BookOpen, CircleCheck, GitMerge, Inbox, ListChecks, PartyPopper } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, NavLink } from 'react-router';
+import { DecisionCard } from './DecisionStack.tsx';
 
 /** The chosen project's, and whatever belongs to no session, so nothing is lost from sight. */
 function useDecisions() {
@@ -15,13 +16,108 @@ function useDecisions() {
   return { ...decisions, data: decisions.data?.filter(d => !d.sessionId || mine.has(d.sessionId)) };
 }
 
+const KIND = {
+  approve: { Icon: GitMerge, label: 'Approve' },
+  choose: { Icon: ListChecks, label: 'Choose' },
+  read: { Icon: BookOpen, label: 'Read' },
+} as const;
+
+// What blocks work comes first, oldest first; reports wait behind.
+const byUrgency = (a: Decision, b: Decision) => Number(a.kind === 'read') - Number(b.kind === 'read') || a.createdAt - b.createdAt;
+
 function NeedsYou() {
   const decisions = useDecisions();
+  const bots = useApi<{ id: string; name: string }[]>('/bots', { interval: 10000 });
+  const botName = (id?: string) => bots.data?.find(b => b.id === id)?.name;
+  const open = (decisions.data ?? []).filter(d => d.status === 'open').sort(byUrgency);
+  const decided = (decisions.data ?? [])
+    .filter(d => d.status === 'resolved' && d.resolvedAt)
+    .sort((a, b) => b.resolvedAt! - a.resolvedAt!)
+    .slice(0, 6);
+  const [chosen, setChosen] = useState('');
+  const at = Math.max(0, open.findIndex(d => d.id === chosen));
+  const current = open[at];
+
+  // j and k move through the queue when no field has the keyboard.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return;
+      const step = e.key === 'j' ? 1 : e.key === 'k' ? -1 : 0;
+      if (!step || !open.length) return;
+      e.preventDefault();
+      setChosen(open[Math.min(open.length - 1, Math.max(0, at + step))]!.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open.map(d => d.id).join(), at]);
+
   return (
-    <Page title="Needs you">
-      <div className="mx-auto max-w-2xl">
-        <DecisionStack decisions={decisions.data ?? []} />
-      </div>
+    <Page title={<>Needs you {open.length > 0 && <span className="text-muted-foreground">{open.length}</span>}</>}>
+      {!decisions.data ? null : open.length === 0 ? (
+        <div className="mx-auto max-w-xl space-y-6 py-10 text-center">
+          <PartyPopper className="mx-auto text-muted-foreground" size={32} aria-hidden />
+          <div className="space-y-1">
+            <p className="text-lg font-medium">You're all caught up</p>
+            <p className="text-sm text-muted-foreground">Nothing needs you. Your Bots keep working, and anything that needs a person lands here.</p>
+          </div>
+          <Link to="/overview" className="inline-block text-sm underline underline-offset-2">
+            See how things stand
+          </Link>
+        </div>
+      ) : (
+        <div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <nav aria-label="Waiting for you" className="space-y-1">
+            <p className="px-2 text-xs text-muted-foreground">
+              Waiting, most urgent first <span className="hidden md:inline">· j and k to move</span>
+            </p>
+            {open.map((d, i) => {
+              const { Icon, label } = KIND[d.kind];
+              const bot = botName(d.botId);
+              return (
+                <button
+                  key={d.id}
+                  onClick={() => setChosen(d.id)}
+                  aria-current={i === at}
+                  className={`flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors ${i === at ? 'bg-muted' : 'hover:bg-card'}`}
+                >
+                  <Icon size={14} className="mt-0.5 shrink-0 text-muted-foreground" aria-label={label} role="img" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{d.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {label}
+                      {bot && ` · ${bot}`} · {ago(d.createdAt)}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          {current && (
+            <Card className="order-first h-fit md:order-none">
+              <DecisionCard key={current.id} decision={current} />
+            </Card>
+          )}
+        </div>
+      )}
+      {decided.length > 0 && (
+        <section className="mx-auto mt-8 max-w-5xl space-y-1">
+          <h2 className="px-2 text-xs text-muted-foreground">Decided lately</h2>
+          {decided.map(d => (
+            <Link
+              key={d.id}
+              to={d.sessionId ? `/sessions/${d.sessionId}` : '/needs-you'}
+              className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-card"
+            >
+              <CircleCheck size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-foreground">{d.title}</span>
+              <span className="shrink-0 text-xs">
+                {({ ack: 'read', dismiss: 'dismissed', approve: 'approved' } as Record<string, string>)[d.resolution ?? ''] ?? d.resolution} · {ago(d.resolvedAt!)}
+              </span>
+            </Link>
+          ))}
+        </section>
+      )}
     </Page>
   );
 }
@@ -29,10 +125,14 @@ function NeedsYou() {
 function PanelLink() {
   const decisions = useDecisions();
   const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
+  // The browser tab shows the count, so it can be seen from another tab.
+  useEffect(() => {
+    document.title = count ? `(${count}) goalkeeper` : 'goalkeeper';
+  }, [count]);
   return (
-    <NavLink to="/needs-you" className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-muted' : 'hover:bg-card'}`}>
+    <NavLink to="/needs-you" className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors ${isActive ? 'bg-muted' : 'hover:bg-card'}`}>
       <Inbox size={14} /> Needs you
-      {count > 0 && <span className="ml-auto rounded-full bg-foreground px-1.5 text-xs text-background">{count}</span>}
+      {count > 0 && <span className="ml-auto rounded-full bg-foreground px-1.5 text-xs tabular-nums text-background">{count}</span>}
     </NavLink>
   );
 }

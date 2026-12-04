@@ -7,7 +7,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-function DecisionCard({ decision }: { decision: Decision }) {
+export function DecisionCard({ decision }: { decision: Decision }) {
   const preferred = decision.options?.find(o => o.recommended)?.id ?? decision.options?.[0]?.id ?? '';
   const [choice, setChoice] = useState(preferred);
   const [other, setOther] = useState('');
@@ -33,14 +33,14 @@ function DecisionCard({ decision }: { decision: Decision }) {
         </dl>
       )}
       {decision.sessionId && (
-        <Link className="text-xs underline" to={`/sessions/${decision.sessionId}`}>
+        <Link className="text-xs underline underline-offset-2 hover:text-foreground" to={`/sessions/${decision.sessionId}`}>
           Open the session
         </Link>
       )}
       {decision.kind === 'choose' && (
         <fieldset className="space-y-1 text-sm">
           {decision.options?.map(option => (
-            <label key={option.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2">
+            <label key={option.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 transition-colors ${choice === option.id ? 'border-foreground/40 bg-muted' : 'border-border hover:bg-muted/50'}`}>
               <input type="radio" name={decision.id} checked={choice === option.id} onChange={() => setChoice(option.id)} />
               {option.label}
               {option.recommended && <span className="ml-auto shrink-0 text-xs text-muted-foreground">Recommended</span>}
