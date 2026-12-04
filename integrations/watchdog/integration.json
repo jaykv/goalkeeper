@@ -2,6 +2,7 @@
   "id": "watchdog",
   "name": "Watchdog",
   "description": "Stops runs that go on too long, and puts stuck or failed unattended work in Needs you.",
+  "category": "Safety and governance",
   "requires": [
     "sessions",
     "needs-you"

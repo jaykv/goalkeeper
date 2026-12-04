@@ -2,6 +2,7 @@
   "id": "automations",
   "name": "Automations",
   "description": "Start a session on a schedule.",
+  "category": "Goals and loops",
   "requires": [
     "store",
     "sessions"

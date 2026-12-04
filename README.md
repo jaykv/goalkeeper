@@ -279,7 +279,8 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `browser-use` | A real browser for agents ([agent-browser](https://github.com/vercel-labs/agent-browser)), with screenshots and video. Off by default |
 | `bots`, `needs-you`, `checks`, `ask` | Goals, the decision inbox, measurement, a read-only mode |
 | `board`, `board-bots` | Channels and threads for you and your agents; Bots report there |
-| `review`, `github`, `github-triggers`, `linear`, `slack` | Review; pull requests; sessions from labelled issues; notices to Slack |
+| `code-hosts`, `github`, `gitlab` | Where code is reviewed: GitHub (gh) and GitLab (glab) are peers, each its own integration; Open PR or Open MR from a session; another host is one folder |
+| `review`, `issue-triggers`, `linear`, `slack` | Review; sessions from labelled issues on any code host; Linear; notices to Slack |
 | `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
 | `dreams` | Journals, checked notes, insights and proposed skills |
 | `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
@@ -306,7 +307,9 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - Cloud machines. A session is a clone on the one server, not a separate VM.
 - A desktop agent. The browser is there; other applications are not.
 - Slack is outgoing notices only: no chatting with it from Slack, Teams, phone or iMessage.
-- No GitHub review comments and no webhooks: triggers (GitHub, Linear, Jira) poll every five minutes.
+- No review comments from GitHub or GitLab and no webhooks: triggers (GitHub, GitLab, Linear, Jira) poll every five minutes.
+- Code hosts other than GitHub and GitLab (Bitbucket, Gitea, Azure DevOps) are not written yet.
+- A token saved for gh or glab is handed to those tools only; `git push` uses the server's own git credentials.
 - Session sharing, teams, accounts, billing.
 - The interface polls every second or two.
 - Hooks are server-side. The interface has slots to add to, but no way to wrap or replace what is there.
@@ -323,7 +326,7 @@ The Mastra agent was run against a local OpenAI-compatible stand-in, not a real 
 the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
 
 Not yet tried: any agent working inside the container, a real custom provider, opening a pull
-request, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
+request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
 collector, MCP tools listed for a real agent, command hooks with a real agent, a timed wake.
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

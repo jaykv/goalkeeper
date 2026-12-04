@@ -1,1 +1,1 @@
-{ "id": "session-shell", "name": "Shell", "description": "The commands the agent ran, and a prompt for your own.", "requires": ["sessions"] }
+{ "id": "session-shell", "name": "Shell", "description": "The commands the agent ran, and a prompt for your own.", "category": "Work", "requires": ["sessions"] }

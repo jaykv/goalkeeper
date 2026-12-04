@@ -27,7 +27,7 @@ function Repositories() {
       ))}
       <Card className="space-y-2">
         <Labeled label="A git address to clone, or the path of a repository on this machine">
-          <input className={field} value={path} onChange={e => setPath(e.target.value)} placeholder="https://github.com/you/app.git or /Users/you/code/app" />
+          <input className={field} value={path} onChange={e => setPath(e.target.value)} placeholder="https://github.com/you/app.git, git@gitlab.com:you/app.git or /Users/you/code/app" />
         </Labeled>
         <Labeled label="Preview URL, if the app serves one (optional)">
           <input className={field} value={previewUrl} onChange={e => setPreviewUrl(e.target.value)} placeholder="http://localhost:3000" />

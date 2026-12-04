@@ -1,0 +1,11 @@
+{
+  "id": "gitlab",
+  "name": "GitLab",
+  "description": "A code host: merge requests and issues on gitlab.com or your own GitLab, through glab.",
+  "category": "Code and review",
+  "requires": ["code-hosts"],
+  "env": [
+    { "name": "GITLAB_TOKEN", "description": "A token for glab, if glab is not signed in on the server", "secret": true },
+    { "name": "GITLAB_HOST", "description": "Your own GitLab's host names, comma-separated, such as gitlab.example.com" }
+  ]
+}

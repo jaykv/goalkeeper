@@ -1,1 +1,11 @@
-{"id": "github", "name": "GitHub pull requests", "description": "Push a session branch and open a pull request, when you ask.", "requires": ["sessions", "repos"], "env": [{"name": "GH_TOKEN", "description": "Token for gh and for pushing, if gh is not signed in"}]}
+{
+  "id": "github",
+  "name": "GitHub",
+  "description": "A code host: pull requests and issues on github.com or GitHub Enterprise, through gh.",
+  "category": "Code and review",
+  "requires": ["code-hosts"],
+  "env": [
+    { "name": "GH_TOKEN", "description": "A token for gh, if gh is not signed in on the server", "secret": true },
+    { "name": "GH_HOST", "description": "Your GitHub Enterprise host name, if you use one" }
+  ]
+}

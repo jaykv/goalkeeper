@@ -1,0 +1,10 @@
+{
+  "id": "code-hosts",
+  "name": "Code hosts",
+  "description": "Where your repositories live and are reviewed. GitHub, GitLab and others plug in here; it opens their pull or merge requests when you ask.",
+  "category": "Code and review",
+  "requires": ["store", "repos", "sessions"],
+  "portable": [
+    { "collection": "code-host-choices", "label": "Code host for each repository" }
+  ]
+}

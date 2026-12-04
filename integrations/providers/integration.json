@@ -2,6 +2,7 @@
   "id": "providers",
   "name": "Model providers",
   "description": "Any OpenAI-compatible endpoint, added in Settings or over the API, for agents other than Claude Code.",
+  "category": "Agents and models",
   "requires": [
     "store"
   ],

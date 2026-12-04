@@ -1,1 +1,1 @@
-{ "id": "helper", "name": "Helper", "description": "Ask for anything about the app, from a corner of every page. It proposes changes; you apply them.", "requires": ["store", "sessions", "repos"] }
+{ "id": "helper", "name": "Helper", "description": "Ask for anything about the app, from a corner of every page. It proposes changes; you apply them.", "category": "Make it yours", "requires": ["store", "sessions", "repos"] }

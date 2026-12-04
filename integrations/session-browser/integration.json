@@ -1,1 +1,1 @@
-{ "id": "session-browser", "name": "Browser", "description": "Preview the running app beside the chat.", "requires": ["sessions"] }
+{ "id": "session-browser", "name": "Browser", "description": "Preview the running app beside the chat.", "category": "Work", "requires": ["sessions"] }

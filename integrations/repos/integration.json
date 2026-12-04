@@ -2,6 +2,7 @@
   "id": "repos",
   "name": "Repositories",
   "description": "Local git repositories and the separate clone each session works in.",
+  "category": "Code and review",
   "requires": [
     "store"
   ],

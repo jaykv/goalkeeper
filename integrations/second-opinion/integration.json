@@ -2,6 +2,7 @@
   "id": "second-opinion",
   "name": "Second opinion",
   "description": "A reviewer agent reads each Bot change before you do, and sends it back once if it would not merge it. Costs one or two more agent runs per change.",
+  "category": "Goals and loops",
   "requires": ["repos", "sessions", "review", "bots"],
   "defaultOff": true
 }

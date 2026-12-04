@@ -2,6 +2,7 @@
   "id": "command-hooks",
   "name": "Command hooks",
   "description": "Runs your shell commands before and after agents' tool calls, with Claude Code's convention: JSON on stdin, exit 2 blocks.",
+  "category": "Safety and governance",
   "requires": ["sessions"],
   "env": [{ "name": "GOALKEEPER_COMMAND_HOOKS", "description": "{\"PreToolUse\": [{\"matcher\": \"Bash\", \"command\": \"/path/check.sh\"}], \"PostToolUse\": [], \"Stop\": []}", "required": true, "type": "json" }]
 }

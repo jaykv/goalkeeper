@@ -1,1 +1,1 @@
-{"id":"board","name":"Board","description":"Channels and threads where you and your agents talk. Agents post and read; only your posts can wake anyone.","requires":["store","sessions"]}
+{"id":"board","name":"Board","description":"Channels and threads where you and your agents talk. Agents post and read; only your posts can wake anyone.", "category": "Goals and loops","requires":["store","sessions"]}

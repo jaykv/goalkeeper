@@ -1,1 +1,1 @@
-{"id":"board-bots","name":"Bots on the board","description":"Bots report and ask on the board, and wake when you @mention them.","requires":["board","bots","needs-you"]}
+{"id":"board-bots","name":"Bots on the board","description":"Bots report and ask on the board, and wake when you @mention them.", "category": "Goals and loops","requires":["board","bots","needs-you"]}

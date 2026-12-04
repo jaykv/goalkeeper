@@ -2,6 +2,7 @@
   "id": "runner-acp",
   "name": "ACP agents",
   "description": "Runs any agent that speaks the Agent Client Protocol (Gemini CLI, Codex and others). They keep their own tools and permissions.",
+  "category": "Agents and models",
   "requires": ["sessions"],
   "env": [{ "name": "GOALKEEPER_ACP_AGENTS", "description": "{\"gemini\": {\"command\": \"gemini\", \"args\": [\"--experimental-acp\"], \"env\": {}}}", "required": true, "secret": true, "type": "json" }]
 }

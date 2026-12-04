@@ -1,0 +1,15 @@
+{
+  "id": "issue-triggers",
+  "name": "Issue triggers",
+  "description": "Starts a session for each open issue given a label you choose, on whichever code host the repository uses.",
+  "category": "Triggers and trackers",
+  "requires": ["store", "repos", "sessions", "code-hosts"],
+  "defaultOff": true,
+  "portable": [
+    {
+      "collection": "issue-watches",
+      "label": "Issue watches",
+      "risky": "starts agents from what others write in issues"
+    }
+  ]
+}

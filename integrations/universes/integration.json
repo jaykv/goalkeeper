@@ -1,1 +1,1 @@
-{ "id": "universes", "name": "Universes", "description": "Your whole setup as one thing: switch between several, move it to another machine, share it.", "requires": ["store"], "optional": ["repos"], "essential": true }
+{ "id": "universes", "name": "Universes", "description": "Your whole setup as one thing: switch between several, move it to another machine, share it.", "category": "Make it yours", "requires": ["store"], "optional": ["repos"], "essential": true }

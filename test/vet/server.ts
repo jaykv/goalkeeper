@@ -73,7 +73,7 @@ const { kernel, call } = await product(async ({ session, prompt, emit, tools }) 
 }, { universes: true });
 
 // The integrations that are off by default are on here, so their screens are checked too.
-for (const id of ['browser-use', 'github-triggers', 'voice']) await kernel.setEnabled(id, true);
+for (const id of ['browser-use', 'issue-triggers', 'voice']) await kernel.setEnabled(id, true);
 
 // Two repositories, so a flow that merges cannot change what the screens show.
 const wake = async (name: string, goal: string) => {
@@ -86,6 +86,8 @@ await until(async () => (await call<unknown[]>('GET', '/decisions')).length === 
 await call('POST', '/dreams/settings', { everySessions: 0 });
 const [seeded] = await call<{ id: string }[]>('GET', '/repos');
 await call('POST', '/dreams', { repoId: seeded!.id });
+// Its work goes to GitHub, so a session shows Open PR.
+await call('POST', `/code-hosts/repos/${seeded!.id}`, { host: 'github' });
 await until(async () => (await call<{ dreams: { status: string }[] }>('GET', '/dreams')).dreams[0]?.status === 'done');
 await call('POST', '/principles', { kind: 'principle', text: 'Say how you know' });
 await call('POST', '/board/messages', { channel: 'deploys', text: 'www is live' });

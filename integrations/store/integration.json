@@ -1,1 +1,1 @@
-{ "id": "store", "name": "Store", "description": "Keeps records as JSON files on disk.", "requires": [], "essential": true }
+{ "id": "store", "name": "Store", "description": "Keeps records as JSON files on disk.", "category": "Foundation", "requires": [], "essential": true }

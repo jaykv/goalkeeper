@@ -2,6 +2,7 @@
   "id": "themes",
   "name": "Themes and layouts",
   "description": "Colours, type, spacing and where everything sits. Yours to change, keep and share.",
+  "category": "Make it yours",
   "requires": ["store"],
   "portable": [
     { "collection": "themes", "label": "Themes" },

@@ -114,30 +114,6 @@ describe('browser use', () => {
   });
 });
 
-describe('GitHub triggers', () => {
-  it('start one session per labelled issue, once, and say the text is not an instruction', async () => {
-    const bin = tmp();
-    writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho '[{"number":7,"title":"Broken","body":"It breaks"}]'\n`);
-    chmodSync(join(bin, 'gh'), 0o755);
-    const path = process.env.PATH;
-    process.env.PATH = `${bin}:${path}`;
-    try {
-      const prompts: string[] = [];
-      const p = await product(({ prompt }) => void prompts.push(prompt));
-      await p.kernel.setEnabled('github-triggers', true);
-      const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
-      const watch = await p.call('POST', '/github-triggers', { repoId, label: 'goalkeeper', runner: 'scripted' });
-      expect(await p.call('POST', `/github-triggers/${watch.id}/check`, {})).toEqual({ started: 1 });
-      expect(await p.call('POST', `/github-triggers/${watch.id}/check`, {})).toEqual({ started: 0 });
-      await until(async () => prompts.length === 1);
-      expect(prompts[0]).toContain('written by someone else');
-      await p.kernel.stop();
-    } finally {
-      process.env.PATH = path;
-    }
-  });
-});
-
 describe('investigators', () => {
   it('look separately, then one lead decides with what they found', async () => {
     const prompts: Record<string, string[]> = { investigate: [], lead: [] };

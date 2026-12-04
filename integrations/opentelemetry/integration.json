@@ -2,6 +2,7 @@
   "id": "opentelemetry",
   "name": "OpenTelemetry",
   "description": "Sends a trace of each agent turn, with its tool steps and token use, to your collector over OTLP/HTTP.",
+  "category": "Connections",
   "requires": ["sessions"],
   "env": [
     { "name": "OTEL_EXPORTER_OTLP_ENDPOINT", "description": "Collector address, for example http://127.0.0.1:4318", "required": true },

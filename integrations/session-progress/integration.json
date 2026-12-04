@@ -1,1 +1,1 @@
-{ "id": "session-progress", "name": "Progress", "description": "Every step of a session in one list.", "requires": ["sessions"] }
+{ "id": "session-progress", "name": "Progress", "description": "Every step of a session in one list.", "category": "Work", "requires": ["sessions"] }

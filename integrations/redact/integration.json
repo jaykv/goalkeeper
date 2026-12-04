@@ -2,6 +2,7 @@
   "id": "redact",
   "name": "Redact secrets",
   "description": "Keeps your secrets' values out of chats, the board, memory and decisions. A mod made only of hooks.",
+  "category": "Safety and governance",
   "requires": [
     "secrets",
     "sessions",

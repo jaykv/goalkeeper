@@ -1,1 +1,1 @@
-{ "id": "plan", "name": "Plan first", "description": "An agent writes a plan without changing anything; it is built only when you approve it in Needs you.", "requires": ["sessions", "needs-you"] }
+{ "id": "plan", "name": "Plan first", "description": "An agent writes a plan without changing anything; it is built only when you approve it in Needs you.", "category": "Work", "requires": ["sessions", "needs-you"] }

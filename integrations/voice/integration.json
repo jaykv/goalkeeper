@@ -1,1 +1,1 @@
-{"id": "voice", "name": "Voice dictation", "description": "Speak into the composer. Your browser's speech service hears the audio.", "requires": ["sessions"], "defaultOff": true}
+{"id": "voice", "name": "Voice dictation", "description": "Speak into the composer. Your browser's speech service hears the audio.", "category": "Make it yours", "requires": ["sessions"], "defaultOff": true}

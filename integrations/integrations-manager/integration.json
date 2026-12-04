@@ -1,1 +1,1 @@
-{ "id": "integrations-manager", "name": "Integration manager", "description": "Turn integrations on and off.", "requires": [], "essential": true }
+{ "id": "integrations-manager", "name": "Integration manager", "description": "Turn integrations on and off.", "category": "Foundation", "requires": [], "essential": true }

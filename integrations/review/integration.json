@@ -1,1 +1,1 @@
-{ "id": "review", "name": "Review", "description": "An agent reviews a session or branch diff.", "requires": ["store","repos","sessions"] }
+{ "id": "review", "name": "Review", "description": "An agent reviews a session or branch diff.", "category": "Code and review", "requires": ["store","repos","sessions"] }

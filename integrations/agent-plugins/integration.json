@@ -2,6 +2,7 @@
   "id": "agent-plugins",
   "name": "Agent plugins",
   "description": "Install plugins in the agent-plugins.org format: skills and MCP servers for your agents.",
+  "category": "Agents and models",
   "requires": [
     "store",
     "sessions"

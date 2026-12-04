@@ -16,7 +16,8 @@ Folders are discovered; there is no list to edit. Restart the server after addin
 { "id": "hello", "name": "Hello", "description": "Counts sessions.", "requires": ["sessions"] }
 ```
 
-Optional: `essential` (cannot be turned off), `defaultOff`, and `env`, its settings:
+Optional: `category` (its heading under Settings → Integrations, such as `"Code and review"`),
+`essential` (cannot be turned off), `defaultOff`, and `env`, its settings:
 
 ```json
 "env": [{ "name": "HELLO_TOKEN", "description": "...", "required": true }]
@@ -143,11 +144,40 @@ See `packages/sdk/src/web.tsx`. An integration that throws shows an error in its
 | An agent backend, with its models | `sessions.registerRunner` |
 | MCP tools for agents, closed when the turn ends | `sessions.addTools` |
 | A mode such as Ask | `sessions.registerMode` |
+| A code host such as Bitbucket or Gitea | `codeHosts.register` (below) |
 | Context, environment or prompt rewriting | `sessions.addContext`, `addEnv`, `addExpander` |
 | Anything before or after an event | a hook (above) |
 | Something a person can approve | `inbox.registerAction`, then `inbox.add` |
 
 Integrations are trusted code: they run in the server process with your privileges.
+
+## Code hosts
+
+GitHub and GitLab are integrations like any other: each registers a `CodeHost` with `code-hosts`,
+which owns everything they have in common. The Open PR / Open MR button, the Code hosts settings page,
+the choice of host per repository and issue triggers all work for any host registered here.
+
+```ts
+import { CodeHostsService } from '../code-hosts/api.ts';
+import { authStatus, lastUrl, mustRun } from '../code-hosts/cli.ts';
+
+const setup: ServerSetup = ctx => {
+  ctx.onDispose(ctx.use(CodeHostsService).register({
+    id: 'gitea',
+    name: 'Gitea',
+    change: { noun: 'pull request', short: 'PR', ref: '#' },
+    serves: host => host === 'gitea.example.com',
+    status: async () => ({ cli: 'tea', signIn: 'tea login add', install: 'https://gitea.com/gitea/tea', ...(await authStatus('tea', ['whoami'])) }),
+    openChange: async (cwd, { branch, title, body }) => ({ url: lastUrl(await mustRun('tea', ['pr', 'create', '--head', branch, '--title', title, '--description', body], { cwd }))! }),
+    issues: async (cwd, { label }) => JSON.parse(await mustRun('tea', ['issues', '--labels', label, '--output', 'json'], { cwd })),
+  }));
+};
+```
+
+List `code-hosts` in `requires`. A repository's host is worked out from the host name of its origin;
+a person can pick another, or none, under Settings → Code hosts. Before a request is opened,
+`change.open` lets a mod rewrite its title and body or refuse it; `after` hears its address. The
+branch is pushed only after `repo.merge` has had its say, so principles still apply.
 
 ## Travelling with a universe
 

@@ -2,6 +2,7 @@
   "id": "knowledge",
   "name": "Knowledge and playbooks",
   "description": "Notes every session reads, and !playbooks you can call.",
+  "category": "Knowledge",
   "requires": [
     "store",
     "sessions"

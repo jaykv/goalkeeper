@@ -95,6 +95,8 @@ export interface IntegrationManifest {
   id: string;
   name: string;
   description: string;
+  /** Where it is listed under Settings → Integrations, such as "Code and review". */
+  category?: string;
   /** Ids of integrations this one cannot run without. */
   requires?: string[];
   /** Used if they are on, and loaded first. It works without them. */

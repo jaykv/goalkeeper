@@ -2,6 +2,7 @@
   "id": "bots",
   "name": "Bots",
   "description": "Standing owners of a goal. They find the work, delegate it and bring you decisions.",
+  "category": "Goals and loops",
   "requires": [
     "store",
     "repos",

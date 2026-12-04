@@ -1,1 +1,1 @@
-{ "id": "generative-ui", "name": "Generative UI", "description": "Agents draw live panels in the chat (tables, charts, stats, checklists) from a fixed set of components.", "requires": ["store", "sessions"] }
+{ "id": "generative-ui", "name": "Generative UI", "description": "Agents draw live panels in the chat (tables, charts, stats, checklists) from a fixed set of components.", "category": "Make it yours", "requires": ["store", "sessions"] }
