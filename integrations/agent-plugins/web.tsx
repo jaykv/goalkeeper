@@ -66,7 +66,7 @@ function Plugins() {
           <input className={field} value={source} onChange={e => setSource(e.target.value)} data-testid="plugin-source" />
         </Labeled>
         <Problem error={install.error ?? toggle.error} />
-        <Button size="sm" disabled={install.isPending} onClick={() => install.mutate(undefined, { onSuccess: () => setSource('') })}>
+        <Button variant="primary" size="sm" disabled={install.isPending} onClick={() => install.mutate(undefined, { onSuccess: () => setSource('') })}>
           Install
         </Button>
       </Card>

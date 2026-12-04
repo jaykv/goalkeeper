@@ -129,7 +129,7 @@ function DreamsPage() {
             ))}
             <form className="flex gap-2" onSubmit={e => (e.preventDefault(), text.trim() && add.mutate(undefined, { onSuccess: () => setText('') }))}>
               <input className={field} value={text} onChange={e => setText(e.target.value)} placeholder="Tell agents something to remember" aria-label="New note" data-testid="new-note" />
-              <Button size="sm" type="submit" data-testid="add-note">Remember</Button>
+              <Button variant="primary" size="sm" type="submit" data-testid="add-note">Remember</Button>
             </form>
             <Problem error={add.error} />
           </>

@@ -16,3 +16,44 @@ body {
   background: var(--sidebar);
   color: var(--foreground);
 }
+
+/* Native controls (lists, scrollbars, date pickers) follow the light or dark choice. */
+:root {
+  color-scheme: light;
+  accent-color: var(--foreground);
+}
+html.dark {
+  color-scheme: dark;
+}
+
+/* A visible ring for keyboard users only. */
+:where(a, button, select, input, textarea, summary, [role='tab'], [tabindex]):focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--foreground) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* Quiet scrollbars that stay out of the way until needed. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+}
+
+summary {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

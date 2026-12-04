@@ -67,7 +67,7 @@ function ProjectForm({ project, repos, done }: { project?: Project; repos: Repo[
       </fieldset>
       <Problem error={save.error ?? remove.error} />
       <div className="flex gap-2">
-        <Button size="sm" disabled={save.isPending} onClick={submit} data-testid={project ? undefined : 'project-create'}>
+        <Button variant="primary" size="sm" disabled={save.isPending} onClick={submit} data-testid={project ? undefined : 'project-create'}>
           {project ? 'Save' : 'Create project'}
         </Button>
         {project && (

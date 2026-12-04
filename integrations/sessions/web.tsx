@@ -1,7 +1,7 @@
 import type { Project, Session } from '@goalkeeper/sdk';
 import { field, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { Circle, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
@@ -129,19 +129,26 @@ function SessionPage() {
   );
 }
 
+const STATUS = {
+  working: { Icon: LoaderCircle, tone: 'text-sky-600 dark:text-sky-400 animate-spin', label: 'Working' },
+  waiting: { Icon: CircleDot, tone: 'text-amber-600 dark:text-amber-400', label: 'Waiting for you' },
+  complete: { Icon: CircleCheck, tone: 'text-emerald-600 dark:text-emerald-400', label: 'Complete' },
+  failed: { Icon: TriangleAlert, tone: 'text-red-600 dark:text-red-400', label: 'Failed' },
+} as const;
+
 function SessionRow({ session }: { session: Session }) {
-  const Icon = session.status === 'working' ? LoaderCircle : session.status === 'failed' ? TriangleAlert : Circle;
+  const { Icon, tone, label } = STATUS[session.status] ?? STATUS.complete;
   return (
     <NavLink
       to={`/sessions/${session.id}`}
-      className={({ isActive }) => `flex items-start gap-2 rounded-lg px-2 py-1.5 ${isActive ? 'bg-muted' : 'hover:bg-card'}`}
+      className={({ isActive }) => `flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors ${isActive ? 'bg-muted' : 'hover:bg-card'}`}
     >
-      <Icon size={12} className={`mt-1 shrink-0 text-muted-foreground ${session.status === 'working' ? 'animate-spin' : ''}`} />
+      <Icon size={12} className={`mt-1 shrink-0 ${tone}`} aria-label={label} role="img" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{session.title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{session.activity || session.status}</span>
+        <span className="block truncate text-xs text-muted-foreground">{session.activity || label}</span>
       </span>
-      {session.hasChanges && <GitPullRequest size={12} className="mt-1 shrink-0 text-muted-foreground" />}
+      {session.hasChanges && <GitPullRequest size={12} className="mt-1 shrink-0 text-muted-foreground" aria-label="Has changes" role="img" />}
     </NavLink>
   );
 }

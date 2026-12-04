@@ -106,7 +106,7 @@ function Helper() {
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3">
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>Hello. Ask me how something works, or to set it up for you. I show every change before it happens.</p>
-            {['What can you do here?', 'Make a calmer dark theme', 'Create a Bot that watches our tests', 'Build me a workflow for a weekly report'].map(idea => (
+            {['What can you do here?', 'Make a calmer dark theme', 'Create a Bot that watches our tests', 'Schedule a weekly report on our tests'].map(idea => (
               <Button key={idea} size="sm" onClick={() => send.mutate(idea)}>
                 {idea}
               </Button>

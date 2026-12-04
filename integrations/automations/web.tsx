@@ -41,7 +41,7 @@ function Automations() {
           </Labeled>
           <Labeled label="Every N minutes"><input className={field} value={every} onChange={e => setEvery(e.target.value)} /></Labeled>
           <Problem error={add.error ?? run.error} />
-          <Button size="sm" onClick={() => add.mutate(undefined, { onSuccess: () => (setName(''), setPrompt('')) })}>Add automation</Button>
+          <Button variant="primary" size="sm" onClick={() => add.mutate(undefined, { onSuccess: () => (setName(''), setPrompt('')) })}>Add automation</Button>
         </Card>
       </div>
     </Page>

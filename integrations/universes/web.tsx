@@ -375,7 +375,7 @@ function Universes() {
           <Labeled label="Start an empty one">
             <input className={field} value={name} onChange={e => setName(e.target.value)} data-testid="universe-name" />
           </Labeled>
-          <Button size="sm" data-testid="universe-create" onClick={() => create.mutate(undefined, { onSuccess: () => setName('') })}>
+          <Button variant="primary" size="sm" data-testid="universe-create" onClick={() => create.mutate(undefined, { onSuccess: () => setName('') })}>
             Create
           </Button>
           <Problem error={create.error} />

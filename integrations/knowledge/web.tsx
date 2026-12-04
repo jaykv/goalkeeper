@@ -36,7 +36,7 @@ function Knowledge() {
         </Labeled>
         <Labeled label="Text"><textarea className={field} rows={4} value={body} onChange={e => setBody(e.target.value)} /></Labeled>
         <Problem error={add.error} />
-        <Button size="sm" onClick={() => add.mutate(undefined, { onSuccess: () => (setTitle(''), setBody('')) })}>Add</Button>
+        <Button variant="primary" size="sm" onClick={() => add.mutate(undefined, { onSuccess: () => (setTitle(''), setBody('')) })}>Add</Button>
       </Card>
     </div>
   );

@@ -57,7 +57,7 @@ function Secrets() {
           Hand the value to agents instead (they can read it)
         </label>
         <Problem error={add.error} />
-        <Button size="sm" data-testid="secret-save" onClick={() => add.mutate(undefined, { onSuccess: () => (setName(''), setValue(''), setHosts('')) })}>Save</Button>
+        <Button variant="primary" size="sm" data-testid="secret-save" onClick={() => add.mutate(undefined, { onSuccess: () => (setName(''), setValue(''), setHosts('')) })}>Save</Button>
       </Card>
     </div>
   );

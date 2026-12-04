@@ -1,6 +1,7 @@
 /** The frame: icon rail, list column, main area. Everything inside comes from integrations. */
 import { SlotsContext, Unauthorized, useApi, type WebIntegration } from '@goalkeeper/sdk/web';
 import { arrange, useLayout } from '@goalkeeper/sdk/layout';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@mastra/playground-ui/components/Tooltip';
 import { PanelLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
@@ -52,23 +53,31 @@ export function Shell() {
   if (info.error) return <p className="p-8 text-sm text-muted-foreground">{info.error.message}</p>;
   if (!info.data) return null;
 
+  const flat = layout.rail === 'top' || layout.rail === 'bottom';
+  // The tooltip opens away from the edge the rail sits on.
+  const side = ({ left: 'right', right: 'left', top: 'bottom', bottom: 'top' } as const)[layout.rail];
   const icon = (item: (typeof slots.rail)[number]) => (
-    <NavLink
-      key={item.id}
-      to={item.to}
-      // Where one rail address sits under another, only the nearer one lights up.
-      end={item.to === '/' || slots.rail.some(other => other.to !== item.to && other.to.startsWith(`${item.to}/`) && pathname.startsWith(other.to))}
-      title={item.label}
-      aria-label={item.label}
-      className={({ isActive }) =>
-        `grid size-8 shrink-0 place-items-center rounded-lg ${isActive ? 'bg-card text-foreground' : 'text-muted-foreground hover:bg-card'}`
-      }
-    >
-      <item.icon size={17} />
-    </NavLink>
+    <Tooltip key={item.id}>
+      <TooltipTrigger
+        render={props => (
+          <NavLink
+            {...props}
+            to={item.to}
+            // Where one rail address sits under another, only the nearer one lights up.
+            end={item.to === '/' || slots.rail.some(other => other.to !== item.to && other.to.startsWith(`${item.to}/`) && pathname.startsWith(other.to))}
+            aria-label={item.label}
+            className={({ isActive }) =>
+              `grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${isActive ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground'}`
+            }
+          >
+            <item.icon size={17} />
+          </NavLink>
+        )}
+      />
+      <TooltipContent side={side}>{item.label}</TooltipContent>
+    </Tooltip>
   );
 
-  const flat = layout.rail === 'top' || layout.rail === 'bottom';
   return (
     <SlotsContext.Provider value={slots}>
       <div className={`flex h-full gap-1 p-1.5 ${flat ? 'flex-col' : ''}`}>

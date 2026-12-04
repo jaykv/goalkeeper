@@ -39,7 +39,7 @@ function Repositories() {
           <input className={field} value={allowedHosts} onChange={e => setAllowedHosts(e.target.value)} placeholder="registry.npmjs.org" />
         </Labeled>
         <Problem error={add.error} />
-        <Button size="sm" disabled={!path.trim()} onClick={() => add.mutate(undefined, { onSuccess: () => setPath('') })}>
+        <Button variant="primary" size="sm" disabled={!path.trim()} onClick={() => add.mutate(undefined, { onSuccess: () => setPath('') })}>
           Add repository
         </Button>
       </Card>

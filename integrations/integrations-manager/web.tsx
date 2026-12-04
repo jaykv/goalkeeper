@@ -62,7 +62,7 @@ function Configure({ integration }: { integration: Info }) {
           </Labeled>
         );
       })}
-      <Button size="sm" type="submit" disabled={!Object.keys(changed).length || save.isPending}>
+      <Button variant="primary" size="sm" type="submit" disabled={!Object.keys(changed).length || save.isPending}>
         Save and reload
       </Button>
       <Problem error={save.error} />

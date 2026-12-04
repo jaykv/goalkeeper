@@ -52,7 +52,7 @@ function AllBots() {
   const inProject = useInProject();
   const bots = { data: found.data && inProject(found.data) };
   return (
-    <Page title="Bots" actions={<Button size="sm" render={<Link to="/bots/new" />}>New Bot</Button>}>
+    <Page title="Bots" actions={<Button variant="primary" size="sm" render={<Link to="/bots/new" />}>New Bot</Button>}>
       {bots.data?.length === 0 && <Empty>Give a Bot a goal, not a backlog.</Empty>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {bots.data?.map(bot => (

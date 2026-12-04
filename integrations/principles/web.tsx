@@ -63,7 +63,7 @@ function Principles() {
             </Labeled>
           )}
           <Problem error={add.error} />
-          <Button size="sm" data-testid="principle-add" onClick={() => add.mutate(undefined, { onSuccess: () => (setText(''), setPattern('')) })}>
+          <Button variant="primary" size="sm" data-testid="principle-add" onClick={() => add.mutate(undefined, { onSuccess: () => (setText(''), setPattern('')) })}>
             Add
           </Button>
         </Card>

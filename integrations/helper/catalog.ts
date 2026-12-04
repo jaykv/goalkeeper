@@ -5,7 +5,7 @@
  */
 export const READS = [
   '/projects', '/repos', '/bots', '/sessions', '/decisions', '/principles', '/knowledge', '/automations',
-  '/workflows', '/themes', '/universes', '/artifacts', '/plugins', '/secrets', '/providers', '/runners', '/integrations',
+  '/themes', '/universes', '/artifacts', '/plugins', '/secrets', '/providers', '/runners', '/integrations',
 ];
 
 interface Change {
@@ -31,9 +31,6 @@ export const CHANGES: Change[] = [
   { method: 'DELETE', path: '/knowledge/:id', does: 'Remove a note or playbook' },
   { method: 'POST', path: '/automations', does: 'Schedule a prompt', body: '{name, prompt, repoId, everyMinutes (5+)}' },
   { method: 'DELETE', path: '/automations/:id', does: 'Delete an automation' },
-  { method: 'POST', path: '/workflows', does: 'Create or change a workflow', body: 'as GET /workflows shows; include id to change one' },
-  { method: 'DELETE', path: '/workflows/:id', does: 'Delete a workflow' },
-  { method: 'POST', path: '/workflows/:id/run', does: 'Run a workflow', body: '{inputs}' },
   { method: 'POST', path: '/themes', does: 'Save and use a theme', body: '{id? (to change your own), name, light, dark (colours by token: background, foreground, sidebar, card, muted, muted-foreground, border), font: default|system|serif|mono|readable, corners 0-2, density 0.75-1.3, width 30-120, layout: {rail: left|right|top|bottom, panel: left|right|hidden, panelWidth, helper: right|left|hidden, start, hidden: {rail:[ids], tabs:[ids]}, order}}' },
   { method: 'POST', path: '/themes/:id/use', does: 'Switch theme' },
   { method: 'POST', path: '/universes', does: 'Start an empty universe', body: '{name, description?}' },

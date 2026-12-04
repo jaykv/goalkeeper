@@ -57,7 +57,7 @@ function Write({ channel, re, placeholder }: { channel: string; re?: string; pla
     >
       <div className="flex gap-2">
         <input className={field} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} data-testid={re ? 'board-reply' : 'board-write'} />
-        <Button type="submit" size="sm" data-testid={re ? 'board-reply-send' : 'board-send'}>Send</Button>
+        <Button variant="primary" type="submit" size="sm" data-testid={re ? 'board-reply-send' : 'board-send'}>Send</Button>
       </div>
       <Problem error={send.error} />
     </form>
