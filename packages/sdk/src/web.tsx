@@ -10,6 +10,8 @@ export interface RailItem {
   to: string;
   order: number;
   placement?: 'top' | 'bottom';
+  /** Drawn over the icon's corner, for a count that should be seen from anywhere. */
+  badge?: ComponentType;
 }
 
 export interface WebIntegration {

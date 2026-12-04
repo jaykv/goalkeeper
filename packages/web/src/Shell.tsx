@@ -74,10 +74,11 @@ export function Shell() {
             end={item.to === '/' || slots.rail.some(other => other.to !== item.to && other.to.startsWith(`${item.to}/`) && pathname.startsWith(other.to))}
             aria-label={item.label}
             className={({ isActive }) =>
-              `grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${isActive ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground'}`
+              `relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${isActive ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground'}`
             }
           >
             <item.icon size={17} />
+            {item.badge && <item.badge />}
           </NavLink>
         )}
       />

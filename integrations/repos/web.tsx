@@ -54,6 +54,7 @@ function Switcher() {
   if (!repos.data?.length) return null;
   return (
     <div className="sticky bottom-0 mt-auto bg-background pt-2">
+      <p className="px-1 pb-1 text-xs text-muted-foreground">Working in</p>
       <select
         className={field}
         aria-label="Current repository"

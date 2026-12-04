@@ -1,7 +1,7 @@
 import type { Project } from '@goalkeeper/sdk';
 import { Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, setProject, useApi, useProject, useSend } from '@goalkeeper/sdk/web';
-import { FolderKanban } from 'lucide-react';
+import { FolderKanban, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { Repo } from '../repos/api.ts';
@@ -23,8 +23,13 @@ function Switcher() {
           </option>
         ))}
       </select>
-      <Link to="/projects" className="shrink-0 text-xs underline">
-        Edit
+      <Link
+        to="/projects"
+        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+        aria-label="Edit projects"
+        title="Edit projects"
+      >
+        <Settings2 size={15} />
       </Link>
     </div>
   );

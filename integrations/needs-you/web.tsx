@@ -127,6 +127,18 @@ const BADGED = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#191919"/><path d="M14 46V22a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v24" fill="none" stroke="#efefef" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="44" r="6" fill="#338ced"/><circle cx="50" cy="14" r="12" fill="#fbb315" stroke="#191919" stroke-width="4"/></svg>',
 )}`;
 
+/** The count on the rail icon, so it shows even with the list column hidden. */
+function RailBadge() {
+  const decisions = useDecisions();
+  const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
+  if (!count) return null;
+  return (
+    <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold tabular-nums text-black" aria-label={`${count} waiting`}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
 function PanelLink() {
   const decisions = useDecisions();
   const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
@@ -145,7 +157,7 @@ function PanelLink() {
 }
 
 export default defineWebIntegration({
-  rail: [{ id: 'needs-you', label: 'Needs you', icon: Inbox, to: '/needs-you', order: 3 }],
+  rail: [{ id: 'needs-you', label: 'Needs you', icon: Inbox, to: '/needs-you', order: 3, badge: RailBadge }],
   routes: [{ path: '/needs-you', element: <NeedsYou /> }],
   panel: [{ id: 'needs-you', order: 1, Component: PanelLink }],
 });
