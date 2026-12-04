@@ -1,5 +1,5 @@
 import type { Bot, Check, Decision, Project, Session } from '@goalkeeper/sdk';
-import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { ago, Button, Card, Empty, field, Labeled, Page, Problem, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Bot as BotIcon, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -289,40 +289,76 @@ function BotPage() {
             </div>
           )}
         </div>
-        <aside className="max-h-[55%] shrink-0 space-y-3 overflow-auto border-t border-border p-3 lg:max-h-none lg:w-96 lg:border-l lg:border-t-0">
-          <DecisionStack decisions={(decisions.data ?? []).filter(d => d.botId === id)} />
-          <Card className="space-y-1 text-sm">
-            <p><b>Goal</b> {bot.goal}</p>
-            <p><b>How you know</b> {bot.measure}</p>
-            <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
-          </Card>
-          <MeasureHistory checks={measured} />
-          {mine.length > 0 && (
-            <Card className="space-y-1">
-              <p className="text-sm font-medium">Its sessions</p>
-              {mine.map(s => (
-                <Link key={s.id} to={`/sessions/${s.id}`} className="block truncate text-sm">
-                  {s.title} <span className="text-xs text-muted-foreground">· {s.activity || s.status}</span>
-                </Link>
-              ))}
-            </Card>
-          )}
-          {measured.some(c => !c.samples.length) && (
-            <Card className="space-y-1 text-xs">
-              <p className="text-sm font-medium">Waiting to be measured</p>
-              {measured.filter(c => !c.samples.length).map(c => (
-                <p key={c.id}>
-                  {c.expectation} <span className="text-muted-foreground">· from {c.baseline.join(', ')} · {ago(c.createdAt)}</span>
-                </p>
-              ))}
-            </Card>
-          )}
-          {bot.memory.length > 0 && (
-            <details className="text-xs">
-              <summary className="cursor-pointer">Memory ({bot.memory.length})</summary>
-              <ul className="mt-1 list-disc pl-4">{bot.memory.map((m, i) => <li key={i}>{m}</li>)}</ul>
-            </details>
-          )}
+        <aside className="max-h-[55%] shrink-0 overflow-auto border-t border-border p-3 lg:max-h-none lg:w-96 lg:border-l lg:border-t-0">
+          <Sections
+            page="bot"
+            className="space-y-3"
+            sections={[
+              { id: 'needs-you', label: 'What needs you', node: <DecisionStack decisions={(decisions.data ?? []).filter(d => d.botId === id)} /> },
+              {
+                id: 'goal',
+                label: 'Goal',
+                node: (
+                  <Card className="space-y-1 text-sm">
+                    <p><b>Goal</b> {bot.goal}</p>
+                    <p><b>How you know</b> {bot.measure}</p>
+                    <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
+                  </Card>
+                ),
+              },
+              ...(measured.some(c => c.samples.length && c.baseline.length) ? [{ id: 'measure', label: 'Its measure', node: <MeasureHistory checks={measured} /> }] : []),
+              ...(mine.length
+                ? [
+                    {
+                      id: 'sessions',
+                      label: 'Its sessions',
+                      node: (
+                        <Card className="space-y-1">
+                          <p className="text-sm font-medium">Its sessions</p>
+                          {mine.map(s => (
+                            <Link key={s.id} to={`/sessions/${s.id}`} className="block truncate text-sm hover:underline">
+                              {s.title} <span className="text-xs text-muted-foreground">· {s.activity || s.status}</span>
+                            </Link>
+                          ))}
+                        </Card>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(measured.some(c => !c.samples.length)
+                ? [
+                    {
+                      id: 'waiting',
+                      label: 'Waiting to be measured',
+                      node: (
+                        <Card className="space-y-1 text-xs">
+                          <p className="text-sm font-medium">Waiting to be measured</p>
+                          {measured.filter(c => !c.samples.length).map(c => (
+                            <p key={c.id}>
+                              {c.expectation} <span className="text-muted-foreground">· from {c.baseline.join(', ')} · {ago(c.createdAt)}</span>
+                            </p>
+                          ))}
+                        </Card>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(bot.memory.length
+                ? [
+                    {
+                      id: 'memory',
+                      label: 'Memory',
+                      node: (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer">Memory ({bot.memory.length})</summary>
+                          <ul className="mt-1 list-disc pl-4">{bot.memory.map((m, i) => <li key={i}>{m}</li>)}</ul>
+                        </details>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </aside>
       </div>
     </Page>
