@@ -1,0 +1,155 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Decision } from '@goalkeeper/sdk';
+import type { Run } from '../integrations/workflows/api.ts';
+import { checkWorkflow, render } from '../integrations/workflows/define.ts';
+import { gitRepo, product, until } from './helpers.ts';
+
+const score = (dir: string) => readFileSync(join(dir, 'score'), 'utf8').trim();
+const ended = (call: (m: string, p: string) => Promise<any>, id: string, status?: Run['status']) =>
+  until(async () => {
+    const run: Run = await call('GET', `/workflows/runs/${id}`);
+    return (status ? run.status === status : !['running'].includes(run.status)) && run;
+  });
+
+describe('workflows', () => {
+  it('builds, has a failing check fixed, and merges only when a person approves', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ session, prompt, emit }) => {
+      // First it gets it wrong; told the check failed, it puts it right.
+      writeFileSync(join(session.workdir, 'score'), prompt.includes('failed') ? '3\n' : '2\n');
+      emit({ type: 'text', text: prompt.includes('failed') ? 'Fixed.' : 'Built.' });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const wf = await call('POST', '/workflows', {
+      name: 'Ship it',
+      repoId,
+      steps: [
+        { id: 'build', kind: 'agent', title: 'Build', prompt: 'Make the score {{input}}' },
+        { id: 'test', kind: 'check', title: 'Score is 3', command: 'test "$(cat score)" = 3', onFail: 'fix' },
+        { id: 'ok', kind: 'approval', title: 'Merge', merge: true },
+      ],
+    });
+    const started: Run = await call('POST', `/workflows/${wf.id}/run`, { input: 'three' });
+    const waiting = await ended(call, started.id, 'waiting');
+    expect(waiting.steps.test).toMatchObject({ status: 'done', note: 'Passed after 1 fix' });
+    expect(score(repo)).toBe('1');
+
+    const card = (await call<Decision[]>('GET', '/decisions')).find(d => d.id === waiting.steps.ok!.decisionId)!;
+    expect(card).toMatchObject({ kind: 'approve', title: 'Ship it: Merge', action: { type: 'merge' } });
+    expect(card.evidence.find(e => e.label === 'Change')?.value).toMatch(/^\+1 −1/);
+    await expect(call('POST', `/workflows/${wf.id}/run`, {})).rejects.toThrow('already running');
+
+    await call('POST', `/decisions/${card.id}`, { resolution: 'approve' });
+    const done = await ended(call, started.id, 'done');
+    expect(done.steps.ok).toMatchObject({ status: 'done', note: 'Approved and merged' });
+    expect(score(repo)).toBe('3');
+    // Merged already, so nothing more is asked of anyone.
+    expect((await call<Decision[]>('GET', '/decisions')).filter(d => d.status === 'open')).toHaveLength(0);
+    await kernel.stop();
+  });
+
+  it('hillclimbs: keeps rounds that beat the measure, undoes one that does not, and stops', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ session, prompt, emit }) => {
+      const round = Number(prompt.match(/Round (\d+)/)?.[1]);
+      const now = Number(score(session.workdir));
+      // Rounds 1 and 2 help; round 3 makes it worse.
+      writeFileSync(join(session.workdir, 'score'), `${round === 3 ? now - 5 : now + 1}\n`);
+      emit({ type: 'text', text: `round ${round}` });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const wf = await call('POST', '/workflows', {
+      name: 'Climb',
+      repoId,
+      steps: [
+        { id: 'climb', kind: 'repeat', title: 'Raise it', rounds: 5, patience: 1, measure: { command: 'cat score', direction: 'up' }, steps: [{ id: 'try', kind: 'agent', title: 'Try', prompt: 'Raise the score' }] },
+      ],
+    });
+    const run = await ended(call, (await call('POST', `/workflows/${wf.id}/run`, {})).id, 'done');
+    expect(run.steps.climb!.baseline).toEqual([1, 1, 1]);
+    expect(run.steps.climb!.rounds!.map(r => [r.kept, r.samples[0]])).toEqual([
+      [true, 2],
+      [true, 3],
+      [false, -2],
+    ]);
+    const session = (await call('GET', '/sessions')).find((s: any) => s.id === run.sessionId);
+    expect(score(session.workdir)).toBe('3');
+    // The change that held is waiting for a person.
+    const card = (await call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Climb: review the change')!;
+    expect(card.action?.type).toBe('merge');
+    expect(score(repo)).toBe('1');
+    await kernel.stop();
+  });
+
+  it('runs branches at once, writes them up as an artifact, and stops at a failing check', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ session, emit }) => emit({ type: 'text', text: `${session.title} says hi` }));
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const wf = await call('POST', '/workflows', {
+      name: 'Panel',
+      repoId,
+      notify: 'always',
+      steps: [
+        {
+          id: 'look', kind: 'parallel', title: 'Look',
+          branches: [[{ id: 'a', kind: 'agent', title: 'A', prompt: 'look', readOnly: true }], [{ id: 'b', kind: 'agent', title: 'B', prompt: 'look', readOnly: true }]],
+        },
+        { id: 'doc', kind: 'report', title: 'Findings', text: '# Findings\n\n{{steps.look}}', to: 'artifact' },
+      ],
+    });
+    const run = await ended(call, (await call('POST', `/workflows/${wf.id}/run`, {})).id, 'done');
+    expect(run.sessionIds).toHaveLength(2);
+    const artifact = await call('GET', `/artifacts/${run.steps.doc!.artifactId}`);
+    expect(artifact.content).toContain('Panel: A says hi');
+    expect(artifact.content).toContain('Panel: B says hi');
+    expect((await call<Decision[]>('GET', '/decisions')).some(d => d.title === 'Panel finished')).toBe(true);
+
+    const broken = await call('POST', '/workflows', { name: 'Broken', repoId, steps: [{ kind: 'check', title: 'Never', command: 'exit 3' }] });
+    const failed = await ended(call, (await call('POST', `/workflows/${broken.id}/run`, {})).id, 'failed');
+    expect(failed.error).toContain('exit 3');
+    expect((await call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Broken stopped at "Never"')).toBeTruthy();
+    await kernel.stop();
+  });
+
+  it('starts on events, but never from its own sessions, and checks a webhook token', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ prompt, emit }) => {
+      if (prompt === 'break') throw new Error('boom');
+      emit({ type: 'text', text: 'looked' });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const wf = await call('POST', '/workflows', {
+      name: 'Triage',
+      repoId,
+      trigger: { kind: 'event', event: 'session.failed' },
+      steps: [{ id: 'why', kind: 'agent', title: 'Why', prompt: 'break' }],
+    });
+    await call('POST', '/sessions', { prompt: 'break', repoId, runner: 'scripted' });
+    const first = await until(async () => (await call<Run[]>('GET', '/workflows/runs')).find(r => r.workflowId === wf.id && r.status === 'failed'));
+    expect(first.input).toContain('failed');
+    // Its own failure did not start it again.
+    await new Promise(r => setTimeout(r, 300));
+    expect((await call<Run[]>('GET', '/workflows/runs')).filter(r => r.workflowId === wf.id)).toHaveLength(1);
+
+    const hook = await call('POST', '/workflows', { name: 'Hook', repoId, trigger: { kind: 'event', event: 'webhook' }, steps: [{ kind: 'agent', title: 'Go', prompt: '{{input}}' }] });
+    expect(hook.secret).toBe(true);
+    const { secret } = await call('GET', `/workflows/${hook.id}/secret`);
+    const inbound = (token: string) => kernel.receive('workflows', { method: 'POST', headers: { authorization: `Bearer ${token}` }, raw: '{"deploy":"done"}' });
+    expect((await inbound('wrong')).status).toBe(401);
+    expect((await inbound(secret)).status).toBe(202);
+    const run = await until(async () => (await call<Run[]>('GET', '/workflows/runs')).find(r => r.workflowId === hook.id && r.status === 'done'));
+    expect(run.input).toBe('{"deploy":"done"}');
+    await kernel.stop();
+  });
+
+  it('checks what it is given', () => {
+    expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [] })).toThrow('at least one step');
+    expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', branches: [[{ kind: 'approval' }], [{ kind: 'agent', prompt: 'p' }]] }] })).toThrow('inside a branch');
+    expect(() => checkWorkflow({ name: 'x', repoId: 'r', trigger: { kind: 'schedule', everyMinutes: 1 }, steps: [{ kind: 'agent', prompt: 'p' }] })).toThrow('5 minutes');
+    const ok = checkWorkflow({ name: 'x', repoId: 'r', steps: [{ id: 'a', kind: 'agent', prompt: 'p' }, { id: 'a', kind: 'agent', prompt: 'q' }] });
+    expect(new Set(ok.steps.map(s => s.id)).size).toBe(2);
+    expect(render('{{input}} then {{steps.a}} then {{steps.zz}}', { input: 'in', last: '', steps: { a: 'A' } })).toBe('in then A then {{steps.zz}}');
+  });
+});

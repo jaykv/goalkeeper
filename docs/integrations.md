@@ -115,6 +115,7 @@ const setup: ServerSetup = ctx => {
 | `repo.merge` | a branch leaving (refuse only) | the same |
 | `model.attempt` | which agent and model a try runs on; after a failure, whether and when to retry | how the try went |
 | `store.write` | any record any integration saves or deletes | the same |
+| `workflow.run` | | a run started, a step moved, or it ended |
 
 - `ctx.before(hook, handler, { priority })`: lower runs first, then load order. Each sees what the one
   before it returned. Return nothing to leave the payload alone.

@@ -1,0 +1,6 @@
+# screens: workflows
+open /workflows/new?template=build-check-approve
+type workflow-name "Nightly fix"
+tap workflow-save
+see "Run now"
+see "Merge the change"

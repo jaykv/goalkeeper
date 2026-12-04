@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Session } from '@goalkeeper/sdk';
 import { ApiHook, IntegrationHook } from '@goalkeeper/sdk/events';
+import type { Hook } from '@goalkeeper/sdk/hooks';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { BoardPostHook } from '../board/api.ts';
 import { MemoryHook } from '../dreams/api.ts';
@@ -13,7 +14,7 @@ import { openChain, sha, type Entry } from './chain.ts';
 
 const MAX_FIELD = 8000;
 /** What agents are told and bound by: its history matters as much as theirs. */
-const CONFIG = ['principles', 'knowledge', 'bots', 'projects', 'automations', 'plugins', 'artifacts', 'themes', 'theme-active'];
+const CONFIG = ['principles', 'knowledge', 'bots', 'projects', 'automations', 'plugins', 'artifacts', 'themes', 'theme-active', 'workflows'];
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
@@ -111,6 +112,12 @@ const setup: ServerSetup = ctx => {
     last,
   );
   ctx.before(IntegrationHook, change => record('integration.changed', { ...change }), last);
+  // Named rather than imported, so provenance works with workflows switched off. Step changes
+  // only: the sessions they start are recorded on their own.
+  ctx.after({ name: 'workflow.run' } as Hook<never, { run: { id: string; workflowId: string; workflow: { name: string }; cause: string; sessionId?: string; error?: string }; step?: string; status: string }>, ({ run, step, status }) => {
+    if (status === 'running' && step) return;
+    record('workflow.run', { run: run.id, workflow: run.workflow.name, workflowId: run.workflowId, cause: run.cause, step, status, error: run.error }, run.sessionId);
+  });
 
   /** A session with the one that started it and everything it started. */
   function lineage(id: string): Set<string> {

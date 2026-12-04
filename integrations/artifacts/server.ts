@@ -6,6 +6,7 @@ import { SessionsService } from '../sessions/api.ts';
 import { fileToolServer } from '../sessions/file-tools.ts';
 import { StoreService } from '../store/api.ts';
 import { renderPage, type Artifact } from './page.ts';
+import { ArtifactsService } from './api.ts';
 
 const MAX_SIZE = 400_000;
 const KEPT_VERSIONS = 10;
@@ -29,6 +30,19 @@ const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
   const mine = (session: Session) => artifacts.all().filter(a => a.projectId === session.projectId);
 
+  const publish = ({ id, title, kind, content, sessionId, projectId }: { id?: string; title: string; kind?: Artifact['kind']; content: string; sessionId: string; projectId?: string }) => {
+    const existing = id ? artifacts.get(id) : undefined;
+    return artifacts.put({
+      id: existing?.id ?? randomUUID().slice(0, 8),
+      title: title.slice(0, 120),
+      kind: kind ?? 'markdown',
+      sessionId,
+      projectId,
+      versions: [...(existing?.versions ?? []), { content: content.slice(0, MAX_SIZE), at: Date.now() }].slice(-KEPT_VERSIONS),
+    });
+  };
+  ctx.provide(ArtifactsService, { publish });
+
   function call(session: Session, name: string, args: any): string {
     if (name === 'artifact_list') return mine(session).map(a => `${a.id}: ${a.title}`).join('\n') || 'None yet.';
     const title = String(args.title ?? '').trim().slice(0, 120);
@@ -37,14 +51,7 @@ const setup: ServerSetup = ctx => {
     if (content.length > MAX_SIZE) throw new Error(`Keep it under ${MAX_SIZE} characters`);
     const existing = args.id ? mine(session).find(a => a.id === args.id) : undefined;
     if (args.id && !existing) throw new Error(`No artifact "${args.id}"`);
-    const saved = artifacts.put({
-      id: existing?.id ?? randomUUID().slice(0, 8),
-      title,
-      kind: args.format === 'html' ? 'html' : 'markdown',
-      sessionId: session.id,
-      projectId: session.projectId,
-      versions: [...(existing?.versions ?? []), { content, at: Date.now() }].slice(-KEPT_VERSIONS),
-    });
+    const saved = publish({ id: existing?.id, title, kind: args.format === 'html' ? 'html' : 'markdown', content, sessionId: session.id, projectId: session.projectId });
     return `Published "${saved.title}" with id ${saved.id}.`;
   }
 

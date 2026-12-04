@@ -202,6 +202,35 @@ Limits: whoever has both the disk and the key could rewrite the whole chain, so 
 somewhere else if that matters. Secret values are masked and long text is cut (with its hash).
 ACP agents record only what they report. Switching the integration off is itself recorded.
 
+## Workflows
+
+**Workflows** in the rail chains steps into something that runs itself, and brings you only what is
+yours to decide. Start from a template (build, check, approve; hillclimb a measure; look into
+failures; review from three angles), build one in the form, or edit it as text.
+
+- **Agent:** a turn in the workflow's own session, so each step builds on the last one's change. A
+  read-only step looks in a session of its own.
+- **Check:** your command must exit 0. If it fails, stop, carry on, or hand the failure back to the
+  agent to fix and check again.
+- **Your approval:** waits in Needs you. With merge ticked, approving also merges or pushes the
+  change, through the same gate as a Bot's, so Protect rules still apply.
+- **Parallel:** branches run at once, each in its own session, and their outputs are joined.
+- **Repeat until better:** hillclimbing. Each round the agent tries something; your measure runs three
+  times, and the round is kept only if every reading beats every reading before it. Otherwise the
+  files are put back. It stops after a number of rounds that did not help.
+- **Report:** to Needs you, as an artifact, or to the board.
+
+Prompts can use `{{input}}`, `{{last}}`, `{{steps.<id>}}`, and in a loop `{{round}}` and `{{best}}`.
+A workflow starts by hand (with optional input), on a schedule, or on an event: a session failing or
+finishing, a change merged, a decision answered, a board post, or a webhook at `/in/workflows` with
+its own bearer token. A workflow's own sessions never start another run. A change no approval step
+took is offered in Needs you when the run ends; a run that stops tells you why. Runs, steps, and
+changes to workflows go into provenance; workflows travel with universes (switched off on import,
+the webhook token only in a locked export); Keeper can read, propose and run them.
+
+One run of a workflow at a time. A run waiting for you survives a restart; one in the middle of a
+step is marked interrupted.
+
 ## Plan first, MCP, telemetry, hooks
 
 - **Plan first:** pick it under the composer. The agent changes nothing; its plan waits in Needs you,
@@ -326,6 +355,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
 | `provenance` | The tamper-evident record above |
 | `principles` | Organization principles, goals and enforced rules |
+| `workflows` | Agent steps, checks, your approval, parallel branches and repeat-until-better loops, started by hand, schedule or event |
 | `agent-plugins` | agent-plugins.org skills and MCP servers |
 | `artifacts` | Documents agents publish for people |
 | `generative-ui` | Live panels in the chat |
@@ -368,7 +398,11 @@ board, a dream started by a real compaction, and a mod denying, rewriting and an
 The Mastra agent was run against a local OpenAI-compatible stand-in, not a real model. In Docker:
 the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
 
-Not yet tried: any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull
+Workflows are tested with the scripted agent: a failing check fixed by the agent, approval and merge,
+a hillclimb keeping two rounds and undoing a third, parallel branches into an artifact, event and
+webhook triggers.
+
+Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
 collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, command hooks with a real agent, a timed wake.
 

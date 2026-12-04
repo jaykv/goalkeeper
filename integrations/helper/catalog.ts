@@ -6,7 +6,7 @@ import { guide as components } from '../generative-ui/catalog.ts';
  * on their own pages.
  */
 export const READS = [
-  '/projects', '/repos', '/bots', '/sessions', '/decisions', '/principles', '/knowledge', '/automations',
+  '/projects', '/repos', '/bots', '/sessions', '/decisions', '/principles', '/knowledge', '/automations', '/workflows',
   '/themes', '/universes', '/artifacts', '/plugins', '/secrets', '/providers', '/runners', '/integrations',
 ];
 
@@ -34,6 +34,20 @@ export const CHANGES: Change[] = [
   { method: 'POST', path: '/knowledge/:id', does: 'Change a note or playbook', body: '{title?, body?, reach?: always|lookup, repoId?, projectId?}' },
   { method: 'POST', path: '/automations', does: 'Schedule a prompt', body: '{name, prompt, repoId, everyMinutes (5+)}' },
   { method: 'DELETE', path: '/automations/:id', does: 'Delete an automation' },
+  {
+    method: 'POST',
+    path: '/workflows',
+    does: 'Create a workflow',
+    body:
+      '{name, repoId, projectId?, description?, notify: failures|always, trigger: {kind: manual} | {kind: schedule, everyMinutes (5+)} | {kind: event, event: session.failed|session.finished|change.merged|decision.answered|board.post|webhook, match?}, steps: [...]}. ' +
+      'Steps, each {id, kind, title, ...}: agent {prompt, readOnly?}; check {command, onFail: stop|fix|continue, attempts?}; approval {detail?, merge?} (top level only; the only way a change is merged); ' +
+      'parallel {branches: [[steps], [steps]]}; repeat {steps, measure: {command, direction: up|down}, rounds, patience?} (hillclimbing: rounds that do not beat the measure are undone); report {text, to: artifact|needs-you|board}. ' +
+      'Inside parallel and repeat use only agent, check and report. Prompts and text may use {{input}}, {{last}}, {{steps.<id>}}, and in a repeat {{round}} and {{best}}. Starting points: GET /workflows/templates',
+  },
+  { method: 'POST', path: '/workflows/:id', does: 'Change a workflow', body: 'any fields of a workflow' },
+  { method: 'POST', path: '/workflows/:id/enabled', does: 'Switch a workflow on or off', body: '{enabled}' },
+  { method: 'POST', path: '/workflows/:id/run', does: 'Run a workflow now', body: '{input?}' },
+  { method: 'DELETE', path: '/workflows/:id', does: 'Delete a workflow' },
   { method: 'POST', path: '/themes', does: 'Save and use a theme', body: '{id? (to change your own), name, light, dark (colours by token: background, foreground, sidebar, card, muted, muted-foreground, border), font: default|system|serif|mono|readable, corners 0-2, density 0.75-1.3, width 30-120, layout: {rail: left|right|top|bottom, panel: left|right|hidden, panelWidth, helper: right|left|hidden, start, hidden: {rail:[ids], tabs:[ids]}, order}}' },
   { method: 'POST', path: '/themes/:id/use', does: 'Switch theme' },
   { method: 'POST', path: '/universes', does: 'Start an empty universe', body: '{name, description?}' },
@@ -41,7 +55,11 @@ export const CHANGES: Change[] = [
 
 const shape = (path: string) => new RegExp(`^${path.replace(/:id/g, '[A-Za-z0-9_.-]+')}$`);
 
-export const readable = (path: string) => READS.some(read => path === read || path.startsWith(`${read}/`)) && !path.includes('..');
+/** Never a credential, even under a path it may read: a workflow's webhook token stays with the person. */
+const PRIVATE = [/^\/workflows\/[^/]+\/secret$/];
+
+export const readable = (path: string) =>
+  READS.some(read => path === read || path.startsWith(`${read}/`)) && !path.includes('..') && !PRIVATE.some(p => p.test(path));
 
 export const allowed = (method: string, path: string) => !path.includes('..') && CHANGES.find(c => c.method === method && shape(c.path).test(path));
 

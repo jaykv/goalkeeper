@@ -45,6 +45,11 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         ],
       })}\n\`\`\``,
     });
+  } else if (/Round (\d+)/.test(prompt)) {
+    // A workflow hillclimbing: rounds 1 and 2 raise the score, round 3 lowers it and is undone.
+    const round = Number(/Round (\d+)/.exec(prompt)![1]);
+    writeFileSync(join(session.workdir, 'score'), `${round === 3 ? 0 : round + 1}\n`);
+    emit({ type: 'text', text: `Round ${round}: tried a change.` });
   } else {
     if (session.mode === 'normal') {
       emit({ type: 'step', verb: 'Ran', target: 'npm test', output: '12 passed' });
@@ -113,6 +118,28 @@ await call('POST', '/knowledge', { kind: 'playbook', title: 'fix', body: 'Reprod
 await call('POST', '/board/messages', { channel: 'deploys', text: 'www is live' });
 const { id: spare } = await call('POST', '/repos', { path: gitRepo() });
 await call('POST', '/bots', { name: 'Flow Bot', repoId: spare, runner: 'scripted', goal: 'Spare', measure: 'none' });
+
+// Workflows: one waiting for your approval, one that hillclimbed a measure.
+const { id: workflowRepo } = await call('POST', '/repos', { path: gitRepo() });
+const ship = await call('POST', '/workflows', {
+  name: 'Ship a fix',
+  repoId: workflowRepo,
+  steps: [
+    { id: 'build', kind: 'agent', title: 'Build it', prompt: 'Fix the health endpoint' },
+    { id: 'tests', kind: 'check', title: 'Health file exists', command: 'test -f health', onFail: 'fix' },
+    { id: 'ok', kind: 'approval', title: 'Merge the fix', merge: true },
+  ],
+});
+const climb = await call('POST', '/workflows', {
+  name: 'Score climber',
+  repoId: workflowRepo,
+  trigger: { kind: 'schedule', everyMinutes: 1440 },
+  steps: [
+    { id: 'climb', kind: 'repeat', title: 'Raise the score', rounds: 5, patience: 1, measure: { command: 'cat score', direction: 'up' }, steps: [{ id: 'try', kind: 'agent', title: 'Try one improvement', prompt: 'Raise the score' }] },
+  ],
+});
+for (const wf of [ship, climb]) await call('POST', `/workflows/${wf.id}/run`, {});
+await until(async () => (await call<{ status: string }[]>('GET', '/workflows/runs')).every(r => r.status !== 'running'));
 
 const api = serve({ fetch: createApp(kernel, token).fetch, port: 0, hostname: '127.0.0.1' }, async info => {
   process.env.VITE_GOALKEEPER_DEV_TOKEN = token;
