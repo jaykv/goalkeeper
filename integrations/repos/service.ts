@@ -147,6 +147,19 @@ export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
       git(safe(workdir), 'checkout', '--quiet', '-f', '-B', branch, sha);
       git(workdir, 'clean', '-fdq');
     },
+    take(workdir, from, fromBranch) {
+      git(safe(workdir), 'fetch', '--quiet', '--no-tags', safe(from), `+refs/heads/${fromBranch}:refs/goalkeeper/taken`);
+      try {
+        git(workdir, 'merge', '--no-ff', '--no-edit', '-m', `Take ${fromBranch}`, 'refs/goalkeeper/taken');
+      } catch (error) {
+        try {
+          git(workdir, 'merge', '--abort');
+        } catch {
+          // Nothing was started, so there is nothing to abort.
+        }
+        throw new HttpError(409, `${fromBranch} does not fit with the work so far: ${(error as { stderr?: string }).stderr || error}`);
+      }
+    },
     discard(workdir) {
       git(safe(workdir), 'reset', '--hard', '--quiet');
       git(workdir, 'clean', '-fdq');

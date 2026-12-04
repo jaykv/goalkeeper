@@ -205,12 +205,12 @@ function Rounds({ state, direction }: { state: StepState; direction: 'up' | 'dow
 function Node({ step, state, children }: { step: Step; state?: StepState; children?: ReactNode }) {
   const Icon = KIND[step.kind].icon;
   const detail =
-    step.kind === 'agent' ? step.prompt
+    step.kind === 'agent' ? [step.model ?? step.runner, step.fallback && `fallback ${step.fallback}`, step.prompt].filter(Boolean).join(' · ')
     : step.kind === 'check' ? `$ ${step.command}${step.onFail === 'fix' ? ` · the agent fixes failures (up to ${step.attempts ?? 2}×)` : step.onFail === 'continue' ? ' · carries on if it fails' : ''}`
     : step.kind === 'approval' ? (step.merge ? 'Approving merges the change' : step.detail || 'You decide whether it carries on')
     : step.kind === 'repeat' ? `Up to ${step.rounds} rounds while \`${step.measure.command}\` gets ${step.measure.direction === 'up' ? 'higher' : 'lower'}; stops after ${step.patience ?? 1} that do not help`
     : step.kind === 'report' ? `To ${step.to === 'needs-you' ? 'Needs you' : step.to === 'artifact' ? 'an artifact' : 'the board'}`
-    : `${step.branches.length} branches at once`;
+    : `${step.branches.length} branches at once${step.pick === 'measure' ? `; the best by \`${step.measure?.command}\` wins` : step.pick === 'you' ? '; you pick one' : ''}`;
   return (
     <div className={`rounded-xl border bg-card p-3 ${state?.status === 'waiting' ? 'border-amber-500/60' : state?.status === 'failed' ? 'border-red-500/50' : 'border-border'}`} data-testid={`step-${step.id}`}>
       <div className="flex items-start gap-2.5">
@@ -245,11 +245,23 @@ function Pipeline({ steps, run }: { steps: Step[]; run?: Run }) {
           <Node step={step} state={run?.steps[step.id]}>
             {step.kind === 'parallel' && (
               <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(step.branches.length, 3)}, minmax(0, 1fr))` }}>
-                {step.branches.map((branch, b) => (
-                  <div key={b} className="rounded-lg border border-dashed border-border p-2">
-                    <Pipeline steps={branch} run={run} />
-                  </div>
-                ))}
+                {step.branches.map((branch, b) => {
+                  const state = run?.steps[step.id];
+                  const won = state?.picked === b;
+                  const reading = state?.readings?.[b];
+                  return (
+                    <div key={b} className={`rounded-lg border p-2 ${won ? 'border-emerald-500/60 bg-emerald-500/5' : 'border-dashed border-border'}`}>
+                      {(won || reading != null) && (
+                        <p className="pb-1 text-xs text-muted-foreground">
+                          {won && <span className="font-medium text-emerald-700 dark:text-emerald-400">Picked</span>}
+                          {won && reading != null && ' · '}
+                          {reading != null && `measured ${Number(reading.toFixed(3))}`}
+                        </p>
+                      )}
+                      <Pipeline steps={branch} run={run} />
+                    </div>
+                  );
+                })}
               </div>
             )}
             {step.kind === 'repeat' && (
@@ -373,6 +385,37 @@ const fresh = (kind: Step['kind']): Step => {
   }
 };
 
+type RunnerInfo = { id: string; label: string; unavailable: string | null; models?: { id: string; label: string }[] };
+
+/** Which agent and model start this step's session, and which fallback chain its turns use. */
+function ModelPicker({ step, set }: { step: Extract<Step, { kind: 'agent' }>; set: (patch: Partial<Step>) => void }) {
+  const fallbacks = useApi<{ chains: { id: string; name: string; enabled: boolean }[]; runners: RunnerInfo[] }>('/fallbacks', { interval: false });
+  const runners = useApi<RunnerInfo[]>('/runners', { interval: false });
+  const list = fallbacks.data?.runners ?? runners.data ?? [];
+  const runner = list.find(r => r.id === step.runner);
+  const small = 'rounded-md border border-border bg-background px-2 py-1 text-xs';
+  return (
+    <>
+      <select className={small} aria-label="Agent" value={step.runner ?? ''} onChange={e => set({ runner: e.target.value || undefined, model: undefined })}>
+        <option value="">Workflow's agent</option>
+        {list.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+      </select>
+      {!!runner?.models?.length && (
+        <select className={small} aria-label="Model" value={step.model ?? ''} onChange={e => set({ model: e.target.value || undefined })}>
+          <option value="">Its default model</option>
+          {runner.models!.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select>
+      )}
+      {fallbacks.data && (
+        <select className={small} aria-label="Fallback chain" value={step.fallback ?? ''} onChange={e => set({ fallback: e.target.value || undefined })}>
+          <option value="">Fallbacks: whichever chain matches</option>
+          {fallbacks.data.chains.filter(c => c.enabled).map(c => <option key={c.id} value={c.id}>Fallbacks: {c.name}</option>)}
+        </select>
+      )}
+    </>
+  );
+}
+
 function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
   const up = (patch: Partial<Step>) => set({ ...step, ...patch } as Step);
   switch (step.kind) {
@@ -380,9 +423,12 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
       return (
         <>
           <textarea className={field} rows={3} placeholder="What to do. {{input}}, {{last}} and {{steps.<id>}} are filled in." value={step.prompt} onChange={e => up({ prompt: e.target.value })} />
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <input type="checkbox" checked={!!step.readOnly} onChange={e => up({ readOnly: e.target.checked || undefined })} /> Only look: change nothing
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input type="checkbox" checked={!!step.readOnly} onChange={e => up({ readOnly: e.target.checked || undefined })} /> Only look: change nothing
+            </label>
+            <ModelPicker step={step} set={up} />
+          </div>
         </>
       );
     case 'check':
@@ -418,6 +464,23 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
       );
     case 'parallel':
       return (
+        <>
+        <div className="grid gap-2 sm:grid-cols-[auto_1fr_auto]">
+          <select className={field} value={step.pick ?? ''} onChange={e => up({ pick: (e.target.value || undefined) as 'you', measure: e.target.value === 'measure' ? (step.measure ?? { command: '', direction: 'up' }) : undefined })} aria-label="Afterwards">
+            <option value="">Keep every branch</option>
+            <option value="measure">Keep the one that measures best</option>
+            <option value="you">Keep the one I pick</option>
+          </select>
+          {step.pick === 'measure' && (
+            <>
+              <input className={`${field} font-mono`} placeholder="A command that prints a number" value={step.measure?.command ?? ''} onChange={e => up({ measure: { direction: 'up', ...step.measure, command: e.target.value } })} />
+              <select className={field} value={step.measure?.direction ?? 'up'} onChange={e => up({ measure: { command: '', ...step.measure, direction: e.target.value as 'up' } })}>
+                <option value="up">Higher is better</option>
+                <option value="down">Lower is better</option>
+              </select>
+            </>
+          )}
+        </div>
         <div className="grid gap-2 md:grid-cols-2">
           {step.branches.map((branch, b) => (
             <div key={b} className="space-y-2 rounded-lg border border-dashed border-border p-2">
@@ -430,6 +493,7 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
           ))}
           {step.branches.length < 6 && <Button size="sm" variant="ghost" onClick={() => up({ branches: [...step.branches, [fresh('agent')]] })}>Add branch</Button>}
         </div>
+        </>
       );
     case 'repeat':
       return (
@@ -444,7 +508,7 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
             <Labeled label="Patience"><input className={`${field} w-16`} type="number" min={1} max={step.rounds} value={step.patience ?? 1} onChange={e => up({ patience: Number(e.target.value) })} /></Labeled>
           </div>
           <div className="space-y-2 rounded-lg border border-dashed border-border p-2">
-            <p className="text-xs text-muted-foreground">Each round. A round that does not beat the measure is undone.</p>
+            <p className="text-xs text-muted-foreground">Each round. A round that does not beat the measure, or that you turn down, is undone.</p>
             <StepList steps={step.steps} set={s => up({ steps: s })} nested />
           </div>
         </>
@@ -453,7 +517,7 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
 }
 
 function StepList({ steps, set, nested = false }: { steps: Step[]; set: (steps: Step[]) => void; nested?: boolean }) {
-  const kinds = (nested ? ['agent', 'check', 'report'] : Object.keys(KIND)) as Step['kind'][];
+  const kinds = (nested ? ['agent', 'check', 'approval', 'report'] : Object.keys(KIND)) as Step['kind'][];
   return (
     <div className="space-y-2">
       {steps.map((step, i) => {

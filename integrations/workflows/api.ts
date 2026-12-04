@@ -7,13 +7,31 @@ export type Step =
    * An agent's turn. It continues the workflow's own session, so its changes build on the last
    * step's; a read-only one looks in a session of its own and changes nothing.
    */
-  | { id: string; kind: 'agent'; title: string; prompt: string; readOnly?: boolean }
+  | {
+      id: string;
+      kind: 'agent';
+      title: string;
+      prompt: string;
+      readOnly?: boolean;
+      /** The agent and model for a session this step starts; later steps in that session keep them. */
+      runner?: string;
+      model?: string;
+      /** A fallback chain (Settings → Fallbacks) for this step's turns, instead of the one that would match. */
+      fallback?: string;
+    }
   /** A command of yours. Exit 0 passes. `fix` hands the failure back to the agent and checks again. */
   | { id: string; kind: 'check'; title: string; command: string; onFail?: 'stop' | 'fix' | 'continue'; attempts?: number }
-  /** Waits in Needs you. With `merge`, approving also merges or pushes the workflow's change. Top level only. */
+  /**
+   * Waits in Needs you. With `merge`, approving also merges or pushes the change built so far. Inside
+   * a loop, turning it down undoes the round; inside a branch, it drops the branch.
+   */
   | { id: string; kind: 'approval'; title: string; detail?: string; merge?: boolean }
-  /** Branches run at once, each in its own session; their outputs are joined. */
-  | { id: string; kind: 'parallel'; title: string; branches: Step[][] }
+  /**
+   * Branches run at once, each in its own session. Without `pick` their outputs are joined. With it,
+   * one branch wins (by your measure, or by you in Needs you): its change joins the workflow's own and
+   * the others are dropped.
+   */
+  | { id: string; kind: 'parallel'; title: string; branches: Step[][]; pick?: 'measure' | 'you'; measure?: { command: string; direction: 'up' | 'down' } }
   /**
    * Hillclimbing: runs its steps, measures, keeps the round only if every run after beats every run
    * before, undoes it otherwise, and stops after `patience` rounds in a row that did not help.
@@ -72,6 +90,9 @@ export interface StepState {
   /** A repeat step: the measure before it began, then each round. */
   baseline?: number[];
   rounds?: { samples: number[]; verdict: string; kept: boolean }[];
+  /** A parallel step that picks: which branch won, and each branch's reading when measured. */
+  picked?: number;
+  readings?: (number | null)[];
 }
 
 export type RunStatus = 'running' | 'waiting' | 'done' | 'failed' | 'stopped' | 'turned-down' | 'interrupted';
@@ -96,8 +117,10 @@ export interface Run {
   outputs: Record<string, string>;
   /** The latest output, for `{{last}}`. */
   last: string;
-  /** Where the workflow's session stood when an approval merged it. */
-  mergedHead?: string;
+  /** Where each session stood when an approval merged it. */
+  merged?: Record<string, string>;
+  /** Sessions whose change was taken into another, or dropped: nothing left to offer. */
+  settled?: string[];
   error?: string;
 }
 

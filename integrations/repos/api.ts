@@ -47,6 +47,11 @@ export interface Repos {
   changed(workdir: string, baseSha: string): string[];
   /** Puts the files back to a checkpoint, discarding everything after it. */
   restore(workdir: string, branch: string, sha: string): void;
+  /**
+   * Merges another copy's branch into this copy's, for work done side by side that should become
+   * one change. Throws, leaving this copy as it was, if they conflict.
+   */
+  take(workdir: string, from: string, fromBranch: string): void;
   /** Throws away uncommitted changes in a copy. */
   discard(workdir: string): void;
   /** Brings the session's branch into your repository, without merging it. */

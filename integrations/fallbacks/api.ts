@@ -1,3 +1,6 @@
+import type { Session } from '@goalkeeper/sdk';
+import { defineHook } from '@goalkeeper/sdk/hooks';
+
 /** Why a try failed, as far as its message tells. */
 export type FailureKind = 'rate-limit' | 'timeout' | 'server' | 'auth' | 'context' | 'content' | 'other';
 
@@ -71,3 +74,6 @@ export const DEFAULT_CHAIN: Chain = {
   firstResponseSec: 0,
   enabled: true,
 };
+
+/** Before: which chain a turn uses. Set `chain` to a chain's id to choose it over the one that would match. */
+export const ChainHook = defineHook<{ session: Session; chain?: string }>('fallback.chain');

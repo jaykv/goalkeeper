@@ -45,6 +45,10 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         ],
       })}\n\`\`\``,
     });
+  } else if (prompt.startsWith('Try the')) {
+    // Two ways side by side; the bigger score wins.
+    writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');
+    emit({ type: 'text', text: prompt.includes('bold') ? 'Rewrote the hot path.' : 'Cached one lookup.' });
   } else if (/Round (\d+)/.test(prompt)) {
     // A workflow hillclimbing: rounds 1 and 2 raise the score, round 3 lowers it and is undone.
     const round = Number(/Round (\d+)/.exec(prompt)![1]);
@@ -138,7 +142,18 @@ const climb = await call('POST', '/workflows', {
     { id: 'climb', kind: 'repeat', title: 'Raise the score', rounds: 5, patience: 1, measure: { command: 'cat score', direction: 'up' }, steps: [{ id: 'try', kind: 'agent', title: 'Try one improvement', prompt: 'Raise the score' }] },
   ],
 });
-for (const wf of [ship, climb]) await call('POST', `/workflows/${wf.id}/run`, {});
+const race = await call('POST', '/workflows', {
+  name: 'Two ways',
+  repoId: workflowRepo,
+  steps: [
+    {
+      id: 'race', kind: 'parallel', title: 'Try two ways', pick: 'measure', measure: { command: 'cat score', direction: 'up' },
+      branches: [[{ id: 'careful', kind: 'agent', title: 'Careful', prompt: 'Try the careful way' }], [{ id: 'bold', kind: 'agent', title: 'Bold', prompt: 'Try the bold way' }]],
+    },
+    { id: 'merge', kind: 'approval', title: 'Merge the winner', merge: true },
+  ],
+});
+for (const wf of [ship, climb, race]) await call('POST', `/workflows/${wf.id}/run`, {});
 await until(async () => (await call<{ status: string }[]>('GET', '/workflows/runs')).every(r => r.status !== 'running'));
 
 const api = serve({ fetch: createApp(kernel, token).fetch, port: 0, hostname: '127.0.0.1' }, async info => {

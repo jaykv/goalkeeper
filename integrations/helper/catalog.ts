@@ -40,9 +40,9 @@ export const CHANGES: Change[] = [
     does: 'Create a workflow',
     body:
       '{name, repoId, projectId?, description?, notify: failures|always, trigger: {kind: manual} | {kind: schedule, everyMinutes (5+)} | {kind: event, event: session.failed|session.finished|change.merged|decision.answered|board.post|webhook, match?}, steps: [...]}. ' +
-      'Steps, each {id, kind, title, ...}: agent {prompt, readOnly?}; check {command, onFail: stop|fix|continue, attempts?}; approval {detail?, merge?} (top level only; the only way a change is merged); ' +
-      'parallel {branches: [[steps], [steps]]}; repeat {steps, measure: {command, direction: up|down}, rounds, patience?} (hillclimbing: rounds that do not beat the measure are undone); report {text, to: artifact|needs-you|board}. ' +
-      'Inside parallel and repeat use only agent, check and report. Prompts and text may use {{input}}, {{last}}, {{steps.<id>}}, and in a repeat {{round}} and {{best}}. Starting points: GET /workflows/templates',
+      'Steps, each {id, kind, title, ...}: agent {prompt, readOnly?, runner?, model?, fallback? (a chain id from /fallbacks)}; check {command, onFail: stop|fix|continue, attempts?}; approval {detail?, merge?} (the only way a change is merged; in a loop, no undoes the round); ' +
+      'parallel {branches: [[steps], [steps]], pick?: measure|you, measure? {command, direction}} (with pick, the winning branch\'s change joins the workflow\'s own); repeat {steps, measure: {command, direction: up|down}, rounds, patience?} (hillclimbing: rounds that do not beat the measure are undone); report {text, to: artifact|needs-you|board}. ' +
+      'Inside parallel and repeat use only agent, check, approval and report. Prompts and text may use {{input}}, {{last}}, {{steps.<id>}}, and in a repeat {{round}} and {{best}}. Starting points: GET /workflows/templates',
   },
   { method: 'POST', path: '/workflows/:id', does: 'Change a workflow', body: 'any fields of a workflow' },
   { method: 'POST', path: '/workflows/:id/enabled', does: 'Switch a workflow on or off', body: '{enabled}' },

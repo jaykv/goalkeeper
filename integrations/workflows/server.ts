@@ -4,6 +4,7 @@ import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ArtifactsService } from '../artifacts/api.ts';
 import { BoardPostHook, BoardService } from '../board/api.ts';
 import { ChecksService } from '../checks/api.ts';
+import { ChainHook } from '../fallbacks/api.ts';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { ProjectsService } from '../projects/api.ts';
 import { hiddenFrom } from '../repos/sandbox.ts';
@@ -38,6 +39,11 @@ const setup: ServerSetup = ctx => {
   // Approving merges through the same path as a Bot's change, so principles' Protect rules apply.
   for (const type of ['merge', 'push']) inbox.registerAction(type, ({ repoId, workdir, branch }) => repos.merge(repoId!, workdir!, branch!));
   ctx.after(ResolveHook, (decision: Decision) => workflows.resolved(decision));
+  // A step may name its own fallback chain; with fallbacks off, nothing asks.
+  ctx.before(ChainHook, ({ session, chain }) => {
+    const step = workflows.stepFor(session.id);
+    return step?.fallback ? { session, chain: step.fallback } : { session, chain };
+  });
 
   const valid = (body: unknown) => {
     try {

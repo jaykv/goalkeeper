@@ -116,12 +116,13 @@ const setup: ServerSetup = ctx => {
 | `model.attempt` | which agent and model a try runs on; after a failure, whether and when to retry | how the try went |
 | `store.write` | any record any integration saves or deletes | the same |
 | `workflow.run` | | a run started, a step moved, or it ended |
+| `fallback.chain` | which fallback chain a turn uses (set `chain`) | |
 
 - `ctx.before(hook, handler, { priority })`: lower runs first, then load order. Each sees what the one
   before it returned. Return nothing to leave the payload alone.
 - **A failing `before` blocks**, and an async one that takes 30 seconds (or its `limitMs`) blocks too. A failing `after`
   is logged and the others still run. Settings → Integrations shows what each one hooks and lately blocked.
-- Where the event is raised synchronously (`turn.event`, `session.create`, `decision.add`,
+- Where the event is raised synchronously (`turn.event`, `session.create`, `decision.add`, `fallback.chain`,
   `board.post`, `memory.write`, `dream`, `repo.merge`, `store.write`) a `before` must not be `async`.
 - Hooking an event needs no `requires` entry. A literal name works from a folder with no imports:
   `ctx.before({ name: 'repo.merge' }, ...)`.

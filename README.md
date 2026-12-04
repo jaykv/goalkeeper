@@ -209,12 +209,16 @@ yours to decide. Start from a template (build, check, approve; hillclimb a measu
 failures; review from three angles), build one in the form, or edit it as text.
 
 - **Agent:** a turn in the workflow's own session, so each step builds on the last one's change. A
-  read-only step looks in a session of its own.
+  read-only step looks in a session of its own. A step can name its agent and model, and its own
+  fallback chain from Settings → Fallbacks.
 - **Check:** your command must exit 0. If it fails, stop, carry on, or hand the failure back to the
   agent to fix and check again.
 - **Your approval:** waits in Needs you. With merge ticked, approving also merges or pushes the
-  change, through the same gate as a Bot's, so Protect rules still apply.
-- **Parallel:** branches run at once, each in its own session, and their outputs are joined.
+  change, through the same gate as a Bot's, so Protect rules still apply. Inside a loop, turning it
+  down undoes that round; inside a branch, it drops the branch.
+- **Parallel:** branches run at once, each in its own session, and their outputs are joined. Or one
+  wins, by your measure or by your pick in Needs you: its change is merged into the workflow's own
+  (it stops if they conflict) and the others are dropped.
 - **Repeat until better:** hillclimbing. Each round the agent tries something; your measure runs three
   times, and the round is kept only if every reading beats every reading before it. Otherwise the
   files are put back. It stops after a number of rounds that did not help.
@@ -228,8 +232,8 @@ took is offered in Needs you when the run ends; a run that stops tells you why. 
 changes to workflows go into provenance; workflows travel with universes (switched off on import,
 the webhook token only in a locked export); Keeper can read, propose and run them.
 
-One run of a workflow at a time. A run waiting for you survives a restart; one in the middle of a
-step is marked interrupted.
+One run of a workflow at a time. A run waiting on a top-level approval survives a restart; one in
+the middle of a step, or waiting inside a loop or branch, is marked interrupted and its card withdrawn.
 
 ## Plan first, MCP, telemetry, hooks
 
@@ -399,8 +403,9 @@ The Mastra agent was run against a local OpenAI-compatible stand-in, not a real 
 the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
 
 Workflows are tested with the scripted agent: a failing check fixed by the agent, approval and merge,
-a hillclimb keeping two rounds and undoing a third, parallel branches into an artifact, event and
-webhook triggers.
+a hillclimb keeping two rounds and undoing a third, a round turned down inside a loop, parallel
+branches into an artifact, a branch picked by measure and by a person, a step's own fallback chain,
+event and webhook triggers.
 
 Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry

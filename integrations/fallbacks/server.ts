@@ -2,7 +2,7 @@ import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { StoreService } from '../store/api.ts';
 import { ModelAttemptHook, SessionsService, type ModelAttempt } from '../sessions/api.ts';
-import { DEFAULT_CHAIN, KINDS, type Chain, type Fallback, type FailureKind, type Health, type Step } from './api.ts';
+import { ChainHook, DEFAULT_CHAIN, KINDS, type Chain, type Fallback, type FailureKind, type Health, type Step } from './api.ts';
 import { backoff, classify, retryAfter } from './classify.ts';
 
 /** A provider that refused a key is left alone longer than one that was only busy. */
@@ -33,7 +33,13 @@ const setup: ServerSetup = ctx => {
   const recent: Fallback[] = [];
 
   const all = (): Chain[] => [chains.get('default') ?? DEFAULT_CHAIN, ...chains.all().filter(c => c.id !== 'default').sort((a, b) => a.name.localeCompare(b.name))];
-  const chainFor = (session: Session): Chain =>
+  const chainFor = (session: Session): Chain => {
+    // Something that knows better, such as a workflow step, may name the chain.
+    const named = ctx.hooks.filterSync(ChainHook, { session }).chain;
+    const chosen = named ? all().find(c => c.id === named && c.enabled) : undefined;
+    return chosen ?? matching(session);
+  };
+  const matching = (session: Session): Chain =>
     all()
       .filter(c => c.enabled)
       .map(c => ({ c, n: fit(c, session) }))

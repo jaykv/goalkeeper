@@ -146,10 +146,95 @@ describe('workflows', () => {
 
   it('checks what it is given', () => {
     expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [] })).toThrow('at least one step');
-    expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', branches: [[{ kind: 'approval' }], [{ kind: 'agent', prompt: 'p' }]] }] })).toThrow('inside a branch');
+    expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', branches: [[{ kind: 'repeat' }], [{ kind: 'agent', prompt: 'p' }]] }] })).toThrow('inside a branch');
+    expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', pick: 'measure', branches: [[{ kind: 'agent', prompt: 'p' }], [{ kind: 'agent', prompt: 'q' }]] }] })).toThrow('measure');
     expect(() => checkWorkflow({ name: 'x', repoId: 'r', trigger: { kind: 'schedule', everyMinutes: 1 }, steps: [{ kind: 'agent', prompt: 'p' }] })).toThrow('5 minutes');
     const ok = checkWorkflow({ name: 'x', repoId: 'r', steps: [{ id: 'a', kind: 'agent', prompt: 'p' }, { id: 'a', kind: 'agent', prompt: 'q' }] });
     expect(new Set(ok.steps.map(s => s.id)).size).toBe(2);
     expect(render('{{input}} then {{steps.a}} then {{steps.zz}}', { input: 'in', last: '', steps: { a: 'A' } })).toBe('in then A then {{steps.zz}}');
+  });
+
+  it('picks the branch that measures best and takes its change into its own', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ session, prompt, emit }) => {
+      if (prompt === 'start') writeFileSync(join(session.workdir, 'notes'), 'started\n');
+      else writeFileSync(join(session.workdir, 'score'), prompt.includes('big') ? '9\n' : '5\n');
+      emit({ type: 'text', text: `did ${prompt}` });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const wf = await call('POST', '/workflows', {
+      name: 'Race',
+      repoId,
+      steps: [
+        { id: 'start', kind: 'agent', title: 'Start', prompt: 'start' },
+        {
+          id: 'race', kind: 'parallel', title: 'Two ways', pick: 'measure', measure: { command: 'cat score', direction: 'up' },
+          branches: [[{ id: 'small', kind: 'agent', title: 'Small', prompt: 'small' }], [{ id: 'big', kind: 'agent', title: 'Big', prompt: 'big' }]],
+        },
+      ],
+    });
+    const run = await ended(call, (await call('POST', `/workflows/${wf.id}/run`, {})).id, 'done');
+    expect(run.steps.race).toMatchObject({ picked: 1, readings: [5, 9] });
+    const own = (await call('GET', '/sessions')).find((s: any) => s.id === run.sessionId);
+    expect(score(own.workdir)).toBe('9');
+    expect(readFileSync(join(own.workdir, 'notes'), 'utf8')).toBe('started\n');
+    // One change to review: the workflow's own, with the winner in it. The loser is dropped.
+    expect((await call<Decision[]>('GET', '/decisions')).filter(d => d.status === 'open').map(d => d.title)).toEqual(['Race: review the change']);
+    await kernel.stop();
+  });
+
+  it('lets you pick a branch, and asks inside a loop, where no undoes the round', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ session, prompt, emit }) => {
+      const now = Number(score(session.workdir));
+      writeFileSync(join(session.workdir, 'score'), `${prompt.includes('Round') ? now + 1 : prompt === 'one' ? 11 : 22}\n`);
+      emit({ type: 'text', text: prompt.slice(0, 40) });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const pick = await call('POST', '/workflows', {
+      name: 'Choose',
+      repoId,
+      steps: [{ id: 'race', kind: 'parallel', title: 'Which?', pick: 'you', branches: [[{ kind: 'agent', title: 'One', prompt: 'one' }], [{ kind: 'agent', title: 'Two', prompt: 'two' }]] }],
+    });
+    const started = await call('POST', `/workflows/${pick.id}/run`, {});
+    const waiting = await ended(call, started.id, 'waiting');
+    const card = (await call<Decision[]>('GET', '/decisions')).find(d => d.id === waiting.steps.race!.decisionId)!;
+    expect(card.options!.map(o => o.label)).toEqual(['1. One', '2. Two']);
+    await call('POST', `/decisions/${card.id}`, { resolution: '1. One' });
+    const picked = await ended(call, started.id, 'done');
+    const own = (await call('GET', '/sessions')).find((s: any) => s.id === picked.sessionId);
+    expect(score(own.workdir)).toBe('11');
+
+    const loop = await call('POST', '/workflows', {
+      name: 'Careful climb',
+      repoId,
+      steps: [{
+        id: 'climb', kind: 'repeat', title: 'Climb', rounds: 2, patience: 2, measure: { command: 'cat score', direction: 'up' },
+        steps: [{ kind: 'agent', title: 'Try', prompt: 'go' }, { id: 'ok', kind: 'approval', title: 'Keep this round?' }],
+      }],
+    });
+    const climbing = await call('POST', `/workflows/${loop.id}/run`, {});
+    for (const answer of ['approve', 'dismiss']) {
+      const asked = await until(async () => (await call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Careful climb: Keep this round?' && d.status === 'open'));
+      await call('POST', `/decisions/${asked.id}`, { resolution: answer });
+    }
+    const climbed = await ended(call, climbing.id, 'done');
+    expect(climbed.steps.climb!.rounds!.map(r => [r.verdict, r.kept])).toEqual([['held', true], ['turned down', false]]);
+    const session = (await call('GET', '/sessions')).find((s: any) => s.id === climbed.sessionId);
+    expect(score(session.workdir)).toBe('2');
+    await kernel.stop();
+  });
+
+  it('gives a step its own fallback chain', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ emit }) => emit({ type: 'text', text: 'ok' }));
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    await call('POST', '/fallbacks/careful', { name: 'Careful', when: { mode: 'nothing-uses-this' }, then: [], retries: 3 });
+    const wf = await call('POST', '/workflows', { name: 'F', repoId, steps: [{ kind: 'agent', title: 'Go', prompt: 'go', fallback: 'careful' }] });
+    const run = await ended(call, (await call('POST', `/workflows/${wf.id}/run`, {})).id, 'done');
+    expect((await call('GET', `/fallbacks/for/${run.sessionId}`)).chain).toBe('careful');
+    const plain = await call('POST', '/sessions', { prompt: 'go', repoId, runner: 'scripted' });
+    expect((await call('GET', `/fallbacks/for/${plain.id}`)).chain).toBe('default');
+    await kernel.stop();
   });
 });

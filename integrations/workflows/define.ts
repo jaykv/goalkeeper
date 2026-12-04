@@ -3,13 +3,15 @@ import { EVENTS, type Step, type Trigger, type Workflow } from './api.ts';
 
 export const MAX_STEPS = 40;
 export const MAX_ROUNDS = 20;
-const NESTED: Step['kind'][] = ['agent', 'check', 'report'];
+const NESTED: Step['kind'][] = ['agent', 'check', 'report', 'approval'];
 
 const text = (value: unknown, name: string, max = 20_000) => {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${name} is required`);
   if (value.length > max) throw new Error(`${name} is longer than ${max} characters`);
   return value.trim();
 };
+
+const word = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : undefined);
 
 /** Every step, nested ones included. */
 export function flatten(steps: Step[]): Step[] {
@@ -28,10 +30,19 @@ export function checkSteps(raw: unknown, nested = false, used = new Set<string>(
     let id = typeof input?.id === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/i.test(input.id) ? input.id : `${kind ?? 'step'}-${used.size + 1}`;
     while (used.has(id)) id = `${id}-2`;
     used.add(id);
-    if (nested && !NESTED.includes(kind)) throw new Error(`${where}: inside a branch or loop, use agent, check or report steps`);
+    if (nested && !NESTED.includes(kind)) throw new Error(`${where}: inside a branch or loop, use agent, check, approval or report steps`);
     switch (kind) {
       case 'agent':
-        return { id, kind, title, prompt: text(input.prompt, `${where} prompt`), readOnly: input.readOnly === true || undefined };
+        return {
+          id,
+          kind,
+          title,
+          prompt: text(input.prompt, `${where} prompt`),
+          readOnly: input.readOnly === true || undefined,
+          runner: word(input.runner),
+          model: word(input.model),
+          fallback: word(input.fallback),
+        };
       case 'check': {
         const onFail = ['stop', 'fix', 'continue'].includes(input.onFail) ? input.onFail : 'stop';
         const attempts = Math.min(5, Math.max(1, Math.trunc(Number(input.attempts) || 2)));
@@ -41,7 +52,9 @@ export function checkSteps(raw: unknown, nested = false, used = new Set<string>(
         return { id, kind, title, detail: typeof input.detail === 'string' ? input.detail.slice(0, 2000) : undefined, merge: input.merge === true || undefined };
       case 'parallel': {
         if (!Array.isArray(input.branches) || input.branches.length < 2 || input.branches.length > 6) throw new Error(`${where}: 2 to 6 branches`);
-        return { id, kind, title, branches: input.branches.map((b: unknown) => checkSteps(b, true, used)) };
+        const pick = input.pick === 'measure' || input.pick === 'you' ? input.pick : undefined;
+        const measure = pick === 'measure' ? { command: text(input.measure?.command, `${where} measure`, 2000), direction: input.measure?.direction === 'down' ? 'down' as const : 'up' as const } : undefined;
+        return { id, kind, title, branches: input.branches.map((b: unknown) => checkSteps(b, true, used)), ...(pick && { pick }), ...(measure && { measure }) };
       }
       case 'repeat': {
         const rounds = Math.trunc(Number(input.rounds));

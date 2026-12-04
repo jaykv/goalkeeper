@@ -55,6 +55,15 @@ class Stopped extends Error {
   }
 }
 
+/** A person said no to an approval inside a loop or branch. */
+class TurnedDown extends Error {
+  constructor(what: string) {
+    super(`You turned down "${what}"`);
+  }
+}
+
+type Answer = { resolution?: string; action?: unknown };
+
 /** Three readings as one: "3" when they agree, "2.9–3.1" when they do not. */
 const reading = (xs: number[]) => (Math.min(...xs) === Math.max(...xs) ? String(xs[0]) : `${Math.min(...xs)}–${Math.max(...xs)}`);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -64,14 +73,19 @@ export function createWorkflows(d: Deps): Workflows & {
   get(id: string): Workflow;
   save(workflow: Workflow): Workflow;
   remove(id: string): void;
-  resolved(decision: { id: string; resolution?: string; action?: unknown }): void;
+  resolved(decision: { id: string } & Answer): void;
   /** Sessions any run started: events from them do not start other runs. */
   owns(sessionId: string | undefined): boolean;
+  /** The agent step a workflow session is on right now. */
+  stepFor(sessionId: string): Extract<Step, { kind: 'agent' }> | undefined;
   recover(): void;
 } {
   const workflows = d.store.collection<Workflow>('workflows', { sealed: true });
   const runs = d.store.collection<Run>('workflow-runs');
   const active = new Map<string, AbortController>();
+  /** Decisions inside a loop or branch, and the step awaiting each answer. Gone on restart. */
+  const waiters = new Map<string, (answer: Answer) => void>();
+  const onStep = new Map<string, Extract<Step, { kind: 'agent' }>>();
 
   d.sessions.registerMode({
     id: LOOK_MODE,
@@ -145,7 +159,8 @@ export function createWorkflows(d: Deps): Workflows & {
         prompt,
         repoId: wf.repoId,
         projectId: wf.projectId,
-        runner: wf.runner,
+        runner: step.runner ?? wf.runner,
+        model: step.model,
         mode: step.readOnly ? LOOK_MODE : undefined,
         title: `${wf.name}: ${step.title}`,
         parentId: r.sessionId,
@@ -158,6 +173,8 @@ export function createWorkflows(d: Deps): Workflows & {
     } else {
       session = d.sessions.send(line.sessionId, prompt);
     }
+    // Set before the turn reaches its first model, which is never in this same tick.
+    onStep.set(session.id, step);
     mark(runId, step.id, { sessionId: session.id });
     await settle(runId, session.id);
     return lastReply(d.sessions.events(session.id)) || '(no reply)';
@@ -193,10 +210,17 @@ export function createWorkflows(d: Deps): Workflows & {
       guard(runId);
       const from = line.sessionId ? d.sessions.events(line.sessionId).length : 0;
       const hint = `Round ${round} of at most ${step.rounds}. The measure \`${command}\` reads ${reading(best)} (${better} is better).${lastNote} Only a change that beats every earlier reading is kept; anything else is undone.`;
-      await sequence(runId, step.steps, line, { round, best: reading(best), hint });
+      let refused = false;
+      try {
+        await sequence(runId, step.steps, line, { round, best: reading(best), hint });
+      } catch (error) {
+        if (!(error instanceof TurnedDown)) throw error;
+        refused = true;
+      }
       if (!line.sessionId) throw new Error('The loop has no agent step that changes anything, so there is nothing to measure');
-      const samples = await d.measure(command, d.sessions.get(line.sessionId).workdir);
-      const result = verdict(best, samples, direction);
+      // A round you turned down is undone like one that did not help, without measuring it.
+      const samples = refused ? [] : await d.measure(command, d.sessions.get(line.sessionId).workdir);
+      const result = refused ? 'turned down' : verdict(best, samples, direction);
       const kept = result === 'held';
       if (kept) {
         best = samples;
@@ -206,10 +230,10 @@ export function createWorkflows(d: Deps): Workflows & {
         misses++;
         const at = d.sessions.events(line.sessionId).findIndex((e, i) => i >= from && e.type === 'user' && !!e.checkpoint);
         if (at >= 0) d.sessions.restore(line.sessionId, at);
-        lastNote = ` The last round (${reading(samples)}) did not help and was undone; try something different.`;
+        lastNote = refused ? ' The person turned the last round down and it was undone; try something different.' : ` The last round (${reading(samples)}) did not help and was undone; try something different.`;
       }
       rounds.push({ samples, verdict: result, kept });
-      mark(runId, step.id, { rounds: [...rounds], note: `Round ${round}: ${kept ? 'kept' : 'undone'} (${reading(samples)})` });
+      mark(runId, step.id, { rounds: [...rounds], note: `Round ${round}: ${kept ? 'kept' : 'undone'} (${refused ? 'turned down' : reading(samples)})` });
     }
     const keptCount = rounds.filter(r => r.kept).length;
     return `Started at ${reading(start)}; ${rounds.length} rounds, ${keptCount} kept; now ${reading(best)} (${better} is better).`;
@@ -239,11 +263,66 @@ export function createWorkflows(d: Deps): Workflows & {
   }
 
   async function parallel(runId: string, step: Extract<Step, { kind: 'parallel' }>, line: Line): Promise<string> {
-    const settled = await Promise.allSettled(step.branches.map(branch => sequence(runId, branch, { main: false, last: line.last })));
+    const lines: Line[] = step.branches.map(() => ({ main: false, last: line.last }));
+    const settled = await Promise.allSettled(step.branches.map((branch, i) => sequence(runId, branch, lines[i]!)));
     guard(runId);
-    const failed = settled.flatMap((s, i) => (s.status === 'rejected' ? [`${step.branches[i]![0]!.title}: ${message(s.reason)}`] : []));
-    if (failed.length) throw new Error(`${failed.length} of ${step.branches.length} branches failed. ${failed.join('; ')}`);
-    return settled.map((s, i) => `## ${step.branches[i]![0]!.title}\n\n${(s as PromiseFulfilledResult<string>).value}`).join('\n\n');
+    const name = (i: number) => step.branches[i]![0]!.title;
+    const failed = settled.flatMap((s, i) => (s.status === 'rejected' ? [`${name(i)}: ${message(s.reason)}`] : []));
+    if (!step.pick) {
+      if (failed.length) throw new Error(`${failed.length} of ${step.branches.length} branches failed. ${failed.join('; ')}`);
+      return settled.map((s, i) => `## ${name(i)}\n\n${(s as PromiseFulfilledResult<string>).value}`).join('\n\n');
+    }
+    // Only a branch that finished and changed something can win.
+    const candidates = settled.flatMap((s, i) => {
+      const id = lines[i]!.sessionId;
+      return s.status === 'fulfilled' && id && hasChange(id) ? [i] : [];
+    });
+    if (!candidates.length) throw new Error(`No branch has a change to pick${failed.length ? `. ${failed.join('; ')}` : ''}`);
+    let winner: number;
+    if (step.pick === 'measure') {
+      const { command, direction } = step.measure!;
+      const readings: (number | null)[] = step.branches.map(() => null);
+      for (const i of candidates) {
+        const samples = await d.measure(command, d.sessions.get(lines[i]!.sessionId!).workdir);
+        readings[i] = samples.reduce((a, b) => a + b, 0) / samples.length;
+      }
+      mark(runId, step.id, { readings });
+      const sign = direction === 'up' ? 1 : -1;
+      winner = candidates.reduce((best, i) => (readings[i]! * sign > readings[best]! * sign ? i : best));
+    } else {
+      const r = run(runId);
+      const option = (i: number) => `${i + 1}. ${name(i)}`;
+      const decision = d.inbox.add({
+        kind: 'choose',
+        title: `${r.workflow.name}: ${step.title}`,
+        detail: clip(candidates.map(i => `**${option(i)}** (${diffstat(d.sessions.get(lines[i]!.sessionId!))})\n${lines[i]!.last.slice(0, 600)}`).join('\n\n'), 4000),
+        sessionId: r.sessionId,
+        options: candidates.map(i => ({ id: option(i), label: option(i) })),
+        evidence: [{ label: 'Workflow', value: r.workflow.name }],
+      });
+      mark(runId, step.id, { status: 'waiting' });
+      const answer = await wait(runId, step.id, decision.id);
+      mark(runId, step.id, { status: 'running' });
+      const chosen = candidates.find(i => answer.resolution === option(i));
+      if (chosen === undefined) throw new TurnedDown(step.title);
+      winner = chosen;
+    }
+    const won = lines[winner]!.sessionId!;
+    const dropped = candidates.filter(i => i !== winner).map(i => lines[i]!.sessionId!);
+    // The winner's change becomes the workflow's own: as its session, or merged into it.
+    if (!line.sessionId) {
+      line.sessionId = won;
+      if (line.main) patch(runId, r => ({ ...r, sessionId: won }));
+    } else {
+      const into = d.sessions.get(line.sessionId);
+      const from = d.sessions.get(won);
+      d.repos.take(into.workdir, from.workdir, from.branch);
+      d.sessions.recordEdit(into.id, `Took "${name(winner)}"`);
+      dropped.push(won);
+    }
+    patch(runId, r => ({ ...r, settled: [...(r.settled ?? []), ...dropped] }));
+    mark(runId, step.id, { picked: winner });
+    return `Picked ${name(winner)}.\n\n${lines[winner]!.last}`;
   }
 
   async function runStep(runId: string, step: Step, line: Line, round?: Round): Promise<string> {
@@ -256,14 +335,15 @@ export function createWorkflows(d: Deps): Workflows & {
         : step.kind === 'repeat' ? await repeat(runId, step, line)
         : step.kind === 'parallel' ? await parallel(runId, step, line)
         : step.kind === 'report' ? await report(runId, step, line)
+        : step.kind === 'approval' ? await approve(runId, step, line)
         : '';
       const kept = clip(output);
       patch(runId, r => ({ ...r, outputs: { ...r.outputs, [step.id]: kept }, last: line.main ? kept : r.last }));
       line.last = kept;
-      mark(runId, step.id, { status: 'done', endedAt: Date.now(), note: step.kind === 'repeat' ? output : output.split('\n')[0]!.slice(0, 160) });
+      mark(runId, step.id, { status: 'done', endedAt: Date.now(), note: step.kind === 'repeat' || step.kind === 'approval' ? output : output.split('\n')[0]!.slice(0, 160) });
       return kept;
     } catch (error) {
-      mark(runId, step.id, { status: error instanceof Stopped ? 'skipped' : 'failed', endedAt: Date.now(), note: message(error).slice(0, 400) });
+      mark(runId, step.id, { status: error instanceof Stopped ? 'skipped' : 'failed', endedAt: Date.now(), note: error instanceof TurnedDown ? 'You turned it down' : message(error).slice(0, 400) });
       throw error;
     }
   }
@@ -289,14 +369,20 @@ export function createWorkflows(d: Deps): Workflows & {
     type: d.repos.get(session.repoId).url ? 'push' : 'merge',
     payload: { repoId: session.repoId, workdir: session.workdir, branch: session.branch },
   });
-  const unmerged = (r: Run) => {
-    const session = r.sessionId ? d.sessions.list().find(s => s.id === r.sessionId) : undefined;
-    return session && d.repos.diff(session.workdir, session.baseSha).trim() && d.repos.head(session.workdir) !== r.mergedHead ? session : undefined;
+  const hasChange = (sessionId: string) => {
+    const session = d.sessions.get(sessionId);
+    return !!d.repos.diff(session.workdir, session.baseSha).trim();
+  };
+  /** The session if it holds a change no approval has merged yet. */
+  const unmerged = (r: Run, sessionId = r.sessionId) => {
+    const session = sessionId ? d.sessions.list().find(s => s.id === sessionId) : undefined;
+    return session && session.mode !== LOOK_MODE && hasChange(session.id) && d.repos.head(session.workdir) !== r.merged?.[session.id] ? session : undefined;
   };
 
-  function ask(runId: string, step: Extract<Step, { kind: 'approval' }>) {
+  /** Puts an approval in Needs you, for the change on this line so far. */
+  function ask(runId: string, step: Extract<Step, { kind: 'approval' }>, line: Line) {
     const r = run(runId);
-    const session = step.merge ? unmerged(r) : undefined;
+    const session = step.merge ? unmerged(r, line.sessionId) : undefined;
     const evidence = [
       { label: 'Workflow', value: r.workflow.name },
       { label: 'Started', value: r.cause },
@@ -306,16 +392,43 @@ export function createWorkflows(d: Deps): Workflows & {
         .slice(-4)
         .map(([id, s]) => ({ label: flatTitle(r, id), value: s.note!.slice(0, 200) })),
     ];
-    const decision = d.inbox.add({
+    return d.inbox.add({
       kind: 'approve',
       title: `${r.workflow.name}: ${step.title}`,
-      detail: clip([step.detail, r.last].filter(Boolean).join('\n\n'), 1200),
-      sessionId: r.sessionId,
+      detail: clip([step.detail, line.last].filter(Boolean).join('\n\n'), 1200),
+      sessionId: line.sessionId ?? r.sessionId,
       evidence,
       action: session ? mergeAction(session) : undefined,
     });
-    mark(runId, step.id, { status: 'waiting', startedAt: Date.now(), decisionId: decision.id, note: 'Waiting for you in Needs you' });
-    announce(patch(runId, r => ({ ...r, status: 'waiting' })));
+  }
+
+  /** What an approval did, once answered; a merge is remembered so it is not offered again. */
+  function approved(runId: string, sessionId: string | undefined, answer: Answer) {
+    if (!answer.action || !sessionId) return 'Approved';
+    const head = d.repos.head(d.sessions.get(sessionId).workdir);
+    patch(runId, r => ({ ...r, merged: { ...r.merged, [sessionId]: head } }));
+    return 'Approved and merged';
+  }
+
+  /** Waits for an answer in Needs you, inside a loop or branch. */
+  async function wait(runId: string, stepId: string, decisionId: string): Promise<Answer> {
+    mark(runId, stepId, { decisionId, note: 'Waiting for you in Needs you' });
+    patch(runId, r => (r.status === 'running' ? { ...r, status: 'waiting' } : r));
+    const answer = await new Promise<Answer>(resolve => waiters.set(decisionId, resolve));
+    waiters.delete(decisionId);
+    // Still waiting if another branch is.
+    const others = [...waiters.keys()].some(id => Object.values(run(runId).steps).some(s => s.decisionId === id));
+    patch(runId, r => (r.status === 'waiting' && !others ? { ...r, status: 'running' } : r));
+    guard(runId);
+    return answer;
+  }
+
+  async function approve(runId: string, step: Extract<Step, { kind: 'approval' }>, line: Line): Promise<string> {
+    const decision = ask(runId, step, line);
+    mark(runId, step.id, { status: 'waiting' });
+    const answer = await wait(runId, step.id, decision.id);
+    if (answer.resolution !== 'approve') throw new TurnedDown(step.title);
+    return approved(runId, line.sessionId, answer);
   }
 
   const flatTitle = (r: Run, id: string) => {
@@ -348,13 +461,14 @@ export function createWorkflows(d: Deps): Workflows & {
       return;
     }
     if (status !== 'done') return;
-    // Work a person has not yet approved is never dropped, and never merged without them.
-    const session = unmerged(r);
-    if (session) {
+    // Work a person has not yet approved is never dropped, and never merged without them: the
+    // workflow's own change, and any branch's that no pick took or dropped.
+    const loose = [...new Set([r.sessionId, ...r.sessionIds])].flatMap(id => (id && !r.settled?.includes(id) && unmerged(r, id) ? [unmerged(r, id)!] : []));
+    for (const session of loose) {
       d.inbox.add({
         kind: 'approve',
-        title: `${wf.name}: review the change`,
-        detail: clip(r.last, 1200),
+        title: session.id === r.sessionId ? `${wf.name}: review the change` : `${wf.name}: review ${session.title.replace(`${wf.name}: `, '')}`,
+        detail: clip(session.id === r.sessionId ? r.last : lastReply(d.sessions.events(session.id)), 1200),
         sessionId: session.id,
         evidence: [
           { label: 'Workflow', value: wf.name },
@@ -362,7 +476,8 @@ export function createWorkflows(d: Deps): Workflows & {
         ],
         action: mergeAction(session),
       });
-    } else if (wf.notify === 'always') {
+    }
+    if (!loose.length && wf.notify === 'always') {
       d.inbox.add({ kind: 'read', title: `${wf.name} finished`, detail: clip(r.last || 'Done.', 4000), sessionId: r.sessionId, evidence: [{ label: 'Started', value: r.cause }] });
     }
   }
@@ -374,17 +489,33 @@ export function createWorkflows(d: Deps): Workflows & {
       const line: Line = { main: true, sessionId: r.sessionId, last: r.last };
       while (r.cursor < r.workflow.steps.length) {
         const step = r.workflow.steps[r.cursor]!;
-        if (step.kind === 'approval') return ask(runId, step);
+        if (step.kind === 'approval') {
+          // At the top level a run waits on disk, so it carries on even after a restart.
+          const decision = ask(runId, step, line);
+          mark(runId, step.id, { status: 'waiting', startedAt: Date.now(), decisionId: decision.id, note: 'Waiting for you in Needs you' });
+          announce(patch(runId, r => ({ ...r, status: 'waiting' })));
+          return;
+        }
         await runStep(runId, step, line);
         r = patch(runId, r => ({ ...r, cursor: r.cursor + 1 }));
       }
       finish(runId, 'done');
     } catch (error) {
+      const now = run(runId).status;
       if (error instanceof Stopped || active.get(runId)?.signal.aborted) {
-        if (run(runId).status === 'running') finish(runId, 'stopped');
-      } else finish(runId, 'failed', message(error));
+        if (now === 'running' || now === 'waiting') finish(runId, 'stopped');
+      } else if (error instanceof TurnedDown) finish(runId, 'turned-down');
+      else finish(runId, 'failed', message(error));
     } finally {
       active.delete(runId);
+    }
+  }
+
+  /** Takes back the cards a run is waiting on, once nothing would act on the answer. */
+  function withdraw(r: Run) {
+    for (const s of Object.values(r.steps)) {
+      if (s.status !== 'waiting' || !s.decisionId) continue;
+      if (d.inbox.list().some(x => x.id === s.decisionId && x.status === 'open')) void d.inbox.resolve(s.decisionId, 'dismiss').catch(() => {});
     }
   }
 
@@ -425,16 +556,15 @@ export function createWorkflows(d: Deps): Workflows & {
     stop(runId) {
       const r = run(runId);
       if (r.status !== 'running' && r.status !== 'waiting') throw new HttpError(409, 'It is not running');
-      const waiting = Object.values(r.steps).find(s => s.status === 'waiting');
       finish(runId, 'stopped');
       active.get(runId)?.abort();
       for (const id of r.sessionIds) d.sessions.stop(id);
-      if (waiting?.decisionId && d.inbox.list().some(x => x.id === waiting.decisionId && x.status === 'open')) {
-        void d.inbox.resolve(waiting.decisionId, 'dismiss').catch(() => {});
-      }
+      withdraw(r);
       return run(runId);
     },
     resolved(decision) {
+      const waiter = waiters.get(decision.id);
+      if (waiter) return waiter(decision);
       const r = runs.all().find(r => r.status === 'waiting' && Object.values(r.steps).some(s => s.decisionId === decision.id && s.status === 'waiting'));
       if (!r) return;
       const [stepId] = Object.entries(r.steps).find(([, s]) => s.decisionId === decision.id)!;
@@ -443,15 +573,21 @@ export function createWorkflows(d: Deps): Workflows & {
         finish(r.id, 'turned-down');
         return;
       }
-      const merged = decision.action && r.sessionId ? d.repos.head(d.sessions.get(r.sessionId).workdir) : r.mergedHead;
-      mark(r.id, stepId, { status: 'done', endedAt: Date.now(), note: merged !== r.mergedHead ? 'Approved and merged' : 'Approved' });
-      patch(r.id, r => ({ ...r, status: 'running', cursor: r.cursor + 1, mergedHead: merged }));
+      mark(r.id, stepId, { status: 'done', endedAt: Date.now(), note: approved(r.id, r.sessionId, decision) });
+      patch(r.id, r => ({ ...r, status: 'running', cursor: r.cursor + 1 }));
       void drive(r.id);
     },
     owns: sessionId => !!sessionId && runs.all().some(r => r.sessionIds.includes(sessionId)),
+    stepFor: sessionId => onStep.get(sessionId),
     recover() {
-      for (const r of runs.all().filter(r => r.status === 'running')) {
-        for (const [id, s] of Object.entries(r.steps)) if (s.status === 'running') mark(r.id, id, { status: 'failed', endedAt: Date.now(), note: 'The server restarted' });
+      // Only a top-level approval waits on disk; anything else was in the middle of something.
+      const resumable = (r: Run) => {
+        const top = r.workflow.steps[r.cursor];
+        return r.status === 'waiting' && top?.kind === 'approval' && r.steps[top.id]?.status === 'waiting';
+      };
+      for (const r of runs.all().filter(r => r.status === 'running' || (r.status === 'waiting' && !resumable(r)))) {
+        withdraw(r);
+        for (const [id, s] of Object.entries(r.steps)) if (s.status === 'running' || s.status === 'waiting') mark(r.id, id, { status: 'failed', endedAt: Date.now(), note: 'The server restarted' });
         finish(r.id, 'interrupted', 'The server restarted while it was running. Run it again when you are ready.');
       }
     },
