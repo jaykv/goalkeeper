@@ -6,5 +6,8 @@ The integration contract and the custom provider settings follow ideas from Mast
 
 Agents browse with agent-browser (https://github.com/vercel-labs/agent-browser), Apache License 2.0.
 
+Browser notifications are sent with web-push (https://github.com/web-push-libs/web-push), Mozilla
+Public License 2.0, used unmodified as a published package.
+
 The layout follows what Cognition has published about Devin. goalkeeper is not affiliated with,
 endorsed by, or built from any code or assets of Cognition or Mastra.
