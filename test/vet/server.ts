@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createServer } from 'vite';
 import { createApp } from '../../packages/server/src/app.ts';
-import { gitRepo, product, until } from '../helpers.ts';
+import { gitRepo, product, until, useTool } from '../helpers.ts';
 
 // What the "add a provider" flow connects to.
 createHttp((_req, res) => res.end(JSON.stringify({ data: [{ id: 'tiny' }] }))).listen(5499, '127.0.0.1').unref();
@@ -17,7 +17,7 @@ const port = Number(process.argv[2] ?? 5399);
 const token = 'vet-harness';
 let change = 0;
 
-const { kernel, call } = await product(({ session, prompt, emit }) => {
+const { kernel, call } = await product(async ({ session, prompt, emit, tools }) => {
   if (session.mode === 'dream') {
     const from = /<session id="([^"]+)" title="Add a health check"/.exec(prompt)?.[1] ?? /<session id="([^"]+)"/.exec(prompt)![1]!;
     const evidence = { session: from, quote: 'All 12 tests pass' };
@@ -49,6 +49,24 @@ const { kernel, call } = await product(({ session, prompt, emit }) => {
       emit({ type: 'step', verb: 'Ran', target: 'npm test', output: '12 passed' });
       writeFileSync(join(session.workdir, 'health'), `ok ${++change}\n`);
       emit({ type: 'step', verb: 'Wrote', target: 'health' });
+      if (tools.ui) {
+        const el = (type: string, props: object, children: string[] = []) => ({ type, props, children });
+        await useTool(tools.ui, 'ui_show', {
+          panel: 'checks',
+          spec: {
+            root: 'card',
+            elements: {
+              card: el('Card', { title: 'Checks' }, ['stats', 'bars', 'table', 'reply']),
+              stats: el('Stack', { direction: 'row' }, ['passed', 'time']),
+              passed: el('Stat', { label: 'Passed', value: '12', tone: 'good' }),
+              time: el('Stat', { label: 'Seconds', value: '4.2' }),
+              bars: el('Bars', { items: [{ label: 'unit', value: 9 }, { label: 'end to end', value: 3 }] }),
+              table: el('Table', { columns: ['Route', 'Status'], rows: [['/healthz', '200']] }),
+              reply: el('Reply', { label: 'Run again', say: 'Run the checks again' }),
+            },
+          },
+        });
+      }
     }
     emit({ type: 'text', text: 'Added the health check. All 12 tests pass.' });
   }

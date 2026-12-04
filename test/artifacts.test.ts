@@ -1,20 +1,8 @@
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@goalkeeper/sdk';
 import { checked, guide, patched } from '../integrations/generative-ui/catalog.ts';
-import type { RunRequest, ToolServer } from '../integrations/sessions/api.ts';
-import { gitRepo, product, until } from './helpers.ts';
-
-/** Speaks MCP to a tool server the way an agent would. */
-async function useTool(server: ToolServer, name: string, args: object) {
-  const child = spawn(server.command, server.args);
-  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })}\n`);
-  const { result } = JSON.parse((await lines.next()).value);
-  child.kill();
-  return { text: result.content[0].text as string, failed: result.isError as boolean };
-}
+import type { RunRequest } from '../integrations/sessions/api.ts';
+import { gitRepo, product, until, useTool } from './helpers.ts';
 
 const spec = {
   root: 'card',

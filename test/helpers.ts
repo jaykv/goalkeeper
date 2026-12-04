@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import type { ToolServer } from '../integrations/sessions/api.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,4 +61,14 @@ export async function until<T>(read: () => Promise<T | undefined | false>): Prom
     await new Promise(r => setTimeout(r, 50));
   }
   throw new Error('Timed out');
+}
+
+/** Speaks MCP to a tool server the way an agent would. */
+export async function useTool(server: ToolServer, name: string, args: object) {
+  const child = spawn(server.command, server.args);
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })}\n`);
+  const { result } = JSON.parse((await lines.next()).value);
+  child.kill();
+  return { text: result.content[0].text as string, failed: result.isError as boolean };
 }
