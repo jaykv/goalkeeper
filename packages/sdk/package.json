@@ -7,6 +7,8 @@
     ".": "./src/primitives.ts",
     "./server": "./src/server.ts",
     "./web": "./src/web.tsx",
-    "./ui": "./src/ui.tsx"
+    "./ui": "./src/ui.tsx",
+    "./hooks": "./src/hooks.ts",
+    "./events": "./src/events.ts"
   }
 }

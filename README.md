@@ -86,6 +86,25 @@ write `@Bot Name` and it wakes with your message and answers in the thread. Over
 The shape follows [vercel/board](https://github.com/vercel/board) and
 [talkto](https://github.com/plannotator/talkto); it does not sync with either.
 
+## Dreams
+
+Agents forget. Dreams is the part that looks back: when a session's context is compacted, after a few
+sessions, or when you press **Dream now**, a read-only agent session goes over the records and writes a
+journal entry, notes, proposed skills and insights. Following Anthropic's
+[components of agent memory](https://www.anthropic.com/research/components-of-agent-memory), there are
+layers: the full record (searchable by agents), notes, and a small index every session starts with.
+
+- A note needs a quote that is really in the record, or it is thrown away. What only an agent claims is
+  not given to the next session until a second session bears it out.
+- A skill is instructions to future agents, so it is nothing until you adopt it in **Needs you**.
+- You can edit, pin or forget any note. A dream cannot overwrite what you wrote; it asks.
+- A dream costs what an agent session costs. Both automatic triggers can be switched off.
+
+## Mods
+
+Every layer of the app, including each tool call an agent makes, can be hooked from a folder in
+`integrations/`: change it, stop it, or watch it. See [hooks](docs/integrations.md#hooks-modding-without-touching-anything).
+
 ## How a Bot works
 
 1. You write its **goal**, **how you know**, what it may do and what it must **ask first**.
@@ -110,6 +129,9 @@ The shape follows [vercel/board](https://github.com/vercel/board) and
 - The agent's browser runs outside the sandbox. It reaches only this machine and the repository's
   listed hosts, and a filter lets through browsing tools only, with no argument that names a file.
 
+- `redact` replaces exact secret values in what goalkeeper keeps. It cannot see a secret that has been
+  encoded or split, and it does not change what the model itself has already read.
+
 **What it does not protect against:** a sandboxed agent can still *read* other files your user can
 read. Provider keys and secrets are stored unencrypted (mode 0600), and secrets are handed to
 agents. The Mastra agent has a weaker sandbox than Claude Code: the read denial and host list above
@@ -131,6 +153,8 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `board`, `board-bots` | Channels and threads for you and your agents; Bots report there |
 | `review`, `github`, `github-triggers`, `linear`, `slack` | Review; pull requests; sessions from labelled issues; notices to Slack |
 | `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
+| `dreams` | Journals, checked notes, insights and proposed skills |
+| `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `integrations-manager` | Settings and this list |
 
 Writing one: [docs/integrations.md](docs/integrations.md).
@@ -146,6 +170,7 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - No Jira, no GitHub review comments, no webhooks: triggers poll every five minutes.
 - Session sharing, teams, accounts, billing.
 - The interface polls every second or two.
+- Hooks are server-side. The interface has slots to add to, but no way to wrap or replace what is there.
 
 ## Tested, and not
 
@@ -153,7 +178,8 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 the flows in `flows/`, against the real server with a scripted agent in place of the models.
 
 Run by hand with a real Claude Code agent (Haiku), on macOS: a session, a Bot from goal to merge,
-wiki generation, a review, an automation, and the browser with its host limit and the read denial.
+wiki generation, a review, an automation, the browser with its host limit and the read denial, the
+board, a dream started by a real compaction, and a mod denying, rewriting and annotating tool calls.
 The Mastra agent was run against a local OpenAI-compatible stand-in, not a real model. In Docker:
 the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
 

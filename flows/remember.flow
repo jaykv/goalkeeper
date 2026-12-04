@@ -1,0 +1,7 @@
+# screens: dreams, memory
+open /dreams
+tap "memory"
+type new-note "Deploy on Fridays is fine here"
+tap add-note
+see "Deploy on Fridays is fine here"
+see "yours"

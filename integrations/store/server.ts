@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { StoreService, type Collection } from './api.ts';
+import type { Hooks } from '@goalkeeper/sdk/hooks';
+import { StoreService, WriteHook, type Collection } from './api.ts';
 
-export function fileStore(dir: string) {
+export function fileStore(dir: string, hooks?: Hooks) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const open = new Map<string, Collection<any>>();
   return {
@@ -21,13 +22,19 @@ export function fileStore(dir: string) {
       const collection: Collection<T> = {
         all: () => [...items.values()],
         get: id => items.get(id),
-        put: item => {
+        put: proposed => {
+          const item = (hooks?.filterSync(WriteHook, { collection: name, id: proposed.id, value: proposed }).value ?? proposed) as T;
           items.set(item.id, item);
           save();
+          void hooks?.emit(WriteHook, { collection: name, id: item.id, value: item });
           return item;
         },
         delete: id => {
-          if (items.delete(id)) save();
+          if (!items.has(id)) return;
+          hooks?.filterSync(WriteHook, { collection: name, id });
+          items.delete(id);
+          save();
+          void hooks?.emit(WriteHook, { collection: name, id });
         },
       };
       open.set(name, collection);
@@ -36,5 +43,5 @@ export function fileStore(dir: string) {
   };
 }
 
-const setup: ServerSetup = ctx => ctx.provide(StoreService, fileStore(join(ctx.dataDir, 'data')));
+const setup: ServerSetup = ctx => ctx.provide(StoreService, fileStore(join(ctx.dataDir, 'data'), ctx.hooks));
 export default setup;

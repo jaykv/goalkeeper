@@ -1,6 +1,6 @@
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ReposService } from '../repos/api.ts';
-import { lastReply, SessionsService } from '../sessions/api.ts';
+import { lastReply, SessionsService, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 
 export interface Wiki {
@@ -34,7 +34,7 @@ const setup: ServerSetup = ctx => {
     instructions:
       'Document this repository for a new engineer. Write a few pages, each starting with a "# Title" line: overview, architecture (with a mermaid diagram), main flows, how to run and test. Cite files. Reply with the pages only.',
   });
-  sessions.onTurnEnd(session => {
+  ctx.after(TurnHook, session => {
     if (session.mode !== 'wiki' || session.status !== 'complete') return;
     const wiki = wikis.get(session.repoId);
     const pages = splitPages(lastReply(sessions.events(session.id)));

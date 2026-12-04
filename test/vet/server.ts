@@ -17,8 +17,19 @@ const port = Number(process.argv[2] ?? 5399);
 const token = 'vet-harness';
 let change = 0;
 
-const { kernel, call } = await product(({ session, emit }) => {
-  if (session.mode === 'lead') {
+const { kernel, call } = await product(({ session, prompt, emit }) => {
+  if (session.mode === 'dream') {
+    const from = /<session id="([^"]+)" title="Add a health check"/.exec(prompt)?.[1] ?? /<session id="([^"]+)"/.exec(prompt)![1]!;
+    const evidence = { session: from, quote: 'All 12 tests pass' };
+    emit({
+      type: 'text',
+      text: `\`\`\`json\n${JSON.stringify({
+        journal: 'The health check was added and its tests pass. Nobody has said where it should listen.',
+        notes: [{ op: 'add', topic: 'testing', text: 'The suite has 12 tests', evidence }],
+        insights: [{ title: 'No measure is set', detail: 'Nothing shows whether the change helped.' }],
+      })}\n\`\`\``,
+    });
+  } else if (session.mode === 'lead') {
     emit({
       type: 'text',
       text: `The health check is missing.\n\`\`\`json\n${JSON.stringify({
@@ -54,6 +65,10 @@ const wake = async (name: string, goal: string) => {
 };
 await wake('Uptime Bot', 'The service stays up');
 await until(async () => (await call<unknown[]>('GET', '/decisions')).length === 3);
+await call('POST', '/dreams/settings', { everySessions: 0 });
+const [seeded] = await call<{ id: string }[]>('GET', '/repos');
+await call('POST', '/dreams', { repoId: seeded!.id });
+await until(async () => (await call<{ dreams: { status: string }[] }>('GET', '/dreams')).dreams[0]?.status === 'done');
 await call('POST', '/board/messages', { channel: 'deploys', text: 'www is live' });
 const { id: spare } = await call('POST', '/repos', { path: gitRepo() });
 await call('POST', '/bots', { name: 'Flow Bot', repoId: spare, runner: 'scripted', goal: 'Spare', measure: 'none' });

@@ -1,4 +1,5 @@
 /** The server half of the integration contract. */
+import type { After, Before, Hook, HookOptions, Hooks } from './hooks.ts';
 
 export interface EnvVar {
   name: string;
@@ -50,6 +51,12 @@ export interface IntegrationContext {
   holdReload(reason: () => string | undefined): void;
   /** Run when the integration is switched off or the server stops. */
   onDispose(dispose: () => void | Promise<void>): void;
+  /** Change or block something before it happens. */
+  before<B>(hook: Hook<B, any>, handler: Before<B>, options?: HookOptions): void;
+  /** Be told once it has. */
+  after<A>(hook: Hook<any, A>, handler: After<A>, options?: HookOptions): void;
+  /** For raising your own events. */
+  hooks: Hooks;
 }
 
 export type ServerSetup = (ctx: IntegrationContext) => void | Promise<void>;

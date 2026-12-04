@@ -6,7 +6,7 @@ import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
-import { BoardService, channelName, type Board, type Message } from './api.ts';
+import { BoardPostHook, BoardService, channelName, type Board, type Message } from './api.ts';
 
 const mcp = fileURLToPath(new URL('./mcp.mjs', import.meta.url));
 const MAX_TEXT = 4000;
@@ -15,28 +15,21 @@ const MAX_AGENT_POSTS = 10;
 const setup: ServerSetup = ctx => {
   const messages = ctx.use(StoreService).collection<Message>('board');
   const sessions = ctx.use(SessionsService);
-  const listeners: ((message: Message) => void)[] = [];
   const all = () => messages.all().sort((a, b) => a.at - b.at);
 
   const board: Board = {
     messages: all,
-    post({ channel, re, author, text, sessionId }) {
+    post(proposed) {
+      const { channel, re, author, text, sessionId } = ctx.hooks.filterSync(BoardPostHook, proposed);
       const parent = re ? messages.get(re) : undefined;
       if (re && !parent) throw new HttpError(404, 'No such message');
       const name = parent?.channel ?? (channelName(channel ?? '') || 'general');
       const body = text.trim().slice(0, MAX_TEXT);
       if (!body) throw new HttpError(400, 'Say something');
       const message = messages.put({ id: randomUUID().slice(0, 8), channel: name, re: parent ? (parent.re ?? parent.id) : undefined, author, sessionId, text: body, at: Date.now() });
-      for (const listener of listeners) {
-        try {
-          listener(message);
-        } catch (error) {
-          console.error('Board listener:', error);
-        }
-      }
+      void ctx.hooks.emit(BoardPostHook, message);
       return message;
     },
-    onPost: listener => void listeners.push(listener),
   };
   ctx.provide(BoardService, board);
 

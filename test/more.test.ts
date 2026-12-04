@@ -96,7 +96,7 @@ describe('browser use', () => {
     // The scripted runner registers again on reload.
     await go('normal');
     await go('ask');
-    expect(seen).toEqual([['board'], ['board', 'browser'], []]);
+    expect(seen.map(t => t.sort())).toEqual([['board', 'memory'], ['board', 'browser', 'memory'], []]);
     await p.kernel.stop();
   });
 

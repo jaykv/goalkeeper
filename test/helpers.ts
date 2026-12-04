@@ -23,7 +23,7 @@ export function gitRepo(): string {
 }
 
 /** The real integrations, with a scripted agent in place of the model runners. */
-export async function product(script: (request: RunRequest) => void | Promise<void>) {
+export async function product(script: (request: RunRequest) => void | Promise<void>, { roots = [] as string[] } = {}) {
   const runner: AgentRunner = {
     id: 'scripted',
     label: 'Scripted',
@@ -40,7 +40,7 @@ export async function product(script: (request: RunRequest) => void | Promise<vo
     setup: ctx => ctx.use(SessionsService).registerRunner(runner),
   };
   // No real runners: a test, or a flow clicking the default agent, must never start a paid model.
-  const integrations = (await discoverIntegrations([join(root, 'integrations')])).filter(i => !i.manifest.id.startsWith('runner-'));
+  const integrations = (await discoverIntegrations([join(root, 'integrations'), ...roots])).filter(i => !i.manifest.id.startsWith('runner-'));
   const data = tmp();
   const kernel = new Kernel([...integrations, scripted], data);
   await kernel.start();

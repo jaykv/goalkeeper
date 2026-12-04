@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ApiHook } from '@goalkeeper/sdk/events';
 import {
   HttpError,
   type IntegrationContext,
@@ -10,6 +11,7 @@ import {
   type ServerSetup,
   type ServiceKey,
 } from '@goalkeeper/sdk/server';
+import { HookRegistry } from './hooks.ts';
 
 export interface LoadedIntegration {
   manifest: IntegrationManifest;
@@ -73,6 +75,7 @@ export class Kernel {
   private services = new Map<string, unknown>();
   private disposers: (() => void | Promise<void>)[] = [];
   private active = new Set<string>();
+  private readonly hooks = new HookRegistry();
   private holds: (() => string | undefined)[] = [];
   private readonly statePath: string;
 
@@ -109,6 +112,7 @@ export class Kernel {
     this.routes = [];
     this.services.clear();
     this.holds = [];
+    this.hooks.clear();
     this.active.clear();
   }
 
@@ -124,6 +128,8 @@ export class Kernel {
       missing: missingEnv(manifest),
       hasWeb,
       hasServer: !!setup,
+      hooks: this.hooks.of(manifest.id),
+      incidents: this.hooks.incidentsOf(manifest.id).slice(-5),
     }));
   }
 
@@ -151,6 +157,8 @@ export class Kernel {
   }
 
   async handle(method: string, path: string, query: Record<string, string>, body: unknown): Promise<unknown> {
+    const request = await this.hooks.filter(ApiHook, { method, path, query, body });
+    ({ method, path, query, body } = request);
     const parts = path.split('/').filter(Boolean);
     for (const route of this.routes) {
       if (route.method !== method || route.pattern.length !== parts.length) continue;
@@ -160,7 +168,10 @@ export class Kernel {
         params[segment.slice(1)] = decodeURIComponent(parts[i]!);
         return true;
       });
-      if (matches) return (await route.handler({ params, query, body })) ?? { ok: true };
+      if (!matches) continue;
+      const result = (await route.handler({ params, query, body })) ?? { ok: true };
+      await this.hooks.emit(ApiHook, { ...request, result });
+      return result;
     }
     throw new HttpError(404, `No route for ${method} ${path}`);
   }
@@ -193,6 +204,9 @@ export class Kernel {
       onDispose: dispose => {
         this.disposers.push(dispose);
       },
+      before: (hook, handler, options) => this.hooks.before(manifest.id, hook, handler, options?.priority),
+      after: (hook, handler, options) => this.hooks.after(manifest.id, hook, handler, options?.priority),
+      hooks: this.hooks,
     };
   }
 }

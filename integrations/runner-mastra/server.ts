@@ -4,7 +4,7 @@ import { LocalFilesystem, LocalSandbox, Workspace } from '@mastra/core/workspace
 import type { SessionEvent } from '@goalkeeper/sdk';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { ProvidersService } from '../providers/api.ts';
-import { SessionsService, type AgentRunner, type RunRequest } from '../sessions/api.ts';
+import { SessionsService, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
 
 const KEYS: Record<string, string> = {
   anthropic: 'ANTHROPIC_API_KEY',
@@ -16,10 +16,24 @@ const KEYS: Record<string, string> = {
 export const isolation = () => (process.platform === 'darwin' ? 'seatbelt' : process.platform === 'linux' ? 'bwrap' : 'none') as
   'seatbelt' | 'bwrap' | 'none';
 
+const HISTORY_LIMIT = 40_000;
+
 const transcript = (history: SessionEvent[]) =>
   history
     .flatMap(e => (e.type === 'user' ? [`Person: ${e.text}`] : e.type === 'text' ? [`You: ${e.text}`] : []))
     .join('\n\n');
+
+/** Mastra can skip a call or have its input changed in place; it has no way to add feedback. */
+const mastraHooks = (mods: ToolHooks) => ({
+  async beforeToolCall({ toolName, input }: { toolName: string; input: unknown }) {
+    const said = await mods.before({ tool: toolName, input });
+    if (said.deny) return { proceed: false as const, output: `Blocked: ${said.deny}` };
+    if (said.input) Object.assign(input as object, said.input);
+  },
+  async afterToolCall({ toolName, input, output }: { toolName: string; input: unknown; output?: unknown }) {
+    await mods.after({ tool: toolName, input, output });
+  },
+});
 
 export async function runMastra(request: RunRequest, model: any): Promise<{}> {
   const { session, readOnly, emit, signal } = request;
@@ -48,10 +62,16 @@ export async function runMastra(request: RunRequest, model: any): Promise<{}> {
       workspace,
       tools: mcp ? await mcp.listTools() : {},
     });
-    const earlier = transcript(request.history);
+    // This runner resends the conversation each turn; past a size, only the recent part goes.
+    let earlier = transcript(request.history);
+    if (earlier.length > HISTORY_LIMIT) {
+      earlier = `(Earlier turns were left out. Search memory for them.)\n${earlier.slice(-HISTORY_LIMIT)}`;
+      emit({ type: 'compacted' });
+    }
     const stream = await agent.stream(earlier ? `Earlier in this session:\n${earlier}\n\nNow: ${request.prompt}` : request.prompt, {
       maxSteps: 60,
       abortSignal: signal,
+      ...(request.toolHooks && { hooks: mastraHooks(request.toolHooks) }),
     });
     let text = '';
     const flush = () => {

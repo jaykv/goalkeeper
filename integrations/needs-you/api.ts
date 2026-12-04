@@ -1,4 +1,5 @@
 import type { Decision } from '@goalkeeper/sdk';
+import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
 export type NewDecision = Pick<Decision, 'kind' | 'title' | 'detail'> &
@@ -10,8 +11,10 @@ export interface Inbox {
   /** `resolution`: "approve", "dismiss", "ack", an option id, or the person's own answer. */
   resolve(id: string, resolution: string): Promise<Decision>;
   registerAction(type: string, run: (payload: Record<string, string>) => void | Promise<void>): void;
-  onAdd(listener: (decision: Decision) => void): void;
-  onResolve(listener: (decision: Decision) => void | Promise<void>): void;
 }
+
+export const DecisionHook = defineHook<NewDecision, Decision>('decision.add');
+/** Before: a person has answered and nothing has happened yet. Throw to refuse. */
+export const ResolveHook = defineHook<{ decision: Decision; resolution: string }, Decision>('decision.resolve');
 
 export const InboxService = defineService<Inbox>('needs-you');

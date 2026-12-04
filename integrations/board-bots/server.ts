@@ -1,8 +1,8 @@
 import type { Bot } from '@goalkeeper/sdk';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { BoardService, channelName } from '../board/api.ts';
+import { BoardPostHook, BoardService, channelName } from '../board/api.ts';
 import { BotsService } from '../bots/api.ts';
-import { InboxService } from '../needs-you/api.ts';
+import { DecisionHook, ResolveHook } from '../needs-you/api.ts';
 import { StoreService } from '../store/api.ts';
 
 /** `@Uptime Bot` or `@uptime-bot`, and not the start of a longer name. */
@@ -15,7 +15,6 @@ export const mentions = (text: string, name: string) =>
 const setup: ServerSetup = ctx => {
   const board = ctx.use(BoardService);
   const bots = ctx.use(BotsService);
-  const inbox = ctx.use(InboxService);
   const store = ctx.use(StoreService);
   /** Where a Bot was asked something and has not answered yet. */
   const asked = store.collection<{ id: string; messageId: string }>('board-asked');
@@ -23,7 +22,7 @@ const setup: ServerSetup = ctx => {
   const announced = store.collection<{ id: string; messageId: string }>('board-announced');
   const say = (bot: Bot, text: string, re?: string) => board.post({ author: { name: bot.name, kind: 'agent' }, channel: bot.name, re, text });
 
-  board.onPost(message => {
+  ctx.after(BoardPostHook, message => {
     // Only a person wakes a Bot: agents mentioning each other would never stop, and each turn costs money.
     if (message.author.kind !== 'person') return;
     for (const bot of bots.list().filter(b => mentions(message.text, b.name))) {
@@ -37,7 +36,7 @@ const setup: ServerSetup = ctx => {
     }
   });
 
-  inbox.onAdd(decision => {
+  ctx.after(DecisionHook, decision => {
     const bot = bots.list().find(b => b.id === decision.botId);
     if (!bot) return;
     if (decision.kind === 'read') {
@@ -47,7 +46,7 @@ const setup: ServerSetup = ctx => {
     }
     announced.put({ id: decision.id, messageId: say(bot, `Needs you: ${decision.title}`).id });
   });
-  inbox.onResolve(decision => {
+  ctx.after(ResolveHook, decision => {
     const bot = bots.list().find(b => b.id === decision.botId);
     const messageId = announced.get(decision.id)?.messageId;
     if (!bot || !messageId) return;

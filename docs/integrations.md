@@ -68,6 +68,60 @@ export default defineWebIntegration({
 
 A route may return `new FileReply(path, type)` to send a file.
 
+## Hooks: modding without touching anything
+
+Every layer announces named events. A `before` handler may change what is about to happen or throw to
+stop it; an `after` handler is told once it has.
+
+```ts
+import { MergeHook } from '../repos/api.ts';
+import { ToolCallHook, TurnHook } from '../sessions/api.ts';
+
+const setup: ServerSetup = ctx => {
+  ctx.before(TurnHook, turn => ({ ...turn, instructions: `${turn.instructions}\nWrite British English.` }));
+  ctx.before(ToolCallHook, call => {
+    if (call.tool === 'Bash' && call.input.command.includes('rm -rf')) throw new Error('Not here');
+  });
+  ctx.before(MergeHook, () => {
+    if (new Date().getDay() === 5) throw new Error('No merging on Fridays');
+  });
+};
+```
+
+| Event | `before` can change or block | `after` hears |
+|---|---|---|
+| `api.request` | any API call | the call and its result |
+| `session.create` | a new session | the session |
+| `turn` | prompt, instructions, environment, allowed hosts | the finished session |
+| `turn.event` | what is kept and shown (blocking withholds it) | |
+| `turn.compaction` | | the session |
+| `tool.call` | the agent's tool call, before it runs | the call and its output |
+| `tool.result` | set `feedback` for the agent to read | |
+| `decision.add`, `decision.resolve` | a new card; a person's answer (refuse only) | the decision |
+| `bot.wake` | the note, or let it sleep | the lead session |
+| `board.post` | a post | the message |
+| `memory.write`, `dream` | a note; whether to dream | the dream |
+| `repo.merge` | a branch leaving (refuse only) | the same |
+| `store.write` | any record any integration saves or deletes | the same |
+
+- `ctx.before(hook, handler, { priority })`: lower runs first, then load order. Each sees what the one
+  before it returned. Return nothing to leave the payload alone.
+- **A failing `before` blocks**, and an async one that takes 30 seconds blocks too. A failing `after`
+  is logged and the others still run. Settings → Integrations shows what each one hooks and lately blocked.
+- Where the event is raised synchronously (`turn.event`, `session.create`, `decision.add`,
+  `board.post`, `memory.write`, `dream`, `repo.merge`, `store.write`) a `before` must not be `async`.
+- Hooking an event needs no `requires` entry. A literal name works from a folder with no imports:
+  `ctx.before({ name: 'repo.merge' }, ...)`.
+- Raise your own with `defineHook` in your `api.ts` and `ctx.hooks.filter` / `filterSync` / `emit`.
+- Mods are trusted code in the server's own process. Install one as you would any dependency.
+
+**Tool names differ by agent** (`Bash` in Claude Code, `mastra_workspace_execute_command` in Mastra),
+and so do their inputs. `tool.result` feedback reaches Claude Code only. In Claude Code the hooks fail
+closed if goalkeeper does not answer, but if Claude Code itself gives up on the hook command (60 s) it
+carries on, so keep `tool.call` handlers quick and do not treat them as your only lock: the sandbox is.
+
+`integrations/redact` is a mod made only of hooks.
+
 ## Interface slots
 
 `rail`, `routes`, `panel`, `sessionTabs`, `sessionActions`, `composerActions`, `composerModes`, `settings`.
@@ -81,7 +135,7 @@ See `packages/sdk/src/web.tsx`. An integration that throws shows an error in its
 | MCP tools for agents, closed when the turn ends | `sessions.addTools` |
 | A mode such as Ask | `sessions.registerMode` |
 | Context, environment or prompt rewriting | `sessions.addContext`, `addEnv`, `addExpander` |
-| Work after a turn | `sessions.onTurnEnd` |
+| Anything before or after an event | a hook (above) |
 | Something a person can approve | `inbox.registerAction`, then `inbox.add` |
 
 Integrations are trusted code: they run in the server process with your privileges.

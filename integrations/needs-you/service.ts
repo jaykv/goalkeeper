@@ -2,22 +2,21 @@ import { randomUUID } from 'node:crypto';
 import type { Decision } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Store } from '../store/api.ts';
-import type { Inbox } from './api.ts';
+import type { Hooks } from '@goalkeeper/sdk/hooks';
+import { DecisionHook, ResolveHook, type Inbox } from './api.ts';
 
-export function createInbox(store: Store): Inbox {
+export function createInbox(store: Store, hooks: Hooks): Inbox {
   const decisions = store.collection<Decision>('decisions');
   const actions = new Map<string, (payload: Record<string, string>) => void | Promise<void>>();
-  const listeners: ((decision: Decision) => void | Promise<void>)[] = [];
   const resolving = new Set<string>();
-  const added: ((decision: Decision) => void)[] = [];
   return {
     list: () => decisions.all().sort((a, b) => b.createdAt - a.createdAt),
-    add(input) {
+    add(proposed) {
+      const input = hooks.filterSync(DecisionHook, proposed);
       const decision = decisions.put({ evidence: [], ...input, id: randomUUID(), status: 'open', createdAt: Date.now() });
-      for (const listener of added) listener(decision);
+      void hooks.emit(DecisionHook, decision);
       return decision;
     },
-    onAdd: listener => void added.push(listener),
     async resolve(id, resolution) {
       const decision = decisions.get(id);
       if (!decision) throw new HttpError(404, 'No such decision');
@@ -31,6 +30,8 @@ export function createInbox(store: Store): Inbox {
       if (!allowed) throw new HttpError(400, `"${resolution}" does not answer a ${decision.kind} decision`);
       resolving.add(id);
       try {
+        // A handler may refuse, or hold things up; it cannot change what the person answered.
+        await hooks.filter(ResolveHook, { decision, resolution });
         if (resolution === 'approve' && decision.action) {
           const run = actions.get(decision.action.type);
           if (!run) throw new HttpError(409, `The integration that handles "${decision.action.type}" is off`);
@@ -38,13 +39,12 @@ export function createInbox(store: Store): Inbox {
           await run(decision.action.payload);
         }
         const resolved = decisions.put({ ...decision, status: 'resolved', resolution, resolvedAt: Date.now() });
-        for (const listener of listeners) await listener(resolved);
+        await hooks.emit(ResolveHook, resolved);
         return resolved;
       } finally {
         resolving.delete(id);
       }
     },
     registerAction: (type, run) => void actions.set(type, run),
-    onResolve: listener => void listeners.push(listener),
   };
 }

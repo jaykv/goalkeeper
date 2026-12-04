@@ -1,3 +1,5 @@
+import type { Hooks } from '@goalkeeper/sdk/hooks';
+import { WakeHook } from './api.ts';
 import { randomUUID } from 'node:crypto';
 import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
@@ -12,6 +14,7 @@ const MAX_OPEN_DECISIONS = 5;
 const MEMORY_LIMIT = 50;
 
 interface Deps {
+  hooks: Hooks;
   store: Store;
   repos: Repos;
   sessions: Sessions;
@@ -21,7 +24,7 @@ interface Deps {
 
 export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt'>;
 
-export function createBots({ store, repos, sessions, inbox, checks }: Deps) {
+export function createBots({ store, repos, sessions, inbox, checks, hooks }: Deps) {
   const bots = store.collection<Bot>('bots');
   /** Which check belongs to which delegated session. */
   const pending = store.collection<{ id: string; checkId?: string; expectation: string; note?: string }>('delegations');
@@ -74,11 +77,16 @@ export function createBots({ store, repos, sessions, inbox, checks }: Deps) {
   }
 
   /** Each wake is a new session on the current code; memory is what carries over. */
-  function wake(id: string, note?: string): Session {
+  function wake(id: string, asked?: string): Session {
     const bot = get(id);
     if (busy(id)) throw new HttpError(409, `${bot.name} is still working`);
+    const { note } = hooks.filterSync(WakeHook, { bot, note: asked });
     bots.put({ ...bot, lastWakeAt: Date.now() });
-    if (!bot.investigators) return lead(bot, note);
+    if (!bot.investigators) {
+      const session = lead(bot, note);
+      void hooks.emit(WakeHook, session);
+      return session;
+    }
     // Each looks on its own, so the first idea does not become everyone's idea.
     const looking = LENSES.slice(0, bot.investigators).map((lens, i) =>
       sessions.create({
@@ -92,6 +100,7 @@ export function createBots({ store, repos, sessions, inbox, checks }: Deps) {
       }),
     );
     rounds.put({ id: randomUUID(), botId: id, sessionIds: looking.map(s => s.id), note });
+    void hooks.emit(WakeHook, looking[0]!);
     return looking[0]!;
   }
 
@@ -211,7 +220,7 @@ export function createBots({ store, repos, sessions, inbox, checks }: Deps) {
 
   sessions.registerMode({ id: 'lead', label: 'Bot', readOnly: true, instructions: '' });
   sessions.registerMode({ id: 'investigate', label: 'Investigator', readOnly: true, instructions: INVESTIGATE_INSTRUCTIONS });
-  sessions.onTurnEnd(async session => {
+  const turnEnded = async (session: Session) => {
     const bot = session.botId ? bots.get(session.botId) : undefined;
     if (!bot) return;
     if (session.mode === 'investigate') gather(bot, session);
@@ -224,11 +233,11 @@ export function createBots({ store, repos, sessions, inbox, checks }: Deps) {
         delegating.delete(bot.id);
       }
     } else await review(bot, session);
-  });
+  };
   for (const type of ['merge', 'push']) {
     inbox.registerAction(type, ({ repoId, workdir, branch }) => repos.merge(repoId!, workdir!, branch!));
   }
-  inbox.onResolve((decision: Decision) => {
+  const resolved = (decision: Decision) => {
     if (!decision.botId || decision.kind === 'read') return;
     const answer =
       decision.kind === 'choose' && decision.resolution !== 'dismiss'
@@ -237,9 +246,11 @@ export function createBots({ store, repos, sessions, inbox, checks }: Deps) {
           ? 'approved'
           : 'turned down';
     remember(decision.botId, [`"${decision.title}" was ${answer}`]);
-  });
+  };
 
   return {
+    turnEnded,
+    resolved,
     list: () =>
       bots.all().map(bot => ({
         ...bot,

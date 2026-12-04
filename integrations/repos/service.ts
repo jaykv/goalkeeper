@@ -2,13 +2,14 @@ import { exec } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import type { Hooks } from '@goalkeeper/sdk/hooks';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Store } from '../store/api.ts';
-import type { Repo, Repos } from './api.ts';
+import { MergeHook, type Repo, type Repos } from './api.ts';
 import { git } from './git.ts';
 import { parseRemote } from './hosts.ts';
 
-export function createRepos(store: Store, dataDir: string) {
+export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
   const repos = store.collection<Repo>('repos');
   /** Each copy's git config as we made it, kept where no agent can write. */
   const configs = store.collection<{ id: string; config: string }>('copy-configs');
@@ -29,8 +30,17 @@ export function createRepos(store: Store, dataDir: string) {
     return workdir;
   };
 
-  const publish: Repos['publish'] = (repoId, workdir, branch) => {
+  /** A mod may refuse to let a branch out. */
+  const gate = (repoId: string, workdir: string, branch: string) => void hooks?.filterSync(MergeHook, { repoId, workdir, branch });
+
+  const fetchBranch = (repoId: string, workdir: string, branch: string) => {
     git(get(repoId).path, 'fetch', '--quiet', '--no-tags', safe(workdir), `+refs/heads/${branch}:refs/heads/${branch}`);
+  };
+
+  const publish: Repos['publish'] = (repoId, workdir, branch) => {
+    gate(repoId, workdir, branch);
+    fetchBranch(repoId, workdir, branch);
+    void hooks?.emit(MergeHook, { repoId, workdir, branch });
   };
 
   /** Brings a cloned repository's default branch up to date before work starts from it. */
@@ -133,19 +143,22 @@ export function createRepos(store: Store, dataDir: string) {
     publish,
     merge(repoId, workdir, branch) {
       const repo = get(repoId);
+      gate(repoId, workdir, branch);
+      const done = () => void hooks?.emit(MergeHook, { repoId, workdir, branch });
       if (repo.url) {
-        publish(repoId, workdir, branch);
+        fetchBranch(repoId, workdir, branch);
         try {
           git(repo.path, 'push', '--quiet', 'origin', `refs/heads/${branch}:refs/heads/${branch}`);
         } catch (error) {
           throw new HttpError(502, `Could not push ${branch}: ${(error as { stderr?: string }).stderr || error}`);
         }
+        done();
         return;
       }
       if (git(repo.path, 'status', '--porcelain', '--untracked-files=no').trim()) {
         throw new HttpError(409, `${repo.name} has uncommitted changes. Commit or stash them, then try again.`);
       }
-      publish(repoId, workdir, branch);
+      fetchBranch(repoId, workdir, branch);
       try {
         git(repo.path, 'merge', '--no-ff', '--no-edit', branch);
       } catch (error) {
@@ -156,6 +169,7 @@ export function createRepos(store: Store, dataDir: string) {
         }
         throw new HttpError(409, `Could not merge ${branch}: ${(error as { stderr?: string }).stderr || error}`);
       }
+      done();
     },
   } satisfies Repos & Record<string, unknown>;
 }

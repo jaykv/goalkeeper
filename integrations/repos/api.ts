@@ -1,3 +1,4 @@
+import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
 export interface Repo {
@@ -50,5 +51,8 @@ export interface Repos {
    */
   merge(repoId: string, workdir: string, branch: string): void;
 }
+
+/** A session's branch is about to leave goalkeeper: a local merge, or a push. Throw to refuse. */
+export const MergeHook = defineHook<{ repoId: string; workdir: string; branch: string }>('repo.merge');
 
 export const ReposService = defineService<Repos>('repos');

@@ -1,13 +1,30 @@
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
+import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
 export type RunnerEvent =
   /** A piece of the reply as it is written; the full 'text' event follows and replaces it. */
   | { type: 'delta'; text: string }
   | { type: 'text'; text: string }
-  | { type: 'step'; verb: string; target: string; output?: string };
+  | { type: 'step'; verb: string; target: string; output?: string }
+  /** The agent's context was compacted: detail now lives only in the session's record. */
+  | { type: 'compacted' };
+
+export interface ToolCall {
+  /** The runner's own name for the tool: "Bash" in Claude Code, "mastra_workspace_execute_command" in Mastra. */
+  tool: string;
+  input: any;
+}
+
+/** Present only when a mod hooks tool calls. A runner must ask `before` ahead of each one. */
+export interface ToolHooks {
+  before(call: ToolCall): Promise<{ deny?: string; input?: unknown }>;
+  /** `feedback` is something to tell the agent about the result. */
+  after(call: ToolCall & { output: unknown }): Promise<{ feedback?: string }>;
+}
 
 export interface RunRequest {
+  toolHooks?: ToolHooks;
   session: Session;
   prompt: string;
   instructions: string;
@@ -56,6 +73,8 @@ export interface NewSession {
   model?: string;
   mode?: string;
   title?: string;
+  /** A person typed this prompt, rather than another agent or a trigger. */
+  person?: boolean;
   /** What the chat shows in place of the prompt, when the prompt is machinery. */
   shown?: string;
   botId?: string;
@@ -67,7 +86,7 @@ export interface Sessions {
   get(id: string): Session;
   events(id: string): SessionEvent[];
   create(input: NewSession): Session;
-  send(id: string, text: string): Session;
+  send(id: string, text: string, person?: boolean): Session;
   stop(id: string): void;
   /** Puts the files back to how they were before the message at this position. */
   restore(id: string, eventIndex: number): Session;
@@ -85,9 +104,30 @@ export interface Sessions {
   /** A person changed files in the session's copy: commit them. */
   recordEdit(id: string, message: string): Session;
   /** Rewrites what a person typed before the agent sees it. */
-  addExpander(expand: (prompt: string) => string): void;
-  onTurnEnd(listener: (session: Session) => void | Promise<void>): void;
+  addExpander(expand: (prompt: string, session: Session) => string): void;
 }
+
+/** What a turn is about to be given. */
+export interface TurnStart {
+  session: Session;
+  prompt: string;
+  instructions: string;
+  env: Record<string, string>;
+  /** Hosts the agent's commands may reach. */
+  allowedHosts: string[];
+}
+
+export const SessionHook = defineHook<NewSession, Session>('session.create');
+/** Before: the turn is about to run. After: it has ended, however it ended. */
+export const TurnHook = defineHook<TurnStart, Session>('turn');
+/** Each thing the agent says or does, before it is kept or shown. */
+export const TurnEventHook = defineHook<{ session: Session; event: Exclude<RunnerEvent, { type: 'delta' | 'compacted' }> }>('turn.event');
+/** Before: the agent is about to use a tool. Change the input, or throw to deny. */
+export const ToolCallHook = defineHook<ToolCall & { session: Session }, ToolCall & { session: Session; output: unknown }>('tool.call');
+/** Before the agent reads a result: set `feedback` to tell it something, such as what a linter found. */
+export const ToolResultHook = defineHook<ToolCall & { session: Session; output: unknown; feedback?: string }>('tool.result');
+/** The agent's context was compacted, while the turn is still running. */
+export const CompactionHook = defineHook<never, Session>('turn.compaction');
 
 export const SessionsService = defineService<Sessions>('sessions');
 

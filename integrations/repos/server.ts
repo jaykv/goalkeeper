@@ -5,7 +5,7 @@ import { parseHosts } from './hosts.ts';
 import { createRepos } from './service.ts';
 
 const setup: ServerSetup = ctx => {
-  const repos = createRepos(ctx.use(StoreService), ctx.dataDir);
+  const repos = createRepos(ctx.use(StoreService), ctx.dataDir, ctx.hooks);
   ctx.provide(ReposService, repos);
   ctx.route('GET', '/repos', () => repos.list());
   ctx.route('POST', '/repos', ({ body }) => {

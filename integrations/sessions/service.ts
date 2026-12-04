@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
+import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import type { AgentRunner, NewSession, SessionMode, Sessions, ToolServer } from './api.ts';
+import { CompactionHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, type AgentRunner, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
 
 const MAX_RUNNING = 3;
 
-export function createSessions(store: Store, repos: Repos): Sessions & { shutdown(): void } {
+export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessions & { shutdown(): void } {
   const sessions = store.collection<Session>('sessions');
   const logs = store.collection<{ id: string; events: SessionEvent[] }>('session-events');
   const runners = new Map<string, AgentRunner>();
@@ -16,8 +17,7 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
   const envs: (() => Record<string, string>)[] = [];
   const tools: ((session: Session) => Record<string, ToolServer>)[] = [];
   const partials = new Map<string, string>();
-  const expanders: ((prompt: string) => string)[] = [];
-  const listeners: ((session: Session) => void | Promise<void>)[] = [];
+  const expanders: ((prompt: string, session: Session) => string)[] = [];
   const running = new Map<string, AbortController>();
   const turns = new Map<string, Promise<Session>>();
   const queue: (() => void)[] = [];
@@ -51,6 +51,34 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
     else slots++;
   };
 
+  /** What the mods say about this session's tool calls, in terms any runner can ask. */
+  function toolHooks(id: string): ToolHooks | undefined {
+    if (!hooks.has(ToolCallHook) && !hooks.has(ToolResultHook)) return undefined;
+    return {
+      async before({ tool, input }) {
+        try {
+          const call = await hooks.filter(ToolCallHook, { session: get(id), tool, input: structuredClone(input) });
+          return JSON.stringify(call.input) === JSON.stringify(input) ? {} : { input: call.input };
+        } catch (error) {
+          const deny = (error as Error).message;
+          append(id, { type: 'step', verb: 'Blocked', target: `${tool}: ${deny}`, at: Date.now() });
+          return { deny };
+        }
+      },
+      async after(call) {
+        const session = get(id);
+        let feedback: string | undefined;
+        try {
+          ({ feedback } = await hooks.filter(ToolResultHook, { session, ...call }));
+        } catch (error) {
+          feedback = (error as Error).message;
+        }
+        await hooks.emit(ToolCallHook, { session, ...call });
+        return { feedback };
+      },
+    };
+  }
+
   async function turn(id: string, prompt: string, history: SessionEvent[], abort: AbortController): Promise<Session> {
     await acquire();
     let given: Record<string, ToolServer> = {};
@@ -65,27 +93,45 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
         if (setup) append(id, { type: 'step', verb: 'Set up', target: setup.command, output: setup.output, at: Date.now() });
       }
       given = mode.readOnly ? {} : Object.assign({}, ...tools.map(provide => provide(session)));
+      const asked = await hooks.filter(TurnHook, {
+        session,
+        prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), prompt)].filter(Boolean).join('\n\n'),
+        instructions: [mode.instructions, ...contexts.map(provide => provide(session))].filter(Boolean).join('\n\n'),
+        env: Object.assign({}, ...envs.map(provide => provide())),
+        allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
+      });
       const result = await runner.run({
         session,
-        prompt: [session.notice, expanders.reduce((text, expand) => expand(text), prompt)].filter(Boolean).join('\n\n'),
-        instructions: [mode.instructions, ...contexts.map(provide => provide(session))].filter(Boolean).join('\n\n'),
+        prompt: asked.prompt,
+        instructions: asked.instructions,
         history,
         readOnly: mode.readOnly,
         tools: given,
-        network: {
-          allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
-          localServer: Object.values(given).some(t => t.needsLocalServer),
-        },
-        env: Object.assign({}, ...envs.map(provide => provide())),
+        network: { allowedHosts: asked.allowedHosts, localServer: Object.values(given).some(t => t.needsLocalServer) },
+        env: asked.env,
         signal: abort.signal,
+        toolHooks: toolHooks(id),
         emit: event => {
           if (event.type === 'delta') {
             partials.set(id, (partials.get(id) ?? '') + event.text);
             return;
           }
           partials.delete(id);
-          append(id, { ...event, at: Date.now() });
-          if (event.type === 'step') update(id, { activity: `${event.verb} ${event.target}`.slice(0, 120) });
+          if (event.type === 'compacted') {
+            append(id, { type: 'step', verb: 'Compacted', target: 'earlier context was summarised', at: Date.now() });
+            void hooks.emit(CompactionHook, get(id));
+            return;
+          }
+          let kept: typeof event;
+          try {
+            ({ event: kept } = hooks.filterSync(TurnEventHook, { session: get(id), event }));
+          } catch (error) {
+            // Blocked. This runs inside a stream's callback, so it must not throw.
+            append(id, { type: 'step', verb: 'Withheld', target: (error as Error).message, at: Date.now() });
+            return;
+          }
+          append(id, { ...kept, at: Date.now() });
+          if (kept.type === 'step') update(id, { activity: `${kept.verb} ${kept.target}`.slice(0, 120) });
         },
       });
       if (abort.signal.aborted) throw new Error('Stopped');
@@ -107,21 +153,15 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
     }
     const finished = get(id);
     if (!closed) {
-      for (const listener of listeners) {
-        try {
-          await listener(finished);
-        } catch (error) {
-          append(id, { type: 'error', text: `After this turn: ${error instanceof Error ? error.message : error}`, at: Date.now() });
-        }
-      }
+      for (const problem of await hooks.emit(TurnHook, finished)) append(id, { type: 'error', text: problem, at: Date.now() });
     }
     return finished;
   }
 
-  function start(id: string, prompt: string, shown = prompt): Session {
+  function start(id: string, prompt: string, shown = prompt, person?: boolean): Session {
     if (running.has(id)) throw new HttpError(409, 'The session is still working');
     const history = events(id);
-    append(id, { type: 'user', text: shown, at: Date.now(), checkpoint: repos.head(get(id).workdir) });
+    append(id, { type: 'user', text: shown, at: Date.now(), checkpoint: repos.head(get(id).workdir), person });
     const session = update(id, { status: 'working', activity: slots > 0 ? 'Starting' : 'Queued' });
     const abort = new AbortController();
     running.set(id, abort);
@@ -141,7 +181,8 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
     list: () => sessions.all().sort((a, b) => b.createdAt - a.createdAt),
     get,
     events,
-    create(input: NewSession) {
+    create(asked: NewSession) {
+      const input = hooks.filterSync(SessionHook, asked);
       const runner = runnerFor(input.runner);
       const offered = runner.models?.() ?? [];
       if (input.model && !offered.some(m => m.id === input.model)) throw new HttpError(400, `${runner.label} has no model "${input.model}"`);
@@ -164,11 +205,13 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
         parentId: input.parentId,
         ...repos.createCopy(input.repoId, id),
       });
-      return start(id, input.prompt, input.shown);
+      const session = start(id, input.prompt, input.shown, input.person);
+      void hooks.emit(SessionHook, session);
+      return session;
     },
-    send(id, text) {
+    send(id, text, person) {
       runnerFor(get(id).runner);
-      return start(id, text);
+      return start(id, text, text, person);
     },
     stop: id => running.get(id)?.abort(),
     settled: async id => turns.get(id) ?? get(id),
@@ -178,7 +221,16 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
     addContext: provider => void contexts.push(provider),
     addEnv: provider => void envs.push(provider),
     addTools: provider => void tools.push(provider),
-    partial: id => partials.get(id) ?? '',
+    partial(id) {
+      const text = partials.get(id);
+      if (!text) return '';
+      try {
+        const { event } = hooks.filterSync(TurnEventHook, { session: get(id), event: { type: 'text' as const, text } });
+        return event.type === 'text' ? event.text : '';
+      } catch {
+        return '';
+      }
+    },
     restore(id, eventIndex) {
       const session = get(id);
       if (running.has(id)) throw new HttpError(409, 'Wait for the session to finish');
@@ -199,7 +251,6 @@ export function createSessions(store: Store, repos: Repos): Sessions & { shutdow
       return update(id, { hasChanges });
     },
     addExpander: expand => void expanders.push(expand),
-    onTurnEnd: listener => void listeners.push(listener),
     shutdown() {
       closed = true;
       for (const abort of running.values()) abort.abort();

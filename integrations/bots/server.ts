@@ -1,8 +1,8 @@
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ChecksService } from '../checks/api.ts';
-import { InboxService } from '../needs-you/api.ts';
+import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { ReposService } from '../repos/api.ts';
-import { SessionsService } from '../sessions/api.ts';
+import { SessionsService, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { LEAD_INSTRUCTIONS } from './plan.ts';
 import { BotsService } from './api.ts';
@@ -12,6 +12,7 @@ const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
   const repos = ctx.use(ReposService);
   const bots = createBots({
+    hooks: ctx.hooks,
     store: ctx.use(StoreService),
     repos,
     sessions,
@@ -19,6 +20,8 @@ const setup: ServerSetup = ctx => {
     checks: ctx.use(ChecksService),
   });
   ctx.provide(BotsService, bots);
+  ctx.after(TurnHook, bots.turnEnded);
+  ctx.after(ResolveHook, bots.resolved);
   sessions.addContext(session => (session.mode === 'lead' ? LEAD_INSTRUCTIONS : ''));
   const timer = setInterval(() => bots.tick(), 60_000);
   ctx.onDispose(() => clearInterval(timer));

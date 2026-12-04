@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
+import { KnowledgeService } from './api.ts';
 
 export interface Note {
   id: string;
@@ -28,7 +29,13 @@ const setup: ServerSetup = ctx => {
       .map(n => `## ${n.title}\n${n.body}`)
       .join('\n\n'),
   );
-  sessions.addExpander(prompt => expandPlaybook(prompt, notes.all()));
+  sessions.addExpander((prompt, session) => expandPlaybook(prompt, notes.all().filter(n => !n.repoId || n.repoId === session.repoId)));
+  ctx.provide(KnowledgeService, {
+    setPlaybook(title, body, repoId) {
+      const existing = notes.all().find(n => n.kind === 'playbook' && n.title === title && n.repoId === repoId);
+      notes.put({ id: existing?.id ?? randomUUID(), kind: 'playbook', title, body, repoId });
+    },
+  });
   ctx.route('GET', '/knowledge', () => notes.all());
   ctx.route('POST', '/knowledge', ({ body }) =>
     notes.put({

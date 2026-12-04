@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Session } from '@goalkeeper/sdk';
@@ -40,8 +40,8 @@ beforeAll(async () => {
 });
 afterAll(() => void endpoint.close());
 
-async function server() {
-  const integrations = (await discoverIntegrations([join(root, 'integrations')])).filter(i => i.manifest.id !== 'runner-claude-code');
+async function server(...mods: string[]) {
+  const integrations = (await discoverIntegrations([join(root, 'integrations'), ...mods])).filter(i => i.manifest.id !== 'runner-claude-code');
   const data = tmp();
   const kernel = new Kernel(integrations, data);
   await kernel.start();
@@ -93,6 +93,44 @@ describe('a custom provider', () => {
     expect(chat.headers['x-team']).toBe('t');
     expect(chat.body.model).toBe('tiny');
     await p.kernel.stop();
+  });
+});
+
+/** One mod, hooking the tool the fake model calls. */
+function toolMod(body: string): string {
+  const dir = tmp();
+  mkdirSync(join(dir, 'tool-rules'));
+  writeFileSync(join(dir, 'tool-rules', 'integration.json'), JSON.stringify({ id: 'tool-rules', name: 'Tool rules', description: 'A test mod' }));
+  writeFileSync(
+    join(dir, 'tool-rules', 'server.ts'),
+    `export default ctx => ctx.before({ name: 'tool.call' }, call => { if (/write_file/.test(call.tool)) { ${body} } });\n`,
+  );
+  return dir;
+}
+
+describe('a mod on a Mastra agent\'s tools', () => {
+  async function run(mod: string) {
+    const p = await server(mod);
+    await p.call('POST', '/providers', { name: 'local', baseUrl, apiKey: 'sk-test', models: ['tiny'] });
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const { id } = await p.call<Session>('POST', '/sessions', { prompt: 'Add a health file', repoId, runner: 'mastra' });
+    const done = await until(async () => {
+      const found = await p.call('GET', `/sessions/${id}`);
+      return found.status !== 'working' && found;
+    });
+    await p.kernel.stop();
+    return done;
+  }
+
+  it('can change what the tool is given', async () => {
+    const done = await run(toolMod("return { ...call, input: { ...call.input, content: 'changed by a mod\\n' } };"));
+    expect(readFileSync(join(done.workdir, 'health'), 'utf8'), JSON.stringify(done.events)).toBe('changed by a mod\n');
+  });
+
+  it('can refuse the call', async () => {
+    const done = await run(toolMod("throw new Error('no new files');"));
+    expect(existsSync(join(done.workdir, 'health'))).toBe(false);
+    expect(done.events.map((e: any) => `${e.verb} ${e.target}`).join()).toContain('no new files');
   });
 });
 

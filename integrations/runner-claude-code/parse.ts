@@ -21,6 +21,7 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
       return;
     }
     if (message.session_id) state.resumeId = message.session_id;
+    if (message.type === 'system' && message.subtype === 'compact_boundary') emit({ type: 'compacted' });
     if (message.type === 'result') state.done = true;
     if (message.type === 'result' && message.is_error) state.error = message.result || message.subtype;
     const delta = message.type === 'stream_event' && !message.parent_tool_use_id ? message.event?.delta : undefined;
@@ -40,7 +41,9 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
         if (!step) continue;
         pending.delete(block.tool_use_id);
         const output = Array.isArray(block.content) ? block.content.map((c: any) => c.text ?? '').join('') : String(block.content ?? '');
-        emit({ type: 'step', ...step, output: output.slice(0, 4000) });
+        // A hook turned it down: it did not run, so do not say it did.
+        const refused = block.is_error && output.startsWith('PreToolUse:');
+        emit({ type: 'step', ...step, ...(refused && { verb: 'Refused' }), output: output.slice(0, 4000) });
       }
     }
   };

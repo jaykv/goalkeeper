@@ -15,6 +15,8 @@ interface Info {
   hasWeb: boolean;
   env: { name: string; description: string; required?: boolean }[];
   missing: string[];
+  hooks: string[];
+  incidents: { hook: string; kind: string; message: string; at: number }[];
 }
 
 function Integrations() {
@@ -34,6 +36,12 @@ function Integrations() {
               {p.requires.length > 0 && ` · needs ${p.requires.join(', ')}`}
               {p.enabled && !p.active && !p.missing.length && ' · waiting for something it needs'}
             </p>
+            {p.hooks.length > 0 && <p className="text-xs text-muted-foreground">Hooks: {p.hooks.join(' · ')}</p>}
+            {p.incidents.length > 0 && (
+              <p className="text-xs text-amber-800 dark:text-amber-400">
+                Lately {p.incidents.at(-1)!.kind} at {p.incidents.at(-1)!.hook}: {p.incidents.at(-1)!.message}
+              </p>
+            )}
             {p.missing.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-400">Not configured: set {p.missing.join(', ')} and restart.</p>}
             <p className="text-xs text-muted-foreground">
               {p.env.length > 0 && `reads ${p.env.map(v => v.name).join(', ')}`}

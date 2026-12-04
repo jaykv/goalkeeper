@@ -31,7 +31,7 @@ export interface Session {
 
 export type SessionEvent =
   /** `checkpoint` is the commit the files were at before this message. */
-  | { type: 'user'; text: string; at: number; checkpoint?: string }
+  | { type: 'user'; text: string; at: number; checkpoint?: string; person?: boolean }
   | { type: 'text'; text: string; at: number }
   | { type: 'step'; verb: string; target: string; output?: string; at: number }
   | { type: 'error'; text: string; at: number };
