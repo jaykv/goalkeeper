@@ -7,7 +7,7 @@ import { MemoryHook } from '../dreams/api.ts';
 import { DecisionHook, ResolveHook } from '../needs-you/api.ts';
 import { MergeHook, ReposService } from '../repos/api.ts';
 import { SecretsService, SecretUseHook } from '../secrets/api.ts';
-import { CompactionHook, SessionHook, SessionsService, ToolCallHook, ToolDeniedHook, TurnEventHook, TurnHook } from '../sessions/api.ts';
+import { CompactionHook, ModelAttemptHook, SessionHook, SessionsService, ToolCallHook, ToolDeniedHook, TurnEventHook, TurnHook } from '../sessions/api.ts';
 import { WriteHook } from '../store/api.ts';
 import { openChain, sha, type Entry } from './chain.ts';
 
@@ -78,6 +78,11 @@ const setup: ServerSetup = ctx => {
     last,
   );
   ctx.after(CompactionHook, s => record('turn.compacted', {}, s.id));
+  // Which model actually did the work, where it was not simply the one asked for.
+  ctx.after(ModelAttemptHook, ({ session, attempt, runner, model, ok, error, reason, waitMs, ms }) => {
+    if (ok && attempt === 0 && !reason) return;
+    record(ok ? 'model.used' : 'model.failed', { runner, model, asked: session.model ?? session.runner, attempt, reason, error, waitMs, ms }, session.id);
+  });
   ctx.after(TurnHook, s => {
     record(
       'turn.ended',

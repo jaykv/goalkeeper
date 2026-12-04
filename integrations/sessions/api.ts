@@ -144,6 +144,40 @@ export const ToolDeniedHook = defineHook<never, ToolCall & { session: Session; r
 /** The agent's context was compacted, while the turn is still running. */
 export const CompactionHook = defineHook<never, Session>('turn.compaction');
 
+/** A try the turn made that did not work. */
+export interface FailedAttempt {
+  runner: string;
+  model?: string;
+  error: string;
+  at: number;
+  /** It had already said or done something before it failed. */
+  progressed: boolean;
+}
+
+/** Which agent and model a turn tries next. Raised before the first try and after each failure. */
+export interface ModelAttempt {
+  session: Session;
+  /** 0 for the first try of the turn. */
+  attempt: number;
+  runner: string;
+  model?: string;
+  /** Earlier tries of this turn, oldest first. */
+  failed: FailedAttempt[];
+  /** After a failure, set this to try again on `runner` and `model` as you leave them. Nothing retries otherwise. */
+  retry?: boolean;
+  /** Wait this long before the try. */
+  waitMs?: number;
+  /** Give up on the try if the agent says and does nothing for this long from the start. */
+  firstResponseMs?: number;
+  /** Why, shown in the chat and kept in the record when the model changes or a try repeats. */
+  reason?: string;
+}
+
+export type AttemptOutcome = Omit<ModelAttempt, 'retry'> & { ok: boolean; error?: string; ms: number };
+
+/** Before: choose the agent and model to try, or retry after a failure. After: how the try went. */
+export const ModelAttemptHook = defineHook<ModelAttempt, AttemptOutcome>('model.attempt');
+
 export const SessionsService = defineService<Sessions>('sessions');
 
 /** The conversation so far, for a runner that keeps none of its own. */

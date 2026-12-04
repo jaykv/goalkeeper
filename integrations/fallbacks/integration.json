@@ -1,0 +1,8 @@
+{
+  "id": "fallbacks",
+  "name": "Model fallbacks",
+  "description": "When a model is rate limited, down, slow to answer or out of room, try it again or move to the next one in a chain you set.",
+  "category": "Agents and models",
+  "requires": ["sessions", "store"],
+  "portable": [{ "collection": "fallback-chains", "label": "Fallback chains" }]
+}

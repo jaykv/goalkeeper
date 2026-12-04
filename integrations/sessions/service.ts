@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { Session, SessionEvent } from '@goalkeeper/sdk';
+import type { Session, SessionEvent, Usage } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, type AgentRunner, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
+import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentRunner, type FailedAttempt, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
 
 const MAX_RUNNING = 3;
+/** However many a mod asks for. */
+const MAX_ATTEMPTS = 8;
+
+const describe = (a: { runner: string; model?: string }) => a.model ?? a.runner;
 
 export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessions & { shutdown(): void } {
   const sessions = store.collection<Session>('sessions');
@@ -80,13 +84,97 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     };
   }
 
+  /**
+   * Runs one turn, trying again or on another agent or model where a `model.attempt` handler says
+   * to. Without one, a single try on the session's own choice.
+   */
+  async function attempts(
+    id: string,
+    session: Session,
+    abort: AbortController,
+    run: (runner: AgentRunner, ranAs: Session, signal: AbortSignal, emitted: () => void, note?: string) => Promise<{ resumeId?: string; usage?: Usage }>,
+  ): Promise<{ resumeId?: string; usage?: Usage }> {
+    const failed: FailedAttempt[] = [];
+    let current = { runner: session.runner, model: session.model };
+    let lastError: unknown;
+    for (let attempt = 0; ; attempt++) {
+      let plan: ModelAttempt = { session: get(id), attempt, ...current, failed: [...failed] };
+      if (hooks.has(ModelAttemptHook)) {
+        try {
+          plan = await hooks.filter(ModelAttemptHook, plan);
+        } catch (error) {
+          if (attempt === 0) throw error;
+          throw lastError;
+        }
+      }
+      if (attempt > 0 && (!plan.retry || attempt >= MAX_ATTEMPTS)) throw lastError;
+      const from = describe(current);
+      current = { runner: plan.runner, model: plan.model };
+      const to = describe(current);
+      if (attempt > 0 || from !== to) {
+        append(id, { type: 'step', verb: from === to ? 'Retried' : 'Fell back', target: `${from === to ? to : `${from} → ${to}`}${plan.reason ? `: ${plan.reason}` : ''}`, at: Date.now() });
+      }
+      if (plan.waitMs) {
+        update(id, { activity: `Waiting ${Math.round(plan.waitMs / 1000)}s before trying ${to}` });
+        await new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, plan.waitMs);
+          abort.signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true });
+        });
+        if (abort.signal.aborted) throw new Error('Stopped');
+      }
+      const started = Date.now();
+      let progressed = false;
+      const outcome = (ok: boolean, error?: string) =>
+        void hooks.emit(ModelAttemptHook, { session: get(id), attempt, runner: current.runner, model: current.model, failed: [...failed], waitMs: plan.waitMs, firstResponseMs: plan.firstResponseMs, reason: plan.reason, ok, error, ms: Date.now() - started });
+      const runner = runners.get(current.runner);
+      const unavailable = runner ? runner.unavailable() : `No runner "${current.runner}"`;
+      if (!runner || unavailable) {
+        lastError = new Error(`${runner?.label ?? current.runner}: ${unavailable}`);
+        failed.push({ ...current, error: (lastError as Error).message, at: Date.now(), progressed });
+        outcome(false, (lastError as Error).message);
+        continue;
+      }
+      const tried = new AbortController();
+      const stop = () => tried.abort();
+      abort.signal.addEventListener('abort', stop, { once: true });
+      let silent: ReturnType<typeof setTimeout> | undefined;
+      let timedOut = false;
+      if (plan.firstResponseMs) {
+        silent = setTimeout(() => ((timedOut = true), tried.abort()), plan.firstResponseMs);
+      }
+      // A different runner cannot pick up another's conversation.
+      const ranAs = { ...get(id), ...current, resumeId: current.runner === session.runner ? session.resumeId : undefined };
+      const previous = failed.at(-1);
+      const note = previous?.progressed
+        ? `(An earlier try on ${describe(previous)} stopped partway: ${previous.error.slice(0, 300)}. What it changed is already in the files. Check them, then carry on with the request.)`
+        : undefined;
+      try {
+        const result = await run(runner, ranAs, tried.signal, () => {
+          progressed = true;
+          clearTimeout(silent);
+        }, note);
+        if (timedOut) throw new Error(`No answer within ${Math.round(plan.firstResponseMs! / 1000)}s: timed out`);
+        outcome(true);
+        return { ...result, resumeId: current.runner === session.runner ? result.resumeId : undefined };
+      } catch (error) {
+        if (abort.signal.aborted) throw error;
+        lastError = timedOut ? new Error(`No answer within ${Math.round(plan.firstResponseMs! / 1000)}s: timed out`) : error;
+        const text = lastError instanceof Error ? lastError.message : String(lastError);
+        failed.push({ ...current, error: text, at: Date.now(), progressed });
+        outcome(false, text);
+      } finally {
+        clearTimeout(silent);
+        abort.signal.removeEventListener('abort', stop);
+      }
+    }
+  }
+
   async function turn(id: string, prompt: string, history: SessionEvent[], abort: AbortController): Promise<Session> {
     await acquire();
     let given: Record<string, ToolServer> = {};
     try {
       if (abort.signal.aborted) throw new Error('Stopped');
       const session = update(id, { activity: 'Starting' });
-      const runner = runners.get(session.runner)!;
       const mode = modes.get(session.mode) ?? modes.get('normal')!;
       if (history.length === 0) {
         update(id, { activity: 'Setting up' });
@@ -106,40 +194,46 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         env: Object.assign({}, ...envs.map(provide => provide(session))),
         allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
       });
-      const result = await runner.run({
-        session,
-        prompt: asked.prompt,
-        instructions: asked.instructions,
-        history,
-        readOnly: mode.readOnly,
-        tools: given,
-        network: { allowedHosts: asked.allowedHosts, localServer: Object.values(given).some(t => t.needsLocalServer) },
-        env: asked.env,
-        signal: abort.signal,
-        toolHooks: toolHooks(id),
-        emit: event => {
-          if (event.type === 'delta') {
-            partials.set(id, (partials.get(id) ?? '') + event.text);
-            return;
-          }
-          partials.delete(id);
-          if (event.type === 'compacted') {
-            append(id, { type: 'step', verb: 'Compacted', target: 'earlier context was summarised', at: Date.now() });
-            void hooks.emit(CompactionHook, get(id));
-            return;
-          }
-          let kept: typeof event;
-          try {
-            ({ event: kept } = hooks.filterSync(TurnEventHook, { session: get(id), event }));
-          } catch (error) {
-            // Blocked. This runs inside a stream's callback, so it must not throw.
-            append(id, { type: 'step', verb: 'Withheld', target: (error as Error).message, at: Date.now() });
-            return;
-          }
-          append(id, { ...kept, at: Date.now() });
-          if (kept.type === 'step') update(id, { activity: `${kept.verb} ${kept.target}`.slice(0, 120) });
-        },
-      });
+      const emit = (event: RunnerEvent) => {
+        if (event.type === 'delta') {
+          partials.set(id, (partials.get(id) ?? '') + event.text);
+          return;
+        }
+        partials.delete(id);
+        if (event.type === 'compacted') {
+          append(id, { type: 'step', verb: 'Compacted', target: 'earlier context was summarised', at: Date.now() });
+          void hooks.emit(CompactionHook, get(id));
+          return;
+        }
+        let kept: typeof event;
+        try {
+          ({ event: kept } = hooks.filterSync(TurnEventHook, { session: get(id), event }));
+        } catch (error) {
+          // Blocked. This runs inside a stream's callback, so it must not throw.
+          append(id, { type: 'step', verb: 'Withheld', target: (error as Error).message, at: Date.now() });
+          return;
+        }
+        append(id, { ...kept, at: Date.now() });
+        if (kept.type === 'step') update(id, { activity: `${kept.verb} ${kept.target}`.slice(0, 120) });
+      };
+      const result = await attempts(id, session, abort, async (runner, ranAs, signal, emitted, note) =>
+        runner.run({
+          session: ranAs,
+          prompt: note ? `${asked.prompt}\n\n${note}` : asked.prompt,
+          instructions: asked.instructions,
+          history,
+          readOnly: mode.readOnly,
+          tools: given,
+          network: { allowedHosts: asked.allowedHosts, localServer: Object.values(given).some(t => t.needsLocalServer) },
+          env: asked.env,
+          signal,
+          toolHooks: toolHooks(id),
+          emit: event => {
+            emitted();
+            emit(event);
+          },
+        }),
+      );
       if (abort.signal.aborted) throw new Error('Stopped');
       // Read-only is enforced here too: whatever a command wrote in such a turn is thrown away.
       if (mode.readOnly) repos.discard(session.workdir);
