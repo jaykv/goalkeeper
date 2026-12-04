@@ -1,0 +1,7 @@
+{
+  "id": "watchdog",
+  "name": "Watchdog",
+  "description": "Stops runs that go on too long, and puts stuck or failed unattended work in Needs you.",
+  "requires": ["sessions", "needs-you"],
+  "env": [{ "name": "GOALKEEPER_RUN_MINUTES", "description": "Longest one turn may take, default 60; 0 for no limit" }]
+}

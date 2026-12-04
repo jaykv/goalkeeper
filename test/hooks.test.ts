@@ -13,7 +13,7 @@ const Word = defineHook<string>('word');
 describe('hooks', () => {
   it('lets each handler change the payload in order of priority, and any one block it', async () => {
     const hooks = new HookRegistry();
-    hooks.before('late', Word, w => `${w} late`, 10);
+    hooks.before('late', Word, w => `${w} late`, { priority: 10 });
     hooks.before('first', Word, w => `${w} first`);
     hooks.before('quiet', Word, () => {});
     expect(await hooks.filter(Word, 'go')).toBe('go first late');
@@ -30,6 +30,10 @@ describe('hooks', () => {
     hooks.before('stuck', Word, () => new Promise<void>(() => {}));
     await expect(hooks.filter(Word, 'go')).rejects.toThrow('took too long');
     expect(hooks.incidentsOf('stuck')).toMatchObject([{ kind: 'blocked' }]);
+    // One that is slow by nature says so.
+    const patient = new HookRegistry(5);
+    patient.before('slow', Word, w => new Promise<string>(r => setTimeout(() => r(`${w}!`), 30)), { limitMs: 500 });
+    expect(await patient.filter(Word, 'go')).toBe('go!');
   });
 
   it('refuses an async handler where nobody can wait, and keeps going past a failing after', async () => {

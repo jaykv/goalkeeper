@@ -114,8 +114,10 @@ Every layer of the app, including each tool call an agent makes, can be hooked f
 3. It delegates at most three tasks, each to its own session, stating what each should improve.
 4. goalkeeper runs your measure three times before and after. It is "held" only if every run after
    beats every run before. The agent that built the change has no say in this.
-5. **Needs you** gets one card per change, per choice, and a report.
-6. It remembers what was approved, turned down, answered, or failed to help.
+5. With **Second opinion** on, a reviewer reads each change's diff first, and the builder revises once
+   if it would not merge. Its view is shown to you as advice; it can neither merge nor drop a change.
+6. **Needs you** gets one card per change, per choice, and a report.
+7. It remembers what was approved, turned down, answered, or failed to help.
 
 ## What keeps agents in bounds
 
@@ -155,6 +157,8 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
 | `dreams` | Journals, checked notes, insights and proposed skills |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
+| `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
+| `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `integrations-manager` | Settings and this list |
 
 Writing one: [docs/integrations.md](docs/integrations.md).

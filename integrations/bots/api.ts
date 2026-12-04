@@ -11,4 +11,10 @@ export interface Bots {
 /** Before: a Bot is about to wake. Change the note, or throw to let it sleep. */
 export const WakeHook = defineHook<{ bot: Bot; note?: string }, Session>('bot.wake');
 
+/**
+ * Before: a Bot's change is finished but not yet measured or shown to anyone. A handler may have it
+ * revised, and add evidence for the person who will decide.
+ */
+export const ChangeHook = defineHook<{ bot: Bot; session: Session; evidence: { label: string; value: string }[] }>('bot.change');
+
 export const BotsService = defineService<Bots>('bots');

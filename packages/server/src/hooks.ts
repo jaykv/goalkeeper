@@ -1,10 +1,11 @@
-import type { After, Before, Hook, Hooks } from '@goalkeeper/sdk/hooks';
+import type { After, Before, Hook, HookOptions, Hooks } from '@goalkeeper/sdk/hooks';
 
 interface Entry {
   integration: string;
   phase: 'before' | 'after';
   hook: string;
   priority: number;
+  limitMs?: number;
   run: (payload: any) => any;
 }
 
@@ -42,7 +43,7 @@ export class HookRegistry implements Hooks {
   private async limited(entry: Entry, payload: unknown) {
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`"${entry.integration}" took too long in "before ${entry.hook}"`)), this.beforeLimitMs);
+      timer = setTimeout(() => reject(new Error(`"${entry.integration}" took too long in "before ${entry.hook}"`)), entry.limitMs ?? this.beforeLimitMs);
     });
     try {
       return await Promise.race([entry.run(payload), late]);
@@ -57,11 +58,11 @@ export class HookRegistry implements Hooks {
     this.entries.sort((a, b) => a.priority - b.priority);
   }
 
-  before<B>(integration: string, hook: Hook<B, any>, run: Before<B>, priority = 0) {
-    this.add({ integration, phase: 'before', hook: hook.name, priority, run });
+  before<B>(integration: string, hook: Hook<B, any>, run: Before<B>, { priority = 0, limitMs }: HookOptions = {}) {
+    this.add({ integration, phase: 'before', hook: hook.name, priority, limitMs, run });
   }
 
-  after<A>(integration: string, hook: Hook<any, A>, run: After<A>, priority = 0) {
+  after<A>(integration: string, hook: Hook<any, A>, run: After<A>, { priority = 0 }: HookOptions = {}) {
     this.add({ integration, phase: 'after', hook: hook.name, priority, run });
   }
 

@@ -22,6 +22,8 @@ export type After<T> = (payload: T) => void | Promise<void>;
 export interface HookOptions {
   /** Lower runs first. Handlers of equal priority run in the order integrations load. */
   priority?: number;
+  /** For an async `before` that is slow by nature, such as one that runs an agent. Default 30 seconds. */
+  limitMs?: number;
 }
 
 /** For the integration that raises an event. */

@@ -99,6 +99,7 @@ const setup: ServerSetup = ctx => {
 | `tool.result` | set `feedback` for the agent to read | |
 | `decision.add`, `decision.resolve` | a new card; a person's answer (refuse only) | the decision |
 | `bot.wake` | the note, or let it sleep | the lead session |
+| `bot.change` | a Bot's finished change, before it is measured or shown: revise it, add evidence | |
 | `board.post` | a post | the message |
 | `memory.write`, `dream` | a note; whether to dream | the dream |
 | `repo.merge` | a branch leaving (refuse only) | the same |
@@ -106,7 +107,7 @@ const setup: ServerSetup = ctx => {
 
 - `ctx.before(hook, handler, { priority })`: lower runs first, then load order. Each sees what the one
   before it returned. Return nothing to leave the payload alone.
-- **A failing `before` blocks**, and an async one that takes 30 seconds blocks too. A failing `after`
+- **A failing `before` blocks**, and an async one that takes 30 seconds (or its `limitMs`) blocks too. A failing `after`
   is logged and the others still run. Settings → Integrations shows what each one hooks and lately blocked.
 - Where the event is raised synchronously (`turn.event`, `session.create`, `decision.add`,
   `board.post`, `memory.write`, `dream`, `repo.merge`, `store.write`) a `before` must not be `async`.
@@ -120,7 +121,7 @@ and so do their inputs. `tool.result` feedback reaches Claude Code only. In Clau
 closed if goalkeeper does not answer, but if Claude Code itself gives up on the hook command (60 s) it
 carries on, so keep `tool.call` handlers quick and do not treat them as your only lock: the sandbox is.
 
-`integrations/redact` is a mod made only of hooks.
+`integrations/redact`, `watchdog` and `second-opinion` are mods made only of hooks.
 
 ## Interface slots
 

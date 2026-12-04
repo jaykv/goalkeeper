@@ -1,5 +1,5 @@
 import type { Hooks } from '@goalkeeper/sdk/hooks';
-import { WakeHook } from './api.ts';
+import { ChangeHook, WakeHook } from './api.ts';
 import { randomUUID } from 'node:crypto';
 import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
@@ -177,11 +177,38 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
     });
   }
 
-  async function review(bot: Bot, child: Session) {
-    const work = pending.get(child.id) ?? { id: child.id, expectation: child.title };
+  /** Changes between "finished" and "shown to you"; a revision there is not a second change. */
+  const settling = new Set<string>();
+
+  async function review(bot: Bot, finished: Session) {
+    if (settling.has(finished.id)) return;
+    const work = pending.get(finished.id) ?? { id: finished.id, expectation: finished.title };
+    const changed = (s: Session) => s.status !== 'failed' && !!repos.diff(s.workdir, s.baseSha).trim();
+    if (!changed(finished)) {
+      remember(bot.id, [`"${finished.title}" produced no change: ${finished.activity}`]);
+      return;
+    }
+    settling.add(finished.id);
+    delegating.add(bot.id);
+    try {
+      let added: { label: string; value: string }[];
+      try {
+        ({ evidence: added } = await hooks.filter(ChangeHook, { bot, session: finished, evidence: [] }));
+      } catch (error) {
+        // Whatever was meant to look at it failed. The change still goes to a person, who is told.
+        added = [{ label: 'Not checked', value: error instanceof Error ? error.message : String(error) }];
+      }
+      await present(bot, sessions.get(finished.id), work, added);
+    } finally {
+      settling.delete(finished.id);
+      delegating.delete(bot.id);
+    }
+  }
+
+  async function present(bot: Bot, child: Session, work: { expectation: string; checkId?: string; note?: string }, noted: { label: string; value: string }[]) {
     const diff = repos.diff(child.workdir, child.baseSha);
-    if (child.status === 'failed' || !diff.trim()) {
-      remember(bot.id, [`"${child.title}" produced no change: ${child.activity}`]);
+    if (!diff.trim()) {
+      remember(bot.id, [`"${child.title}" ended with no change`]);
       return;
     }
     const lines = diff.split('\n');
@@ -190,6 +217,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
     const evidence = [
       { label: 'Expected', value: work.expectation },
       { label: 'Change', value: `+${added} −${removed} on ${child.branch}` },
+      ...noted,
     ];
     let measured: Check | undefined;
     if (work.checkId) {
@@ -210,7 +238,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks }: Dep
     inbox.add({
       kind: 'approve',
       title: `Review: ${child.title}`,
-      detail: lastReply(sessions.events(child.id)).slice(0, 1200),
+      detail: lastReply(sessions.events(child.id)).slice(0, 1200) || (child.status === 'failed' ? `Its last turn failed: ${child.activity}` : ''),
       botId: bot.id,
       sessionId: child.id,
       evidence,

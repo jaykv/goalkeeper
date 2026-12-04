@@ -204,8 +204,8 @@ export class Kernel {
       onDispose: dispose => {
         this.disposers.push(dispose);
       },
-      before: (hook, handler, options) => this.hooks.before(manifest.id, hook, handler, options?.priority),
-      after: (hook, handler, options) => this.hooks.after(manifest.id, hook, handler, options?.priority),
+      before: (hook, handler, options) => this.hooks.before(manifest.id, hook, handler, options),
+      after: (hook, handler, options) => this.hooks.after(manifest.id, hook, handler, options),
       hooks: this.hooks,
     };
   }
