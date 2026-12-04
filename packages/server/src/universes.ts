@@ -60,6 +60,10 @@ export class Universes implements UniverseHost {
     return createVault(this.dir(id), this.environment.passphrase);
   }
 
+  fromEnvironment(name: string): string | undefined {
+    return this.environment.held.get(name) ?? (process.env[name] || undefined);
+  }
+
   create({ name, description = '', trusted, source }: { name: string; description?: string; trusted: boolean; source?: UniverseInfo['source'] }): string {
     const id = randomUUID().slice(0, 8);
     const state = this.read();

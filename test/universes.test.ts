@@ -167,4 +167,43 @@ describe('universes', () => {
     expect(host.list().find(u => u.id === id)!.source).toEqual(source);
     await host.stop();
   });
+
+  it('take along what was set only in the server’s environment, and light or dark, in your own copy', async () => {
+    process.env.NTFY_TOPIC = 'env-only-topic-0123456789';
+    process.env.NTFY_SERVER = 'https://ntfy.example.com';
+    let here: Awaited<ReturnType<typeof machine>>;
+    try {
+      here = await machine();
+    } finally {
+      // A secret is taken out of the environment once read; a plain setting stays there.
+      delete process.env.NTFY_TOPIC;
+    }
+    await here.call('POST', '/themes/mode', { mode: 'dark' });
+    await expect(here.call('POST', '/themes/mode', { mode: 'purple' })).rejects.toThrow('mode');
+
+    // Shared: neither value goes, and both are named as needed.
+    const shared = await here.call('POST', '/universes/export', {});
+    expect(shared.json).not.toContain('env-only-topic');
+    expect(shared.needs.join()).toContain('NTFY_TOPIC, from this server');
+    expect(parse(shared.text).records['theme-active']).toEqual([{ id: 'mode', name: 'Light or dark', mode: 'dark' }]);
+
+    // Your own, locked: they travel, and arrive as settings of that universe.
+    const mine = await here.call('POST', '/universes/export', { personal: true, passphrase: 'correct horse battery' });
+    expect(mine.needs).toEqual([]);
+    delete process.env.NTFY_SERVER;
+    const there = await machine();
+    const { id } = await there.call('POST', '/universes/import', { text: mine.text, passphrase: 'correct horse battery', approve: 'all' });
+    await there.call('POST', '/universes/switch', { id });
+    const ntfy = (await there.host.catalogue()).find(i => i.id === 'ntfy')!;
+    expect(ntfy.env.find(v => v.name === 'NTFY_TOPIC')).toMatchObject({ set: 'saved' });
+    expect(ntfy.env.find(v => v.name === 'NTFY_SERVER')).toMatchObject({ set: 'saved', value: 'https://ntfy.example.com' });
+    expect((await there.call('GET', '/themes')).mode).toBe('dark');
+
+    // A universe brought in from someone else never had this server's credentials to give.
+    const stranger = await there.call('POST', '/universes/import', { text: shared.text, approve: [] });
+    await there.call('POST', '/universes/switch', { id: stranger.id });
+    expect(there.host.list().find(u => u.current)!.trusted).toBe(false);
+    await here.host.stop();
+    await there.host.stop();
+  });
 });

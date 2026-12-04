@@ -2,10 +2,13 @@ import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui'
 import { defineWebIntegration, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { DEFAULT_LAYOUT, setLayout, type Layout } from '@goalkeeper/sdk/layout';
 import { Palette } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useTheme } from '@mastra/playground-ui/components/ThemeProvider';
+import { useEffect, useRef, useState } from 'react';
 import { css, FONTS, TOKENS, themeSchema, type Theme } from './theme.ts';
 
 interface Themes {
+  /** Light, dark or as the system is, kept with the universe; unset until first chosen. */
+  mode?: 'light' | 'dark' | 'system';
   active: Theme;
   all: (Theme & { builtin: boolean })[];
 }
@@ -25,6 +28,24 @@ function Apply() {
     setLayout(active.layout as Layout);
     return () => (style.remove(), setLayout(DEFAULT_LAYOUT));
   }, [JSON.stringify(active)]);
+  return null;
+}
+
+/**
+ * Light or dark follows the universe: a choice made here is saved with it, and one that arrives with
+ * a universe (or from another browser) is taken up here.
+ */
+function Mode() {
+  const saved = useApi<Themes>('/themes', { interval: 5000 }).data?.mode;
+  const { theme, setTheme } = useTheme();
+  const save = useSend<string>(mode => ['/themes/mode', 'POST', { mode }]);
+  const seen = useRef({ saved, theme });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { saved, theme };
+    if (saved && saved !== before.saved && saved !== theme) setTheme(saved);
+    else if (theme !== before.theme && theme !== saved) save.mutate(theme);
+  }, [saved, theme]);
   return null;
 }
 
@@ -208,5 +229,8 @@ function Themes() {
 export default defineWebIntegration({
   rail: [{ id: 'themes', label: 'Themes and layouts', icon: Palette, to: '/themes', order: 8, placement: 'bottom' }],
   routes: [{ path: '/themes', element: <Themes /> }],
-  overlays: [{ id: 'themes', Component: Apply }],
+  overlays: [
+    { id: 'themes', Component: Apply },
+    { id: 'themes-mode', Component: Mode },
+  ],
 });

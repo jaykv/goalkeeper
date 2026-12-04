@@ -63,6 +63,7 @@ export function exportBundle(host: UniverseHost, id: string, { name, description
   const vault = host.vault(id);
   const manifests = host.manifests();
   const needs: { item: string; text: string }[] = [];
+  const trusted = host.list().find(u => u.id === id)?.trusted === true;
   const records: Bundle['records'] = {};
   for (const [collection, part] of declared(manifests)) {
     if (part.learned === true && !learned) continue;
@@ -96,8 +97,13 @@ export function exportBundle(host: UniverseHost, id: string, { name, description
         delete settings[manifest.id]![variable.name];
         needs.push({ item: `state:${manifest.id}`, text: `${manifest.name}: ${variable.name}` });
       }
-      // Set on the server rather than in the app: it stays on that machine.
-      if (mine === undefined && process.env[variable.name]) needs.push({ item: `state:${manifest.id}`, text: `${manifest.name}: ${variable.name}, from this server's environment` });
+      if (mine !== undefined) continue;
+      // Set on the server rather than in the app. Your own, locked copy takes it along, unless this
+      // universe was brought in from someone else and so never had the server's credentials.
+      const given = host.fromEnvironment(variable.name);
+      if (!given) continue;
+      if (personal && trusted) (settings[manifest.id] ??= {})[variable.name] = given;
+      else needs.push({ item: `state:${manifest.id}`, text: `${manifest.name}: ${variable.name}, from this server's environment` });
     }
   }
   for (const [key, value] of Object.entries(settings)) if (!Object.keys(value).length) delete settings[key];

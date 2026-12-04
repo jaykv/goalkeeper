@@ -78,6 +78,8 @@ export interface UniverseHost {
   list(): UniverseInfo[];
   dir(id: string): string;
   vault(id: string): Vault;
+  /** A setting given only in the server's own environment, for packaging your own universe. */
+  fromEnvironment(name: string): string | undefined;
   manifests(): IntegrationManifest[];
   create(info: { name: string; description?: string; trusted: boolean; source?: UniverseInfo['source'] }): string;
   update(id: string, patch: Partial<Pick<UniverseInfo, 'name' | 'description' | 'source' | 'trusted'>>): void;
