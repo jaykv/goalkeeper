@@ -54,6 +54,7 @@ const wake = async (name: string, goal: string) => {
 };
 await wake('Uptime Bot', 'The service stays up');
 await until(async () => (await call<unknown[]>('GET', '/decisions')).length === 3);
+await call('POST', '/board/messages', { channel: 'deploys', text: 'www is live' });
 const { id: spare } = await call('POST', '/repos', { path: gitRepo() });
 await call('POST', '/bots', { name: 'Flow Bot', repoId: spare, runner: 'scripted', goal: 'Spare', measure: 'none' });
 

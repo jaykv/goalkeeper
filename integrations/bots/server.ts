@@ -5,6 +5,7 @@ import { ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { LEAD_INSTRUCTIONS } from './plan.ts';
+import { BotsService } from './api.ts';
 import { createBots } from './service.ts';
 
 const setup: ServerSetup = ctx => {
@@ -17,6 +18,7 @@ const setup: ServerSetup = ctx => {
     inbox: ctx.use(InboxService),
     checks: ctx.use(ChecksService),
   });
+  ctx.provide(BotsService, bots);
   sessions.addContext(session => (session.mode === 'lead' ? LEAD_INSTRUCTIONS : ''));
   const timer = setInterval(() => bots.tick(), 60_000);
   ctx.onDispose(() => clearInterval(timer));

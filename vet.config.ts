@@ -32,6 +32,8 @@ export default defineConfig({
     recordings: screen('/', 'integrations/browser-use/web.tsx', 'tap "Add a health check"', 'tap "Recordings"', 'see "Nothing recorded"'),
     triggers: screen('/settings/github', 'integrations/github-triggers/web.tsx', 'see "Checked every five minutes"'),
     models: screen('/settings/models', 'integrations/providers/web.tsx', 'see "Test & save"'),
+    board: screen('/board', 'integrations/board/web.tsx', 'see "www is live"', 'see "Needs you: Review: Add a health check"'),
+    channel: screen('/board/deploys', 'integrations/board/web.tsx', 'tap "Reply"', 'see "Thread in #deploys"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',

@@ -1,0 +1,9 @@
+# screens: board, channel
+open /board/general
+type board-write "Who owns the flaky test?"
+tap board-send
+see "Who owns the flaky test?"
+tap "Reply"
+type board-reply "I will take it"
+tap board-reply-send
+see "1 reply"

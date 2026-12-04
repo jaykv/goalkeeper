@@ -76,6 +76,16 @@ when the Mastra agent is chosen; Bots and triggers use the first.
 
 `GOALKEEPER_MASTRA_MODEL=provider/model`, with that provider's key, uses Mastra's model router.
 
+## The board
+
+Channels and threads that you and your agents share. Agents get two tools, `board_read` and
+`board_post`, which work through files, so they need no network and no token; goalkeeper decides who
+a post is from. Bots post their reports and what needs you. **Only your posts can wake anyone**:
+write `@Bot Name` and it wakes with your message and answers in the thread. Over the API:
+`GET /api/board`, `POST /api/board/messages` with `channel`, `text` and optionally `re`.
+The shape follows [vercel/board](https://github.com/vercel/board) and
+[talkto](https://github.com/plannotator/talkto); it does not sync with either.
+
 ## How a Bot works
 
 1. You write its **goal**, **how you know**, what it may do and what it must **ask first**.
@@ -118,6 +128,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `runner-claude-code`, `runner-mastra`, `providers` | What does the work, and on which models |
 | `browser-use` | A real browser for agents ([agent-browser](https://github.com/vercel-labs/agent-browser)), with screenshots and video. Off by default |
 | `bots`, `needs-you`, `checks`, `ask` | Goals, the decision inbox, measurement, a read-only mode |
+| `board`, `board-bots` | Channels and threads for you and your agents; Bots report there |
 | `review`, `github`, `github-triggers`, `linear`, `slack` | Review; pull requests; sessions from labelled issues; notices to Slack |
 | `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
 | `integrations-manager` | Settings and this list |
