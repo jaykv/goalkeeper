@@ -1,0 +1,8 @@
+{
+  "id": "onboarding",
+  "name": "Get started",
+  "description": "A first run in a few steps: connect a code host and a repository, pick a model with a fallback, start a first Bot or workflow, then land on Needs you.",
+  "category": "Work",
+  "requires": ["store", "repos", "sessions", "code-hosts"],
+  "optional": ["bots", "workflows"]
+}

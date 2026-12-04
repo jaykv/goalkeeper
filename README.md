@@ -19,8 +19,12 @@ pnpm build && pnpm start     # prints a link with a one-time token: open that li
 pnpm dev                     # the same, with live reload
 ```
 
-Add a repository under Settings → Repositories (a local path, or a git address to clone), then ask
-for something on the home page or create a Bot.
+The first visit opens **Get started**, four steps that each save as you go: connect a code host
+(GitHub, GitLab, Gitea or Bitbucket, with a token or the host's CLI), add a repository, check a
+model is ready and pick what to fall back to, and start a first Bot or workflow. It ends on Needs
+you. Skip any step; the guide stays in the side panel until it is done, and under Settings → Get
+started after. Or add a repository under Settings → Repositories and ask for something on the home
+page.
 
 ## Deploy it
 

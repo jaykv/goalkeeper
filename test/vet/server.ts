@@ -156,6 +156,8 @@ const race = await call('POST', '/workflows', {
 });
 for (const wf of [ship, climb, race]) await call('POST', `/workflows/${wf.id}/run`, {});
 await until(async () => (await call<{ status: string }[]>('GET', '/workflows/runs')).every(r => r.status !== 'running'));
+// Set up already: the getting-started card would sit on every screen. Its own screen opens the guide.
+await call('POST', '/onboarding', { dismissed: true });
 
 const api = serve({ fetch: createApp(kernel, token).fetch, port: 0, hostname: '127.0.0.1' }, async info => {
   process.env.VITE_GOALKEEPER_DEV_TOKEN = token;
