@@ -97,6 +97,19 @@ redirects are not followed. You can instead hand a value to agents, who can then
 trusting the allowed host: one that echoes a credential in another encoding would leak it. The tool
 is given only to turns that may change things.
 
+## Provenance
+
+On by default. Every session, who asked for it, the exact briefing each agent got, every tool call
+allowed or refused, what changed, each decision and who answered it, merges, secret use, settings
+and integration switches go into a hash chain, encrypted on disk. A session's **Provenance** tab
+shows its whole lineage; **Provenance** in the rail checks the chain and exports it. Commits carry a
+`Goalkeeper-Session` trailer that leads back into it. If an entry cannot be written, the action does
+not happen.
+
+Limits: whoever has both the disk and the key could rewrite the whole chain, so copy the head hash
+somewhere else if that matters. Secret values are masked and long text is cut (with its hash).
+ACP agents record only what they report. Switching the integration off is itself recorded.
+
 ## Plan first, MCP, telemetry, hooks
 
 - **Plan first:** pick it under the composer. The agent changes nothing; its plan waits in Needs you,
@@ -199,6 +212,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
 | `dreams` | Journals, checked notes, insights and proposed skills |
 | `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
+| `provenance` | The tamper-evident record above |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |

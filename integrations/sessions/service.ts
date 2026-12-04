@@ -4,7 +4,7 @@ import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import { CompactionHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, type AgentRunner, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
+import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, type AgentRunner, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
 
 const MAX_RUNNING = 3;
 
@@ -53,7 +53,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
 
   /** What the mods say about this session's tool calls, in terms any runner can ask. */
   function toolHooks(id: string): ToolHooks | undefined {
-    if (!hooks.has(ToolCallHook) && !hooks.has(ToolResultHook)) return undefined;
+    if (!hooks.has(ToolCallHook) && !hooks.has(ToolResultHook) && !hooks.has(ToolDeniedHook)) return undefined;
     return {
       async before({ tool, input }) {
         try {
@@ -62,6 +62,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         } catch (error) {
           const deny = (error as Error).message;
           append(id, { type: 'step', verb: 'Blocked', target: `${tool}: ${deny}`, at: Date.now() });
+          await hooks.emit(ToolDeniedHook, { session: get(id), tool, input, reason: deny });
           return { deny };
         }
       },
@@ -137,7 +138,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       if (abort.signal.aborted) throw new Error('Stopped');
       // Read-only is enforced here too: whatever a command wrote in such a turn is thrown away.
       if (mode.readOnly) repos.discard(session.workdir);
-      const changed = !mode.readOnly && repos.commitAll(session.workdir, session.title, session.branch, session.baseSha);
+      const changed = !mode.readOnly && repos.commitAll(session.workdir, `${session.title}\n\nGoalkeeper-Session: ${session.id}`, session.branch, session.baseSha);
       update(id, { status: 'complete', notice: undefined, hasChanges: changed || (mode.readOnly && session.hasChanges), activity: changed ? 'Changes committed' : 'Done', resumeId: result.resumeId ?? session.resumeId, usage: result.usage });
     } catch (error) {
       const text = abort.signal.aborted ? 'Stopped' : error instanceof Error ? error.message : String(error);

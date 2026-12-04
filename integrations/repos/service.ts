@@ -132,6 +132,8 @@ export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
     diff: (workdir, baseSha) => git(safe(workdir), 'diff', '--no-ext-diff', '--no-textconv', baseSha),
     files: workdir => git(safe(workdir), 'ls-files').split('\n').filter(Boolean),
     head: workdir => git(safe(workdir), 'rev-parse', 'HEAD').trim(),
+    changed: (workdir, baseSha) =>
+      git(safe(workdir), 'diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', baseSha, 'HEAD').split('\0').filter(Boolean),
     restore(workdir, branch, sha) {
       git(safe(workdir), 'checkout', '--quiet', '-f', '-B', branch, sha);
       git(workdir, 'clean', '-fdq');

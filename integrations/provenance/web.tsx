@@ -1,0 +1,86 @@
+import type { Session } from '@goalkeeper/sdk';
+import { ago, Button, Card, Empty, Page } from '@goalkeeper/sdk/ui';
+import { api, defineWebIntegration, useApi } from '@goalkeeper/sdk/web';
+import { Link2 } from 'lucide-react';
+import { Link } from 'react-router';
+import type { Entry } from './chain.ts';
+
+interface Verdict {
+  ok: boolean;
+  entries: number;
+  head: string;
+  problem?: string;
+}
+
+/** One short line; opening the entry shows all of it. */
+function summary({ data }: Entry) {
+  const text = String(data.title ?? data.target ?? data.tool ?? data.path ?? data.prompt ?? data.text ?? data.status ?? data.repo ?? data.id ?? '').replace(/\s+/g, ' ');
+  return text.length > 60 ? `${text.slice(0, 59)}…` : text;
+}
+
+function Rows({ entries, linked }: { entries: Entry[]; linked?: boolean }) {
+  return (
+    <ol className="space-y-1">
+      {entries.map(e => (
+        <li key={e.seq}>
+          <details className="rounded-lg border border-border px-2 py-1 text-xs">
+            <summary className="flex cursor-pointer gap-2">
+              <span className="w-10 shrink-0 text-muted-foreground">#{e.seq}</span>
+              <span className="w-32 shrink-0 font-medium">{e.type}</span>
+              <span className="min-w-0 flex-1 break-words">{summary(e)}</span>
+              <span className="shrink-0 text-muted-foreground">{ago(e.at)}</span>
+            </summary>
+            <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap">{JSON.stringify(e.data, null, 2)}</pre>
+            <p className="break-all text-muted-foreground">hash {e.hash}</p>
+            {linked && e.sessionId && (
+              <Link className="underline" to={`/sessions/${e.sessionId}`}>
+                Open the session
+              </Link>
+            )}
+          </details>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+async function download() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(await api('/provenance/export'), null, 1)], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: 'provenance.json' }).click();
+  URL.revokeObjectURL(url);
+}
+
+function Provenance() {
+  const entries = useApi<Entry[]>('/provenance', { interval: 4000 });
+  const verdict = useApi<Verdict>('/provenance/verify', { interval: 10_000 });
+  return (
+    <Page title="Provenance" actions={<Button size="sm" onClick={() => void download()}>Export</Button>}>
+      <div className="mx-auto max-w-3xl space-y-3">
+        {verdict.data && (
+          <Card className="text-sm">
+            <p className="font-medium">{verdict.data.ok ? `Intact: ${verdict.data.entries} entries` : `Broken: ${verdict.data.problem}`}</p>
+            <p className="break-all text-xs text-muted-foreground">Head {verdict.data.head}</p>
+          </Card>
+        )}
+        {entries.data?.length === 0 && <Empty>Nothing recorded yet.</Empty>}
+        <Rows entries={[...(entries.data ?? [])].reverse()} linked />
+      </div>
+    </Page>
+  );
+}
+
+function SessionProvenance({ session }: { session: Session }) {
+  const entries = useApi<Entry[]>(`/provenance?session=${session.id}`, { interval: 3000 });
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">This session, what started it and what it started.</p>
+      <Rows entries={entries.data ?? []} />
+    </div>
+  );
+}
+
+export default defineWebIntegration({
+  rail: [{ id: 'provenance', label: 'Provenance', icon: Link2, to: '/provenance', order: 8 }],
+  routes: [{ path: '/provenance', element: <Provenance /> }],
+  sessionTabs: [{ id: 'provenance', label: 'Provenance', order: 9, Component: SessionProvenance }],
+});

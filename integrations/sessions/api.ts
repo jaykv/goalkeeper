@@ -131,6 +131,8 @@ export const TurnEventHook = defineHook<{ session: Session; event: Exclude<Runne
 export const ToolCallHook = defineHook<ToolCall & { session: Session }, ToolCall & { session: Session; output: unknown }>('tool.call');
 /** Before the agent reads a result: set `feedback` to tell it something, such as what a linter found. */
 export const ToolResultHook = defineHook<ToolCall & { session: Session; output: unknown; feedback?: string }>('tool.result');
+/** A tool call that something refused. */
+export const ToolDeniedHook = defineHook<never, ToolCall & { session: Session; reason: string }>('tool.denied');
 /** The agent's context was compacted, while the turn is still running. */
 export const CompactionHook = defineHook<never, Session>('turn.compaction');
 

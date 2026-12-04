@@ -39,6 +39,8 @@ export interface Repos {
   diff(workdir: string, baseSha: string): string;
   files(workdir: string): string[];
   head(workdir: string): string;
+  /** Paths that differ between the starting point and the branch. */
+  changed(workdir: string, baseSha: string): string[];
   /** Puts the files back to a checkpoint, discarding everything after it. */
   restore(workdir: string, branch: string, sha: string): void;
   /** Throws away uncommitted changes in a copy. */

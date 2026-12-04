@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ApiHook } from '@goalkeeper/sdk/events';
+import { ApiHook, IntegrationHook } from '@goalkeeper/sdk/events';
 import {
   HttpError,
   type InboundReply,
@@ -160,6 +160,7 @@ export class Kernel {
       mine[name] = text;
     }
     this.refuseIfHeld();
+    await this.hooks.filter(IntegrationHook, { id, settings: Object.keys(values) });
     await this.stop();
     this.writeSaved({ ...before, [id]: mine });
     try {
@@ -244,6 +245,7 @@ export class Kernel {
     const blocked = !enabled && this.integrations.find(p => p.manifest.essential && stopped.has(p.manifest.id));
     if (blocked) throw new HttpError(409, `"${blocked.manifest.id}" needs "${id}"`);
     this.refuseIfHeld();
+    await this.hooks.filter(IntegrationHook, { id, enabled });
     await this.stop();
     writeFileSync(this.statePath, JSON.stringify({ ...this.choices(), [id]: enabled }));
     await this.start();
