@@ -1,0 +1,12 @@
+{
+  "id": "web-push",
+  "name": "Browser notifications",
+  "description": "Notifies this computer or phone's browser when something needs you, even with the tab closed. Turn it on per browser under Settings → Notifications.",
+  "category": "Connections",
+  "requires": ["store", "needs-you"],
+  "env": [
+    { "name": "WEB_PUSH_SUBJECT", "description": "A mailto: or https address push services can reach you at; default the public address" },
+    { "name": "WEB_PUSH_REPORTS", "description": "Also notify for reports that only need reading (off: only what blocks work)", "type": "boolean" },
+    { "name": "GOALKEEPER_PUBLIC_URL", "description": "Used as the default subject" }
+  ]
+}

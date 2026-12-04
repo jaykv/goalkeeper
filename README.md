@@ -384,6 +384,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `overview` | Your agents at a glance: what needs you, what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
+| `web-push` | Browser notifications when something needs you, even with the tab closed; turned on per browser under Settings → Notifications |
 | `command-palette` | Ctrl+K (⌘K) to go to any page, Bot, session or decision, start work, or switch light and dark |
 | `integrations-manager` | Settings and this list |
 
@@ -422,7 +423,7 @@ branches into an artifact, a branch picked by measure and by a person, branches 
 change so far, an approval inside a loop answered after a restart, an agent cut off by a restart carrying on, a step's own fallback chain,
 event and webhook triggers.
 
-Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull
+Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
 collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake.
 

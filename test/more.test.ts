@@ -247,3 +247,22 @@ describe('an integration without its environment', () => {
     }
   });
 });
+
+describe('browser notifications', () => {
+  it('offers its key, keeps only real subscriptions, and forgets one on request', async () => {
+    const p = await product(() => {});
+    const info = await p.call<{ publicKey: string; subscribers: unknown[] }>('GET', '/web-push');
+    expect(info.publicKey).toMatch(/^[\w-]{80,}$/);
+    expect(info.subscribers).toEqual([]);
+    await expect(p.call('POST', '/web-push/subscribers', { subscription: { endpoint: 'http://evil.example/x', keys: { p256dh: 'a', auth: 'b' } } })).rejects.toThrow('Not a push subscription');
+    const subscription = { endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } };
+    await p.call('POST', '/web-push/subscribers', { subscription, label: 'Chrome on Linux' });
+    const listed = await p.call<{ subscribers: { label: string }[] }>('GET', '/web-push');
+    expect(listed.subscribers.map(s => s.label)).toEqual(['Chrome on Linux']);
+    // The endpoint is a credential: the list never shows it.
+    expect(JSON.stringify(listed)).not.toContain('push.example');
+    await p.call('POST', '/web-push/unsubscribe', { endpoint: subscription.endpoint });
+    expect((await p.call<{ subscribers: unknown[] }>('GET', '/web-push')).subscribers).toEqual([]);
+    await p.kernel.stop();
+  });
+});

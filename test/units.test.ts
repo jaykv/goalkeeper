@@ -1,3 +1,4 @@
+import { payload as pushPayload } from '../integrations/web-push/server.ts';
 import type { Decision } from '@goalkeeper/sdk';
 import { message as ntfyMessage } from '../integrations/ntfy/server.ts';
 import { describe, expect, it } from 'vitest';
@@ -68,5 +69,16 @@ describe('ntfy', () => {
     });
     expect(ntfyMessage({ ...decision, kind: 'read' }, 'topic')).toMatchObject({ priority: 2, tags: ['memo'] });
     expect(ntfyMessage({ ...decision, kind: 'read' }, 'topic')).not.toHaveProperty('click');
+  });
+});
+
+describe('web push', () => {
+  it('shows what needs you and opens Needs you', () => {
+    expect(pushPayload({ id: 'd1', kind: 'approve', title: 'Review: Add a health check', detail: 'Added it.\n\nAll 12 pass' })).toEqual({
+      title: 'Needs you: Review: Add a health check',
+      body: 'Added it. All 12 pass',
+      tag: 'd1',
+      url: '/needs-you',
+    });
   });
 });
