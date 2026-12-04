@@ -1,0 +1,11 @@
+{
+  "id": "gitea",
+  "name": "Gitea and Forgejo",
+  "description": "A code host: pull requests and issues on Gitea, Forgejo or Codeberg, through their API with a token. Nothing to install.",
+  "category": "Code and review",
+  "requires": ["code-hosts"],
+  "env": [
+    { "name": "GITEA_TOKEN", "description": "An access token with repository and issue access, made under Settings → Applications on your server", "secret": true },
+    { "name": "GITEA_HOST", "description": "Your servers, comma-separated, such as git.example.com or https://example.com/gitea. codeberg.org and gitea.com are known already" }
+  ]
+}

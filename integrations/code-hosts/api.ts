@@ -3,14 +3,16 @@ import { defineService } from '@goalkeeper/sdk/server';
 
 /** Whether the host's command line tool is there and signed in, and how to fix it if not. */
 export interface HostStatus {
-  /** The command it drives, such as gh or glab. */
+  /** The command it drives, such as gh or glab, or for a host reached by its API, the setting that holds the token. */
   cli: string;
+  /** `token`: no tool to install, the host is reached over HTTP with a saved token. Default `cli`. */
+  via?: 'cli' | 'token';
   installed: boolean;
   signedIn: boolean;
   account?: string;
   /** What the tool said, when something is wrong. */
   detail?: string;
-  /** What to run on the server to sign in. */
+  /** What to run on the server to sign in, or for a token host, where to make one. */
   signIn: string;
   /** Where to get the tool. */
   install: string;
@@ -90,4 +92,36 @@ export const CodeHostsService = defineService<CodeHosts>('code-hosts');
 export function remoteHost(remote: string): string | undefined {
   const url = /^[a-z+]+:\/\/(?:[^@/]+@)?([^/:]+)/i.exec(remote) ?? /^(?:[^@/]+@)?([^/:]+):/.exec(remote);
   return url?.[1]?.toLowerCase();
+}
+
+/** Where a git address lives: its host name, the web address of that host, and the path after it. */
+export interface RemoteAddress {
+  host: string;
+  /** Such as https://gitea.example.com, or http://host:3000 for a plain http remote. */
+  web: string;
+  /** The path segments, without .git: ["owner", "repo"], or more where the host sits under a path. */
+  path: string[];
+}
+
+export function remoteAddress(remote: string): RemoteAddress | undefined {
+  const scp = /^(?:[^@/]+@)?([^/:]+):(?!\/\/)(.+)$/.exec(remote);
+  let host: string, web: string, rest: string;
+  if (/^[a-z+]+:\/\//i.test(remote)) {
+    let url: URL;
+    try {
+      url = new URL(remote);
+    } catch {
+      return undefined;
+    }
+    if (!url.hostname) return undefined;
+    host = url.hostname.toLowerCase();
+    web = /^https?:$/.test(url.protocol) ? `${url.protocol}//${url.host.toLowerCase()}` : `https://${host}`;
+    rest = url.pathname;
+  } else if (scp) {
+    host = scp[1]!.toLowerCase();
+    web = `https://${host}`;
+    rest = scp[2]!;
+  } else return undefined;
+  const path = rest.replace(/\.git\/?$/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  return { host, web, path };
 }

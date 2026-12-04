@@ -71,7 +71,7 @@ describe('code hosts', () => {
     await p.call('POST', `/code-hosts/repos/${local}`, { host: 'gitlab' });
     await p.call('POST', `/code-hosts/repos/${hub}`, { host: 'none' });
     expect([await hostOf(hub), await hostOf(local)]).toEqual([undefined, 'gitlab']);
-    await expect(p.call('POST', `/code-hosts/repos/${hub}`, { host: 'bitbucket' })).rejects.toThrow('No code host "bitbucket"');
+    await expect(p.call('POST', `/code-hosts/repos/${hub}`, { host: 'azure-devops' })).rejects.toThrow('No code host "azure-devops"');
     await p.call('POST', `/code-hosts/repos/${hub}`, { host: '' });
     expect(await hostOf(hub)).toBe('github');
     await p.kernel.stop();

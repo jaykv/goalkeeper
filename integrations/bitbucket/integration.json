@@ -1,0 +1,12 @@
+{
+  "id": "bitbucket",
+  "name": "Bitbucket",
+  "description": "A code host: pull requests and issues on Bitbucket Cloud, through its API with a token. Nothing to install.",
+  "category": "Code and review",
+  "requires": ["code-hosts"],
+  "env": [
+    { "name": "BITBUCKET_TOKEN", "description": "An Atlassian API token with Bitbucket scopes (with BITBUCKET_EMAIL), or a repository, project or workspace access token (alone)", "secret": true },
+    { "name": "BITBUCKET_EMAIL", "description": "Your Atlassian account email, when the token is a personal API token" },
+    { "name": "BITBUCKET_API", "description": "Override the API address, default https://api.bitbucket.org/2.0" }
+  ]
+}

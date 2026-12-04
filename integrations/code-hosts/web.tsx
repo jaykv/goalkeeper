@@ -58,6 +58,17 @@ function StatusLine({ host }: { host: HostInfo }) {
       </p>
     );
   }
+  if (!status.signedIn && status.via === 'token') {
+    return (
+      <div className="space-y-1 text-xs text-amber-800 dark:text-amber-400">
+        <p>
+          <CircleAlert size={12} className="mr-1 inline align-[-2px]" />
+          No working token. {status.signIn}, under <Link className="underline" to="/settings/integrations">Integrations</Link>.
+        </p>
+        {status.detail && <p className="truncate text-muted-foreground" title={status.detail}>{status.detail}</p>}
+      </div>
+    );
+  }
   if (!status.signedIn) {
     return (
       <div className="space-y-1 text-xs text-amber-800 dark:text-amber-400">
@@ -72,7 +83,7 @@ function StatusLine({ host }: { host: HostInfo }) {
   }
   return (
     <p className="flex items-center gap-1 text-xs text-green-800 dark:text-green-400">
-      <CircleCheck size={12} /> Signed in{status.account ? ` as ${status.account}` : ''} with {status.cli}
+      <CircleCheck size={12} /> Signed in{status.account ? ` as ${status.account}` : ''} {status.via === 'token' ? 'with a token' : `with ${status.cli}`}
     </p>
   );
 }
@@ -88,13 +99,14 @@ function CodeHostsSettings() {
         Where your repositories live and are reviewed. Each host is its own integration: turn on the ones your team uses under{' '}
         <Link className="underline" to="/settings/integrations">Integrations</Link>, or write one for another.
       </p>
-      {hosts.data && !hosts.data.length && <Empty>No code host is switched on. Turn on GitHub or GitLab under Integrations.</Empty>}
+      {hosts.data && !hosts.data.length && <Empty>No code host is switched on. Turn on GitHub, GitLab, Gitea or Bitbucket under Integrations.</Empty>}
       <div className="grid gap-2 sm:grid-cols-2">
         {hosts.data?.map(host => (
           <Card key={host.id} className="space-y-1">
             <p className="text-sm font-medium">{host.name}</p>
             <p className="text-xs text-muted-foreground">
-              Opens {host.change.noun}s ({host.change.short} {host.change.ref}12) with <code>{host.status.cli}</code>
+              Opens {host.change.noun}s ({host.change.short} {host.change.ref}12){' '}
+              {host.status.via === 'token' ? 'through its API' : <>with <code>{host.status.cli}</code></>}
             </p>
             <StatusLine host={host} />
           </Card>
