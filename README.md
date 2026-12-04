@@ -26,6 +26,16 @@ you. Skip any step; the guide stays in the side panel until it is done, and unde
 started after. Or add a repository under Settings → Repositories and ask for something on the home
 page.
 
+Or start from how you work. **Role presets** (in Get started and under Settings → Role presets) set
+up a role's Bots, workflows and Needs you rules at once and lay out its Overview: solo developer,
+platform and SRE, product and design, data team, open-source maintainer. What a preset makes is an
+ordinary Bot, workflow or rule, yours to change. Switching to another takes away what the last one
+made that is still there, never what you made yourself; or keep it all as your own.
+
+**Needs you rules** (Settings → Needs you rules) file away reports you would only skim, such as a
+Bot with nothing to do, as read and count them. A rule only ever acknowledges a report: anything that
+asks you to approve or choose always reaches you.
+
 ## Deploy it
 
 One Node process serves the interface and the API. There is no database: state is files in one
@@ -424,7 +434,7 @@ branches into an artifact, a branch picked by measure and by a person, branches 
 change so far, an approval inside a loop answered after a restart, an agent cut off by a restart carrying on, a step's own fallback chain,
 event and webhook triggers.
 
-Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
+Role presets and Needs you rules are tested with the scripted agent: applying, switching, keeping and removing a preset, and a rule filing away a report but never an approval. Not yet tried: a preset's Bots and workflows with a real model, a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
 collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake.
 

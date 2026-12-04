@@ -38,6 +38,8 @@ export default defineConfig({
     recordings: screen('/', 'integrations/browser-use/web.tsx', 'tap "Add a health check"', 'tap "Recordings"', 'see "Nothing recorded"'),
     triggers: screen('/settings/issue-triggers', 'integrations/issue-triggers/web.tsx', 'see "Checked every five minutes"'),
     'get-started': screen('/get-started', 'integrations/onboarding/web.tsx', 'see "Get started"', 'see "Start something that runs itself"'),
+    presets: screen('/settings/presets', 'integrations/presets/web.tsx', 'see "Start from how you work"', 'tap "Platform and SRE"', 'see "Triage an incident"'),
+    'needs-you-rules': screen('/settings/needs-you-rules', 'integrations/needs-you-rules/web.tsx', 'see "filed away as read"', 'see "Add rule"'),
     'code-hosts': screen('/settings/code-hosts', 'integrations/code-hosts/web.tsx', 'see "Where your repositories live"', 'see "GitLab"'),
     models: screen('/settings/models', 'integrations/providers/web.tsx', 'see "Test & save"'),
     fallbacks: screen('/settings/fallbacks', 'integrations/fallbacks/web.tsx', 'see "Every other turn"', 'tap "Add a chain"', 'see "Move on when it is"'),

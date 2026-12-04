@@ -1,0 +1,9 @@
+{
+  "id": "presets",
+  "name": "Role presets",
+  "description": "Start from how your role or team works: solo developer, platform and SRE, product and design, data team or open-source maintainer. Each sets up its Bots, workflows, Needs you rules and Overview at once, and you can switch later.",
+  "category": "Make it yours",
+  "requires": ["store", "repos", "sessions"],
+  "optional": ["bots", "workflows", "needs-you-rules", "themes"],
+  "portable": [{ "collection": "presets-applied", "label": "Role preset in use" }]
+}

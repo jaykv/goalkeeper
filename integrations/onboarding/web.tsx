@@ -3,8 +3,8 @@
  * that runs by itself. Then Needs you, the one place a person keeps checking.
  */
 import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
-import { api, defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
-import { ArrowRight, Bot, Check, CircleAlert, CircleCheck, CircleDashed, Cpu, FolderGit2, GitPullRequest, Inbox, Rocket, Workflow, X } from 'lucide-react';
+import { api, defineWebIntegration, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
+import { ArrowRight, Bot, Check, CircleAlert, CircleCheck, CircleDashed, Cpu, FolderGit2, GitPullRequest, Inbox, Rocket, Users, Workflow, X } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -63,7 +63,7 @@ const STEPS: Record<StepId, { title: string; blurb: string; icon: ComponentType<
   },
   first: {
     title: 'Start something that runs itself',
-    blurb: 'A Bot owns a goal and finds the work; a workflow runs the same steps each time. Both come to you only for decisions.',
+    blurb: 'A Bot owns a goal and finds the work; a workflow runs the same steps each time. Both come to you only for decisions. A role preset sets up both for how you work.',
     icon: Rocket,
   },
 };
@@ -416,8 +416,10 @@ function FirstStep({ onCreated }: { onCreated: () => void }) {
   const repos = useApi<Repo[]>('/repos', { interval: false });
   const runners = useApi<Runner[]>('/runners', { interval: false });
   const integrations = useActive();
-  const kinds = (['bots', 'workflows'] as const).filter(k => integrations.on(k));
-  const [kind, setKind] = useState<'bots' | 'workflows'>();
+  // Role presets draw their own picker; it is offered first, as the quickest way to a full setup.
+  const Presets = useSlots().settings.find(s => s.id === 'presets')?.Component;
+  const kinds = (['presets', 'bots', 'workflows'] as const).filter(k => (k === 'presets' ? !!Presets : integrations.on(k)));
+  const [kind, setKind] = useState<(typeof kinds)[number]>();
   const shown = kind ?? kinds[0];
   const [repoId, setRepoId] = useState('');
   const [runner, setRunner] = useState('');
@@ -449,13 +451,16 @@ function FirstStep({ onCreated }: { onCreated: () => void }) {
   return (
     <div className="space-y-3">
       {kinds.length > 1 && (
-        <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Start a">
+        <div className={`grid gap-2 ${kinds.length > 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`} role="group" aria-label="Start a">
           {(
             [
+              ['presets', Users, 'For my role', 'Bots, workflows and Needs you rules for how you work, set up at once.'],
               ['bots', Bot, 'A Bot', 'Owns a goal. Looks for the work, delegates it and brings you decisions.'],
               ['workflows', Workflow, 'A workflow', 'The same steps each time: build, check, and you approve the merge.'],
             ] as const
-          ).map(([id, Icon, label, text]) => (
+          )
+            .filter(([id]) => kinds.includes(id))
+            .map(([id, Icon, label, text]) => (
             <button
               key={id}
               aria-pressed={shown === id}
@@ -471,29 +476,32 @@ function FirstStep({ onCreated }: { onCreated: () => void }) {
           ))}
         </div>
       )}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Labeled label="Repository">
-          <select className={field} value={repo} onChange={e => setRepoId(e.target.value)}>
-            {repos.data?.map(r => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </Labeled>
-        <Labeled label="Agent">
-          <select className={field} value={agent} onChange={e => setRunner(e.target.value)}>
-            {runners.data
-              ?.filter(r => !r.unavailable)
-              .map(r => (
+      {shown === 'presets' && Presets && <Presets />}
+      {shown !== 'presets' && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Labeled label="Repository">
+            <select className={field} value={repo} onChange={e => setRepoId(e.target.value)}>
+              {repos.data?.map(r => (
                 <option key={r.id} value={r.id}>
-                  {r.label}
+                  {r.name}
                 </option>
               ))}
-          </select>
-        </Labeled>
-      </div>
-      {shown === 'bots' ? (
+            </select>
+          </Labeled>
+          <Labeled label="Agent">
+            <select className={field} value={agent} onChange={e => setRunner(e.target.value)}>
+              {runners.data
+                ?.filter(r => !r.unavailable)
+                .map(r => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+            </select>
+          </Labeled>
+        </div>
+      )}
+      {shown === 'presets' ? null : shown === 'bots' ? (
         <form className="space-y-2" onSubmit={e => (e.preventDefault(), makeBot.mutate(undefined, { onSuccess: onCreated }))}>
           <Labeled label="Name">
             <input className={field} value={bot.name} onChange={e => setBot({ ...bot, name: e.target.value })} />

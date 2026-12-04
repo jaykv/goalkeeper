@@ -2,8 +2,13 @@ import type { Bot, Session } from '@goalkeeper/sdk';
 import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
+/** What a person gives a new Bot; the rest it builds up itself. */
+export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt'>;
+
 export interface Bots {
   list(): Bot[];
+  create(input: NewBot): Bot;
+  remove(id: string): void;
   /** Throws if it is still working. The note is what a person asked of it. */
   wake(id: string, note?: string): Session;
 }

@@ -25,7 +25,8 @@ interface Deps {
   projects?: Projects;
 }
 
-export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt'>;
+export type { NewBot } from './api.ts';
+import type { NewBot } from './api.ts';
 
 export function createBots({ store, repos, sessions, inbox, checks, hooks, projects }: Deps) {
   const bots = store.collection<Bot>('bots');

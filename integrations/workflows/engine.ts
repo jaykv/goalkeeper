@@ -73,8 +73,6 @@ const clip = (text: string, max = OUTPUT_LIMIT) => (text.length > max ? `${text.
 
 export function createWorkflows(d: Deps): Workflows & {
   get(id: string): Workflow;
-  save(workflow: Workflow): Workflow;
-  remove(id: string): void;
   resolved(decision: { id: string } & Answer): void;
   /** Sessions any run started: events from them do not start other runs. */
   owns(sessionId: string | undefined): boolean;

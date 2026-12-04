@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { StoreService } from '../store/api.ts';
 import { PRESETS, themeSchema, type Theme } from './theme.ts';
+import { ThemesService } from './api.ts';
 
 const MODES = ['light', 'dark', 'system'] as const;
 type Mode = (typeof MODES)[number];
@@ -28,13 +29,15 @@ const setup: ServerSetup = ctx => {
   // Checked again on the way out: a theme may have arrived inside a universe.
   const safe = (theme: Theme) => ({ id: theme.id, ...(themeSchema.safeParse(theme).data ?? PRESETS[0]!) });
   ctx.route('GET', '/themes', () => ({ mode: mode(), active: safe(active()), all: all().map(t => ({ ...safe(t), builtin: PRESETS.some(p => p.id === t.id) })) }));
-  ctx.route('POST', '/themes', ({ body }) => {
+  const save = (body: unknown, id?: string) => {
     // A built-in one is never overwritten: changing it makes your own.
-    const own = body.id && themes.get(body.id);
+    const own = id && themes.get(id);
     const saved = themes.put({ id: own ? own.id : randomUUID().slice(0, 8), ...checked(body) });
     chosen.put({ id: 'active', themeId: saved.id });
     return saved;
-  });
+  };
+  ctx.provide(ThemesService, { active: () => ({ ...safe(active()), builtin: PRESETS.some(p => p.id === active().id) }), save });
+  ctx.route('POST', '/themes', ({ body }) => save(body, body.id));
   ctx.route('POST', '/themes/:id/use', ({ params }) => void chosen.put({ id: 'active', themeId: get(params.id!).id }));
   ctx.route('POST', '/themes/mode', ({ body }) => {
     if (!MODES.includes(body.mode)) throw new HttpError(400, `mode: ${MODES.join(', ')}`);

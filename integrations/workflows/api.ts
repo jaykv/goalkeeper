@@ -133,6 +133,10 @@ export interface Run {
 
 export interface Workflows {
   list(): Workflow[];
+  /** Stores it as given: check a draft from outside first (`checkWorkflow`). */
+  save(workflow: Workflow): Workflow;
+  /** Stops its runs, then forgets it. */
+  remove(id: string): void;
   runs(workflowId?: string): Run[];
   /** Starts a run; it carries on in the background. */
   start(workflowId: string, cause: string, input?: string): Run;
