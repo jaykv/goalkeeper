@@ -41,6 +41,8 @@ interface Line {
   main: boolean;
   sessionId?: string;
   last: string;
+  /** For a branch: the work it starts from, the run's own change at the time. */
+  from?: string;
 }
 
 interface Round {
@@ -111,6 +113,8 @@ export function createWorkflows(d: Deps): Workflows & {
     if (state.status) announce(r, step);
     return r;
   };
+  const remember = (runId: string, key: string, memo: NonNullable<Run['progress']>[string]) =>
+    patch(runId, r => ({ ...r, progress: { ...r.progress, [key]: { ...r.progress?.[key], ...memo } } }));
   const track = (runId: string, sessionId: string) => patch(runId, r => ({ ...r, sessionIds: [...r.sessionIds, sessionId] }));
   const guard = (runId: string) => {
     if (active.get(runId)?.signal.aborted) throw new Stopped();
@@ -164,6 +168,8 @@ export function createWorkflows(d: Deps): Workflows & {
         mode: step.readOnly ? LOOK_MODE : undefined,
         title: `${wf.name}: ${step.title}`,
         parentId: r.sessionId,
+        // A look sees the change so far; a branch starts from it.
+        from: line.sessionId ?? line.from,
       });
       track(runId, session.id);
       if (!step.readOnly) {
@@ -200,15 +206,24 @@ export function createWorkflows(d: Deps): Workflows & {
   async function repeat(runId: string, step: Extract<Step, { kind: 'repeat' }>, line: Line): Promise<string> {
     const { command, direction } = step.measure;
     const better = direction === 'up' ? 'higher' : 'lower';
-    let best = await inWorkdir(runId, line, dir => d.measure(command, dir));
-    const start = best;
-    const rounds: NonNullable<StepState['rounds']> = [];
-    mark(runId, step.id, { baseline: best, rounds });
+    // After a restart the loop picks up from the rounds it has written down.
+    const prior = run(runId).steps[step.id];
+    const start = prior?.baseline ?? (await inWorkdir(runId, line, dir => d.measure(command, dir)));
+    const rounds: NonNullable<StepState['rounds']> = [...(prior?.rounds ?? [])];
+    if (!prior?.baseline) mark(runId, step.id, { baseline: start, rounds });
+    let best = start;
     let misses = 0;
     let lastNote = '';
-    for (let round = 1; round <= step.rounds && misses < (step.patience ?? 1); round++) {
+    for (const r of rounds) {
+      if (r.kept) best = r.samples;
+      misses = r.kept ? 0 : misses + 1;
+      lastNote = r.kept ? ' The last round helped and was kept.' : ' The last round did not help and was undone; try something different.';
+    }
+    for (let round = rounds.length + 1; round <= step.rounds && misses < (step.patience ?? 1); round++) {
       guard(runId);
-      const from = line.sessionId ? d.sessions.events(line.sessionId).length : 0;
+      const saved = run(runId).steps[step.id]?.roundFrom;
+      const from = saved?.round === round ? saved.from : line.sessionId ? d.sessions.events(line.sessionId).length : 0;
+      mark(runId, step.id, { roundFrom: { round, from } });
       const hint = `Round ${round} of at most ${step.rounds}. The measure \`${command}\` reads ${reading(best)} (${better} is better).${lastNote} Only a change that beats every earlier reading is kept; anything else is undone.`;
       let refused = false;
       try {
@@ -263,7 +278,7 @@ export function createWorkflows(d: Deps): Workflows & {
   }
 
   async function parallel(runId: string, step: Extract<Step, { kind: 'parallel' }>, line: Line): Promise<string> {
-    const lines: Line[] = step.branches.map(() => ({ main: false, last: line.last }));
+    const lines: Line[] = step.branches.map(() => ({ main: false, last: line.last, from: line.sessionId ?? line.from }));
     const settled = await Promise.allSettled(step.branches.map((branch, i) => sequence(runId, branch, lines[i]!)));
     guard(runId);
     const name = (i: number) => step.branches[i]![0]!.title;
@@ -292,17 +307,14 @@ export function createWorkflows(d: Deps): Workflows & {
     } else {
       const r = run(runId);
       const option = (i: number) => `${i + 1}. ${name(i)}`;
-      const decision = d.inbox.add({
+      const answer = await answerFor(runId, step.id, `${step.id}:pick`, () => d.inbox.add({
         kind: 'choose',
         title: `${r.workflow.name}: ${step.title}`,
         detail: clip(candidates.map(i => `**${option(i)}** (${diffstat(d.sessions.get(lines[i]!.sessionId!))})\n${lines[i]!.last.slice(0, 600)}`).join('\n\n'), 4000),
         sessionId: r.sessionId,
         options: candidates.map(i => ({ id: option(i), label: option(i) })),
         evidence: [{ label: 'Workflow', value: r.workflow.name }],
-      });
-      mark(runId, step.id, { status: 'waiting' });
-      const answer = await wait(runId, step.id, decision.id);
-      mark(runId, step.id, { status: 'running' });
+      }));
       const chosen = candidates.find(i => answer.resolution === option(i));
       if (chosen === undefined) throw new TurnedDown(step.title);
       winner = chosen;
@@ -325,8 +337,15 @@ export function createWorkflows(d: Deps): Workflows & {
     return `Picked ${name(winner)}.\n\n${lines[winner]!.last}`;
   }
 
-  async function runStep(runId: string, step: Step, line: Line, round?: Round): Promise<string> {
+  async function runStep(runId: string, step: Step, line: Line, round?: Round, key = step.id): Promise<string> {
     guard(runId);
+    // Replaying after a restart: what is done stays done.
+    const memo = run(runId).progress?.[key];
+    if (memo?.done) {
+      line.last = memo.output ?? line.last;
+      if (memo.sessionId) line.sessionId = memo.sessionId;
+      return line.last;
+    }
     mark(runId, step.id, { status: 'running', startedAt: Date.now(), endedAt: undefined, note: undefined });
     try {
       const output =
@@ -335,11 +354,12 @@ export function createWorkflows(d: Deps): Workflows & {
         : step.kind === 'repeat' ? await repeat(runId, step, line)
         : step.kind === 'parallel' ? await parallel(runId, step, line)
         : step.kind === 'report' ? await report(runId, step, line)
-        : step.kind === 'approval' ? await approve(runId, step, line)
+        : step.kind === 'approval' ? await approve(runId, step, line, key)
         : '';
       const kept = clip(output);
       patch(runId, r => ({ ...r, outputs: { ...r.outputs, [step.id]: kept }, last: line.main ? kept : r.last }));
       line.last = kept;
+      remember(runId, key, { done: true, output: kept, sessionId: line.sessionId });
       mark(runId, step.id, { status: 'done', endedAt: Date.now(), note: step.kind === 'repeat' || step.kind === 'approval' ? output : output.split('\n')[0]!.slice(0, 160) });
       return kept;
     } catch (error) {
@@ -354,7 +374,7 @@ export function createWorkflows(d: Deps): Workflows & {
     for (const step of steps) {
       const give = round && !hinted && step.kind === 'agent' ? round : round && { ...round, hint: '' };
       if (step.kind === 'agent') hinted = true;
-      await runStep(runId, step, line, give || undefined);
+      await runStep(runId, step, line, give || undefined, round ? `${step.id}@${round.round}` : step.id);
     }
     return line.last;
   }
@@ -410,6 +430,22 @@ export function createWorkflows(d: Deps): Workflows & {
     return 'Approved and merged';
   }
 
+  /**
+   * Asks once and waits. The card's id is written down first, so after a restart the same card is
+   * waited on, or its answer used if it was given meanwhile.
+   */
+  async function answerFor(runId: string, stepId: string, key: string, raise: () => { id: string }): Promise<Answer> {
+    const known = run(runId).progress?.[key]?.decisionId;
+    const existing = known ? d.inbox.list().find(x => x.id === known) : undefined;
+    if (existing?.status === 'resolved') return existing;
+    const id = existing?.id ?? raise().id;
+    remember(runId, key, { decisionId: id });
+    mark(runId, stepId, { status: 'waiting' });
+    const answer = await wait(runId, stepId, id);
+    mark(runId, stepId, { status: 'running' });
+    return answer;
+  }
+
   /** Waits for an answer in Needs you, inside a loop or branch. */
   async function wait(runId: string, stepId: string, decisionId: string): Promise<Answer> {
     mark(runId, stepId, { decisionId, note: 'Waiting for you in Needs you' });
@@ -423,10 +459,8 @@ export function createWorkflows(d: Deps): Workflows & {
     return answer;
   }
 
-  async function approve(runId: string, step: Extract<Step, { kind: 'approval' }>, line: Line): Promise<string> {
-    const decision = ask(runId, step, line);
-    mark(runId, step.id, { status: 'waiting' });
-    const answer = await wait(runId, step.id, decision.id);
+  async function approve(runId: string, step: Extract<Step, { kind: 'approval' }>, line: Line, key: string): Promise<string> {
+    const answer = await answerFor(runId, step.id, key, () => ask(runId, step, line));
     if (answer.resolution !== 'approve') throw new TurnedDown(step.title);
     return approved(runId, line.sessionId, answer);
   }
@@ -585,7 +619,9 @@ export function createWorkflows(d: Deps): Workflows & {
         const top = r.workflow.steps[r.cursor];
         return r.status === 'waiting' && top?.kind === 'approval' && r.steps[top.id]?.status === 'waiting';
       };
-      for (const r of runs.all().filter(r => r.status === 'running' || (r.status === 'waiting' && !resumable(r)))) {
+      // A run waiting on you inside a loop or branch replays to where it was and waits again.
+      for (const r of runs.all().filter(r => r.status === 'waiting' && !resumable(r))) void drive(r.id);
+      for (const r of runs.all().filter(r => r.status === 'running')) {
         withdraw(r);
         for (const [id, s] of Object.entries(r.steps)) if (s.status === 'running' || s.status === 'waiting') mark(r.id, id, { status: 'failed', endedAt: Date.now(), note: 'The server restarted' });
         finish(r.id, 'interrupted', 'The server restarted while it was running. Run it again when you are ready.');

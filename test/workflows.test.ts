@@ -237,4 +237,67 @@ describe('workflows', () => {
     expect((await call('GET', `/fallbacks/for/${plain.id}`)).chain).toBe('default');
     await kernel.stop();
   });
+
+  it('starts branches and looks from the change so far', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ session, prompt, emit }) => {
+      if (prompt === 'start') {
+        writeFileSync(join(session.workdir, 'notes'), 'started\n');
+        return emit({ type: 'text', text: 'ok' });
+      }
+      const seen = readFileSync(join(session.workdir, 'notes'), 'utf8').trim();
+      if (prompt === 'build') writeFileSync(join(session.workdir, 'score'), '4\n');
+      emit({ type: 'text', text: `${prompt} saw ${seen}` });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const wf = await call('POST', '/workflows', {
+      name: 'Onward',
+      repoId,
+      steps: [
+        { kind: 'agent', title: 'Start', prompt: 'start' },
+        { id: 'look', kind: 'agent', title: 'Look', prompt: 'look', readOnly: true },
+        { id: 'both', kind: 'parallel', title: 'Both', pick: 'measure', measure: { command: 'cat score', direction: 'up' }, branches: [[{ kind: 'agent', title: 'Build', prompt: 'build' }], [{ kind: 'agent', title: 'Other', prompt: 'other' }]] },
+      ],
+    });
+    const run = await ended(call, (await call('POST', `/workflows/${wf.id}/run`, {})).id, 'done');
+    expect(run.outputs.look).toBe('look saw started');
+    expect(run.outputs.both).toContain('build saw started');
+    const own = (await call('GET', '/sessions')).find((s: any) => s.id === run.sessionId);
+    expect([score(own.workdir), readFileSync(join(own.workdir, 'notes'), 'utf8')]).toEqual(['4', 'started\n']);
+    await kernel.stop();
+  });
+
+  it('waits on an approval inside a loop across a restart', async () => {
+    const repo = gitRepo();
+    const script = ({ session, emit }: any) => {
+      writeFileSync(join(session.workdir, 'score'), `${Number(score(session.workdir)) + 1}\n`);
+      emit({ type: 'text', text: 'raised' });
+    };
+    const first = await product(script);
+    const { id: repoId } = await first.call('POST', '/repos', { path: repo });
+    const wf = await first.call('POST', '/workflows', {
+      name: 'Steady',
+      repoId,
+      steps: [{
+        id: 'climb', kind: 'repeat', title: 'Climb', rounds: 2, patience: 2, measure: { command: 'cat score', direction: 'up' },
+        steps: [{ id: 'try', kind: 'agent', title: 'Try', prompt: 'go' }, { id: 'ok', kind: 'approval', title: 'Keep it?' }],
+      }],
+    });
+    const started = await first.call('POST', `/workflows/${wf.id}/run`, {});
+    const open = (call: typeof first.call) => until(async () => (await call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Steady: Keep it?' && d.status === 'open'));
+    await first.call('POST', `/decisions/${(await open(first.call)).id}`, { resolution: 'approve' });
+    const waiting = await open(first.call);
+    await first.kernel.stop();
+
+    const second = await product(script, { data: first.data });
+    // The same card, still open, and answering it carries the run on.
+    expect((await open(second.call)).id).toBe(waiting.id);
+    expect((await second.call<Run>('GET', `/workflows/runs/${started.id}`)).status).toBe('waiting');
+    await second.call('POST', `/decisions/${waiting.id}`, { resolution: 'approve' });
+    const done = await ended(second.call, started.id, 'done');
+    expect(done.steps.climb!.rounds!.map(r => r.kept)).toEqual([true, true]);
+    const session = (await second.call('GET', '/sessions')).find((s: any) => s.id === done.sessionId);
+    expect(score(session.workdir)).toBe('3');
+    await second.kernel.stop();
+  });
 });

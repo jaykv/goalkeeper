@@ -150,7 +150,8 @@ export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
     take(workdir, from, fromBranch) {
       git(safe(workdir), 'fetch', '--quiet', '--no-tags', safe(from), `+refs/heads/${fromBranch}:refs/goalkeeper/taken`);
       try {
-        git(workdir, 'merge', '--no-ff', '--no-edit', '-m', `Take ${fromBranch}`, 'refs/goalkeeper/taken');
+        // A fast-forward when this copy has nothing of its own yet; a merge commit otherwise.
+        git(workdir, 'merge', '--no-edit', '-m', `Take ${fromBranch}`, 'refs/goalkeeper/taken');
       } catch (error) {
         try {
           git(workdir, 'merge', '--abort');

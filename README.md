@@ -232,8 +232,9 @@ took is offered in Needs you when the run ends; a run that stops tells you why. 
 changes to workflows go into provenance; workflows travel with universes (switched off on import,
 the webhook token only in a locked export); Keeper can read, propose and run them.
 
-One run of a workflow at a time. A run waiting on a top-level approval survives a restart; one in
-the middle of a step, or waiting inside a loop or branch, is marked interrupted and its card withdrawn.
+One run of a workflow at a time. A run waiting on you survives a restart, inside a loop or branch
+too: it replays to the same card and carries on when you answer. One in the middle of an agent's
+turn is marked interrupted. Branches and read-only looks start from the run's change so far.
 
 ## Plan first, MCP, telemetry, hooks
 
@@ -411,7 +412,8 @@ the image builds, starts, signs in, clones a public repository and sandboxes a m
 
 Workflows are tested with the scripted agent: a failing check fixed by the agent, approval and merge,
 a hillclimb keeping two rounds and undoing a third, a round turned down inside a loop, parallel
-branches into an artifact, a branch picked by measure and by a person, a step's own fallback chain,
+branches into an artifact, a branch picked by measure and by a person, branches starting from the
+change so far, an approval inside a loop answered after a restart, a step's own fallback chain,
 event and webhook triggers.
 
 Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull

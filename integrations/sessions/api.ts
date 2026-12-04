@@ -89,6 +89,8 @@ export interface NewSession {
   botId?: string;
   parentId?: string;
   hidden?: boolean;
+  /** Start from another session's work in the same repository: its branch is brought into the new copy first. */
+  from?: string;
 }
 
 export interface Sessions {

@@ -290,6 +290,17 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       if (!modes.has(mode)) throw new HttpError(400, `No mode "${mode}"`);
       const id = randomUUID();
       const now = Date.now();
+      const source = input.from ? get(input.from) : undefined;
+      if (source && source.repoId !== input.repoId) throw new HttpError(400, 'A session can only start from work in the same repository');
+      const copy = repos.createCopy(input.repoId, id);
+      if (source) {
+        try {
+          repos.take(copy.workdir, source.workdir, source.branch);
+        } catch (error) {
+          repos.removeCopy(copy.workdir);
+          throw error;
+        }
+      }
       sessions.put({
         id,
         title: input.title ?? input.prompt.split('\n')[0]!.slice(0, 80),
@@ -305,7 +316,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         botId: input.botId,
         parentId: input.parentId,
         hidden: input.hidden,
-        ...repos.createCopy(input.repoId, id),
+        ...copy,
       });
       const session = start(id, input.prompt, input.shown, input.person);
       void hooks.emit(SessionHook, session);

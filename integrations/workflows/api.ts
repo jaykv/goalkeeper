@@ -93,6 +93,8 @@ export interface StepState {
   /** A parallel step that picks: which branch won, and each branch's reading when measured. */
   picked?: number;
   readings?: (number | null)[];
+  /** A repeat step: where in its session the round in progress began, so it can be undone. */
+  roundFrom?: { round: number; from: number };
 }
 
 export type RunStatus = 'running' | 'waiting' | 'done' | 'failed' | 'stopped' | 'turned-down' | 'interrupted';
@@ -119,6 +121,11 @@ export interface Run {
   last: string;
   /** Where each session stood when an approval merged it. */
   merged?: Record<string, string>;
+  /**
+   * What each step execution (`id`, or `id@round` in a loop) finished with or is waiting on, so a run
+   * interrupted while waiting on you can replay to where it was.
+   */
+  progress?: Record<string, { done?: boolean; output?: string; sessionId?: string; decisionId?: string }>;
   /** Sessions whose change was taken into another, or dropped: nothing left to offer. */
   settled?: string[];
   error?: string;
