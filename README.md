@@ -224,7 +224,9 @@ failures; review from three angles), build one in the form, or edit it as text.
   files are put back. It stops after a number of rounds that did not help.
 - **Report:** to Needs you, as an artifact, or to the board.
 
-Prompts can use `{{input}}`, `{{last}}`, `{{steps.<id>}}`, and in a loop `{{round}}` and `{{best}}`.
+Each run is drawn as a graph at the top of its page: steps left to right in the colour of what
+happened, branches forking and joining with the winner marked, and each loop with its measure round
+by round. Prompts can use `{{input}}`, `{{last}}`, `{{steps.<id>}}`, and in a loop `{{round}}` and `{{best}}`.
 A workflow starts by hand (with optional input), on a schedule, or on an event: a session failing or
 finishing, a change merged, a decision answered, a board post, or a webhook at `/in/workflows` with
 its own bearer token. A workflow's own sessions never start another run. A change no approval step
@@ -233,8 +235,8 @@ changes to workflows go into provenance; workflows travel with universes (switch
 the webhook token only in a locked export); Keeper can read, propose and run them.
 
 One run of a workflow at a time. A run waiting on you survives a restart, inside a loop or branch
-too: it replays to the same card and carries on when you answer. One in the middle of an agent's
-turn is marked interrupted. Branches and read-only looks start from the run's change so far.
+too: it replays to the same card and carries on when you answer. One cut off in the middle of an agent's
+reply carries on in the same session, and the agent is told to look at the files and continue. Branches and read-only looks start from the run's change so far.
 
 ## Plan first, MCP, telemetry, hooks
 
@@ -413,7 +415,7 @@ the image builds, starts, signs in, clones a public repository and sandboxes a m
 Workflows are tested with the scripted agent: a failing check fixed by the agent, approval and merge,
 a hillclimb keeping two rounds and undoing a third, a round turned down inside a loop, parallel
 branches into an artifact, a branch picked by measure and by a person, branches starting from the
-change so far, an approval inside a loop answered after a restart, a step's own fallback chain,
+change so far, an approval inside a loop answered after a restart, an agent cut off by a restart carrying on, a step's own fallback chain,
 event and webhook triggers.
 
 Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull

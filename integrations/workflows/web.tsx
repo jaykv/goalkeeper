@@ -7,6 +7,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
+import { RunGraph } from './graph.tsx';
 import type { Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow } from './api.ts';
 
 type Listed = Omit<Workflow, 'secret'> & { secret?: boolean; recent: Pick<Run, 'id' | 'status' | 'startedAt' | 'endedAt' | 'cause'>[] };
@@ -42,6 +43,14 @@ const RUN_TONE: Record<RunStatus, string> = {
   interrupted: 'bg-red-500',
   stopped: 'bg-zinc-400',
   'turned-down': 'bg-zinc-400',
+};
+const STEP_TONE: Record<StepStatus | 'idle', string> = {
+  idle: 'bg-muted-foreground/20',
+  running: 'bg-sky-500',
+  waiting: 'bg-amber-500',
+  done: 'bg-emerald-500',
+  failed: 'bg-red-500',
+  skipped: 'bg-muted-foreground/20',
 };
 const RUN_WORD: Record<RunStatus, string> = {
   running: 'Running',
@@ -327,6 +336,7 @@ function WorkflowPage() {
               {run.error && <p className="w-full text-xs text-red-700 dark:text-red-400">{run.error}</p>}
             </div>
           )}
+          <RunGraph steps={run?.workflow.steps ?? w.steps} run={run} />
           <Pipeline steps={run?.workflow.steps ?? w.steps} run={run} />
         </div>
         <aside className="space-y-2">
@@ -341,6 +351,11 @@ function WorkflowPage() {
                 >
                   <i className={`size-2 shrink-0 rounded-full ${RUN_TONE[r.status]}`} />
                   <span className="min-w-0 flex-1 truncate">{RUN_WORD[r.status]}</span>
+                  <span className="flex gap-px" aria-hidden>
+                    {r.workflow.steps.map(s => (
+                      <i key={s.id} className={`h-2.5 w-1.5 rounded-[2px] ${STEP_TONE[r.steps[s.id]?.status ?? 'idle']}`} />
+                    ))}
+                  </span>
                   <span className="text-xs text-muted-foreground">{ago(r.startedAt)}</span>
                 </button>
               </li>

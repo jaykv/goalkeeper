@@ -34,7 +34,7 @@ const setup: ServerSetup = ctx => {
     board: () => ctx.optional(BoardService),
   });
   ctx.provide(WorkflowsService, workflows);
-  workflows.recover();
+  ctx.onDispose(workflows.recover());
 
   // Approving merges through the same path as a Bot's change, so principles' Protect rules apply.
   for (const type of ['merge', 'push']) inbox.registerAction(type, ({ repoId, workdir, branch }) => repos.merge(repoId!, workdir!, branch!));

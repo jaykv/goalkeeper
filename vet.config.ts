@@ -24,7 +24,7 @@ export default defineConfig({
     wiki: screen('/wiki', 'integrations/wiki/web.tsx', 'see "No wiki yet"'),
     workflows: screen('/workflows', 'integrations/workflows/web.tsx', 'see "Ship a fix"', 'see "Hillclimb a measure"'),
     workflow: screen('/workflows', 'integrations/workflows/web.tsx', 'tap "Score climber"', 'see "Runs"', 'see "3 rounds, 2 kept"'),
-    'workflow-pick': screen('/workflows', 'integrations/workflows/web.tsx', 'tap "Two ways"', 'see "Picked"'),
+    'workflow-pick': screen('/workflows', 'integrations/workflows/web.tsx', 'tap "Two ways"', 'see "Picked"', 'see "waiting on you"'),
     'new-workflow': screen('/workflows/new?template=build-check-approve', 'integrations/workflows/web.tsx', 'see "Create workflow"'),
     automations: screen('/automations', 'integrations/automations/web.tsx', 'see "Add automation"'),
     repositories: screen('/settings/repos', 'integrations/repos/web.tsx', 'see "Add repository"'),

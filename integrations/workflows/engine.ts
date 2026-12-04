@@ -80,7 +80,8 @@ export function createWorkflows(d: Deps): Workflows & {
   owns(sessionId: string | undefined): boolean;
   /** The agent step a workflow session is on right now. */
   stepFor(sessionId: string): Extract<Step, { kind: 'agent' }> | undefined;
-  recover(): void;
+  /** Picks up runs a restart cut off. Returns what to do when the server stops. */
+  recover(): () => void;
 } {
   const workflows = d.store.collection<Workflow>('workflows', { sealed: true });
   const runs = d.store.collection<Run>('workflow-runs');
@@ -88,6 +89,8 @@ export function createWorkflows(d: Deps): Workflows & {
   /** Decisions inside a loop or branch, and the step awaiting each answer. Gone on restart. */
   const waiters = new Map<string, (answer: Answer) => void>();
   const onStep = new Map<string, Extract<Step, { kind: 'agent' }>>();
+  /** The server is stopping: what breaks now is left as it was, to be picked up after. */
+  let closing = false;
 
   d.sessions.registerMode({
     id: LOOK_MODE,
@@ -153,12 +156,20 @@ export function createWorkflows(d: Deps): Workflows & {
     }
   }
 
-  async function agent(runId: string, step: Extract<Step, { kind: 'agent' }>, line: Line, round?: Round): Promise<string> {
+  async function agent(runId: string, step: Extract<Step, { kind: 'agent' }>, line: Line, round: Round | undefined, key: string): Promise<string> {
     const r = run(runId);
     const wf = r.workflow;
     const prompt = [round?.hint, render(step.prompt, values(runId, line, round))].filter(Boolean).join('\n\n');
+    // Cut off by a restart: the same session carries on, told what happened.
+    const cut = r.progress?.[key]?.sessionId;
     let session: Session;
-    if (step.readOnly || !line.sessionId) {
+    if (cut && d.sessions.list().some(s => s.id === cut)) {
+      if (!step.readOnly && !line.sessionId) {
+        line.sessionId = cut;
+        if (line.main) patch(runId, r => ({ ...r, sessionId: cut }));
+      }
+      session = d.sessions.send(cut, `The server restarted while you were working on this, so your last reply was cut off. Look at the files as they are now, then carry on with:\n\n${prompt}`);
+    } else if (step.readOnly || !line.sessionId) {
       session = d.sessions.create({
         prompt,
         repoId: wf.repoId,
@@ -181,6 +192,7 @@ export function createWorkflows(d: Deps): Workflows & {
     }
     // Set before the turn reaches its first model, which is never in this same tick.
     onStep.set(session.id, step);
+    remember(runId, key, { sessionId: session.id });
     mark(runId, step.id, { sessionId: session.id });
     await settle(runId, session.id);
     return lastReply(d.sessions.events(session.id)) || '(no reply)';
@@ -349,7 +361,7 @@ export function createWorkflows(d: Deps): Workflows & {
     mark(runId, step.id, { status: 'running', startedAt: Date.now(), endedAt: undefined, note: undefined });
     try {
       const output =
-        step.kind === 'agent' ? await agent(runId, step, line, round)
+        step.kind === 'agent' ? await agent(runId, step, line, round, key)
         : step.kind === 'check' ? await check(runId, step, line)
         : step.kind === 'repeat' ? await repeat(runId, step, line)
         : step.kind === 'parallel' ? await parallel(runId, step, line)
@@ -363,6 +375,7 @@ export function createWorkflows(d: Deps): Workflows & {
       mark(runId, step.id, { status: 'done', endedAt: Date.now(), note: step.kind === 'repeat' || step.kind === 'approval' ? output : output.split('\n')[0]!.slice(0, 160) });
       return kept;
     } catch (error) {
+      if (closing) throw error;
       mark(runId, step.id, { status: error instanceof Stopped ? 'skipped' : 'failed', endedAt: Date.now(), note: error instanceof TurnedDown ? 'You turned it down' : message(error).slice(0, 400) });
       throw error;
     }
@@ -535,6 +548,7 @@ export function createWorkflows(d: Deps): Workflows & {
       }
       finish(runId, 'done');
     } catch (error) {
+      if (closing) return;
       const now = run(runId).status;
       if (error instanceof Stopped || active.get(runId)?.signal.aborted) {
         if (now === 'running' || now === 'waiting') finish(runId, 'stopped');
@@ -599,7 +613,12 @@ export function createWorkflows(d: Deps): Workflows & {
     resolved(decision) {
       const waiter = waiters.get(decision.id);
       if (waiter) return waiter(decision);
-      const r = runs.all().find(r => r.status === 'waiting' && Object.values(r.steps).some(s => s.decisionId === decision.id && s.status === 'waiting'));
+      // Only a top-level approval is carried on from here; one inside a loop or branch is picked up
+      // by its own step, now or when the run replays after a restart.
+      const r = runs.all().find(r => {
+        const top = r.workflow.steps[r.cursor];
+        return r.status === 'waiting' && top?.kind === 'approval' && r.steps[top.id]?.decisionId === decision.id && r.steps[top.id]?.status === 'waiting';
+      });
       if (!r) return;
       const [stepId] = Object.entries(r.steps).find(([, s]) => s.decisionId === decision.id)!;
       if (decision.resolution !== 'approve') {
@@ -619,13 +638,29 @@ export function createWorkflows(d: Deps): Workflows & {
         const top = r.workflow.steps[r.cursor];
         return r.status === 'waiting' && top?.kind === 'approval' && r.steps[top.id]?.status === 'waiting';
       };
-      // A run waiting on you inside a loop or branch replays to where it was and waits again.
-      for (const r of runs.all().filter(r => r.status === 'waiting' && !resumable(r))) void drive(r.id);
-      for (const r of runs.all().filter(r => r.status === 'running')) {
-        withdraw(r);
-        for (const [id, s] of Object.entries(r.steps)) if (s.status === 'running' || s.status === 'waiting') mark(r.id, id, { status: 'failed', endedAt: Date.now(), note: 'The server restarted' });
-        finish(r.id, 'interrupted', 'The server restarted while it was running. Run it again when you are ready.');
+      // Everything else replays to where it was: a card it waits on is waited on again, and an agent
+      // cut off mid-reply carries on in its own session.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const resume = runs.all().filter(r => r.status === 'running' || (r.status === 'waiting' && !resumable(r)));
+      for (const r of resume) {
+        for (const [id, s] of Object.entries(r.steps)) if (s.status === 'running') mark(r.id, id, { note: 'Carrying on after a restart' });
       }
+      const close = () => {
+        closing = true;
+        clearTimeout(timer);
+      };
+      if (!resume.length) return close;
+      // The agents register as the other integrations start; wait for one (at most a minute).
+      let tries = 0;
+      const go = () => {
+        if (!d.sessions.runners().some(r => !r.unavailable()) && tries++ < 120) {
+          timer = setTimeout(go, 500);
+          return;
+        }
+        for (const r of resume) if (runs.get(r.id)?.status === 'running' || runs.get(r.id)?.status === 'waiting') void drive(r.id);
+      };
+      timer = setTimeout(go, 200);
+      return close;
     },
   };
 }

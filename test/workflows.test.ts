@@ -300,4 +300,32 @@ describe('workflows', () => {
     expect(score(session.workdir)).toBe('3');
     await second.kernel.stop();
   });
+
+  it('carries on in the same session when a restart cuts an agent off mid-reply', async () => {
+    const repo = gitRepo();
+    const first = await product(({ signal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve())));
+    const { id: repoId } = await first.call('POST', '/repos', { path: repo });
+    const wf = await first.call('POST', '/workflows', {
+      name: 'Long',
+      repoId,
+      steps: [{ id: 'build', kind: 'agent', title: 'Build', prompt: 'make it 5' }, { id: 'test', kind: 'check', title: 'Is 5', command: 'test "$(cat score)" = 5' }],
+    });
+    const started = await first.call<Run>('POST', `/workflows/${wf.id}/run`, {});
+    const cut = await until(async () => (await first.call<Run>('GET', `/workflows/runs/${started.id}`)).sessionId);
+    await first.kernel.stop();
+
+    const prompts: string[] = [];
+    const second = await product(({ session, prompt, emit }) => {
+      prompts.push(prompt);
+      writeFileSync(join(session.workdir, 'score'), '5\n');
+      emit({ type: 'text', text: 'done' });
+    }, { data: first.data });
+    const done = await ended(second.call, started.id, 'done');
+    expect(done.sessionId).toBe(cut);
+    expect(done.steps.test!.status).toBe('done');
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain('The server restarted');
+    expect(prompts[0]).toContain('make it 5');
+    await second.kernel.stop();
+  });
 });
