@@ -12,7 +12,8 @@
     "start": "node --import tsx packages/server/src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "vet": "vet"
+    "vet": "vet",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.12.1",
