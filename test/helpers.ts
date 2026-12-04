@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { Usage } from '@goalkeeper/sdk';
 import type { AgentRunner, RunRequest } from '../integrations/sessions/api.ts';
 import { SessionsService } from '../integrations/sessions/api.ts';
 import { discoverIntegrations, Kernel, type LoadedIntegration } from '../packages/server/src/kernel.ts';
@@ -27,14 +28,15 @@ export function gitRepo(): string {
 }
 
 /** The real integrations, with a scripted agent in place of the model runners. */
-export async function product(script: (request: RunRequest) => void | Promise<void>, { roots = [] as string[], universes = false, data = tmp() } = {}) {
+export async function product(script: (request: RunRequest) => void | Usage | Promise<void | Usage>, { roots = [] as string[], universes = false, data = tmp() } = {}) {
   const runner: AgentRunner = {
     id: 'scripted',
     label: 'Scripted',
     unavailable: () => undefined,
     run: async request => {
-      await script(request);
-      return {};
+      // A script may say what its turn used, as a real runner reports it.
+      const usage = await script(request);
+      return usage ? { usage } : {};
     },
   };
   const scripted: LoadedIntegration = {

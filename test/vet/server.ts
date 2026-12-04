@@ -79,6 +79,7 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
       }
     }
     emit({ type: 'text', text: 'Added the health check. All 12 tests pass.' });
+    return { inputTokens: 12_400, outputTokens: 1_800, costUsd: 0.06 };
   }
 }, { universes: true });
 

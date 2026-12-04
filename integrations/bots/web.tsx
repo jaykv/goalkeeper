@@ -155,6 +155,101 @@ function NewBot() {
   );
 }
 
+const med = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
+/**
+ * The Bot's measure over time: where it started, then the median after each change. A filled dot
+ * held (beat every run before), a hollow one did not. Hover for the runs; the table has them all.
+ */
+function MeasureHistory({ checks }: { checks: Check[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const done = checks.filter(c => c.samples.length && c.baseline.length).sort((a, b) => a.createdAt - b.createdAt);
+  if (!done.length) return null;
+  const points = [
+    { value: med(done[0]!.baseline), label: 'Before', runs: done[0]!.baseline, verdict: 'start', at: done[0]!.createdAt },
+    ...done.map(c => ({ value: med(c.samples), label: c.expectation, runs: c.samples, verdict: c.verdict, at: c.createdAt })),
+  ];
+  const W = 340, H = 120, L = 30, R = 10, T = 16, B = 18;
+  const values = points.map(p => p.value);
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const pad = hi === lo ? Math.max(1, Math.abs(hi) * 0.1) : (hi - lo) * 0.15;
+  const y0 = lo - pad, y1 = hi + pad;
+  // Round numbers on the axis: a 1, 2 or 5 step that gives about three lines.
+  const raw = (y1 - y0) / 3;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(m => m * mag).find(m => m >= raw)!;
+  const ticks = Array.from({ length: 6 }, (_, i) => Math.ceil(y0 / step) * step + i * step).filter(v => v <= y1);
+  const x = (i: number) => L + (points.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (points.length - 1));
+  const y = (v: number) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  const fmt = (v: number) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toFixed(2)).toString());
+  const held = done.filter(c => c.verdict === 'held').length;
+  const up = done[0]!.direction === 'up';
+  return (
+    <div data-testid="measure-history"><Card className="space-y-2 text-xs">
+      <div className="flex items-baseline gap-2">
+        <p className="flex-1 text-sm font-medium">Its measure</p>
+        <span className="text-muted-foreground">{up ? 'higher' : 'lower'} is better · {held} of {done.length} held</span>
+      </div>
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Measure from ${fmt(points[0]!.value)} to ${fmt(points.at(-1)!.value)}`}>
+          {ticks.map(v => (
+            <g key={v}>
+              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="stroke-border" strokeWidth={1} />
+              <text x={L - 5} y={y(v) + 3} textAnchor="end" className="fill-muted-foreground" fontSize={9}>{fmt(v)}</text>
+            </g>
+          ))}
+          <path d={points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.value)}`).join(' ')} fill="none" className="stroke-[#257de0] dark:stroke-[#338ced]" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {points.map((p, i) => (
+            <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+              <circle cx={x(i)} cy={y(p.value)} r={12} fill="transparent" />
+              <circle
+                cx={x(i)}
+                cy={y(p.value)}
+                r={hover === i ? 5.5 : 4.5}
+                strokeWidth={2}
+                className={p.verdict === 'held' || p.verdict === 'start' ? 'fill-[#257de0] stroke-card dark:fill-[#338ced]' : 'fill-card stroke-[#257de0] dark:stroke-[#338ced]'}
+              />
+            </g>
+          ))}
+          <text x={x(points.length - 1) - 8} y={y(points.at(-1)!.value) - 8} textAnchor="end" className="fill-foreground" fontSize={10} fontWeight={600}>
+            {fmt(points.at(-1)!.value)}
+          </text>
+          <text x={x(0)} y={H - 4} textAnchor="start" className="fill-muted-foreground" fontSize={9}>before</text>
+          <text x={x(points.length - 1)} y={H - 4} textAnchor="end" className="fill-muted-foreground" fontSize={9}>now</text>
+        </svg>
+        {hover !== null && (
+          <div
+            className="pointer-events-none absolute top-0 z-10 max-w-56 rounded-lg border border-border bg-background px-2 py-1 shadow-md"
+            style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover === 0 ? '0' : hover === points.length - 1 ? '-100%' : '-50%'})` }}
+          >
+            <p className="font-medium">{points[hover]!.label}</p>
+            <p>Runs {points[hover]!.runs.map(fmt).join(', ')}</p>
+            <p className="text-muted-foreground">{points[hover]!.verdict === 'start' ? 'starting point' : points[hover]!.verdict} · {ago(points[hover]!.at)}</p>
+          </div>
+        )}
+      </div>
+      <details>
+        <summary className="text-muted-foreground">Every change, as a table</summary>
+        <table className="mt-1 w-full">
+          <tbody>
+            {done.map(c => (
+              <tr key={c.id} className="border-t border-border align-top">
+                <td className="py-1 pr-2">{c.expectation}</td>
+                <td className="whitespace-nowrap py-1 pr-2 tabular-nums text-muted-foreground">{c.baseline.map(fmt).join(', ')} → {c.samples.map(fmt).join(', ')}</td>
+                <td className="py-1">{c.verdict}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </Card></div>
+  );
+}
+
 function BotPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -201,6 +296,7 @@ function BotPage() {
             <p><b>How you know</b> {bot.measure}</p>
             <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
           </Card>
+          <MeasureHistory checks={measured} />
           {mine.length > 0 && (
             <Card className="space-y-1">
               <p className="text-sm font-medium">Its sessions</p>
@@ -211,16 +307,13 @@ function BotPage() {
               ))}
             </Card>
           )}
-          {measured.length > 0 && (
-            <Card className="space-y-2 text-xs">
-              <p className="text-sm font-medium">Expected and measured</p>
-              {measured.map(c => (
-                <div key={c.id}>
-                  <p>{c.expectation}</p>
-                  <p className="text-muted-foreground">
-                    {c.verdict} · {c.baseline.join(', ')} → {c.samples.join(', ') || 'waiting'} · {ago(c.createdAt)}
-                  </p>
-                </div>
+          {measured.some(c => !c.samples.length) && (
+            <Card className="space-y-1 text-xs">
+              <p className="text-sm font-medium">Waiting to be measured</p>
+              {measured.filter(c => !c.samples.length).map(c => (
+                <p key={c.id}>
+                  {c.expectation} <span className="text-muted-foreground">· from {c.baseline.join(', ')} · {ago(c.createdAt)}</span>
+                </p>
               ))}
             </Card>
           )}

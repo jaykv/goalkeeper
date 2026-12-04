@@ -276,7 +276,7 @@ function Workflows({ workflows, runs }: { workflows: Workflow[]; runs: Run[] }) 
   const ok = recent.filter(r => r.status === 'done').length;
   const ended = recent.filter(r => r.status !== 'running' && r.status !== 'waiting').length;
   return (
-    <Card className="gk-viz space-y-3" data-testid="overview-workflows">
+    <Card className="gk-viz space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="flex-1 text-sm font-medium">Workflows</h2>
         <span className="text-xs text-muted-foreground">
@@ -317,6 +317,43 @@ function Workflows({ workflows, runs }: { workflows: Workflow[]; runs: Run[] }) 
           );
         })}
       </ul>
+    </Card>
+  );
+}
+
+/** What the agents cost, where their runners report it: this week, the week before, and each day. */
+function Spend({ sessions }: { sessions: Session[] }) {
+  const today = startOfDay(Date.now());
+  const cost = (s: Session) => s.usage?.costUsd ?? 0;
+  const tokens = (s: Session) => (s.usage?.inputTokens ?? 0) + (s.usage?.outputTokens ?? 0);
+  const days = Array.from({ length: DAYS }, (_, i) => {
+    const from = today - (DAYS - 1 - i) * DAY;
+    const day = sessions.filter(s => s.updatedAt >= from && s.updatedAt < from + DAY);
+    return { from, cost: day.reduce((n, s) => n + cost(s), 0), tokens: day.reduce((n, s) => n + tokens(s), 0) };
+  });
+  const byCost = days.some(d => d.cost > 0);
+  const value = (d: (typeof days)[number]) => (byCost ? d.cost : d.tokens);
+  const show = (v: number) => (byCost ? `$${v.toFixed(2)}` : `${compact(v)} tokens`);
+  const week = days.slice(-7).reduce((n, d) => n + value(d), 0);
+  const before = days.slice(0, 7).reduce((n, d) => n + value(d), 0);
+  const top = Math.max(...days.map(value), 1e-9);
+  return (
+    <Card className="gk-viz flex flex-wrap items-end gap-x-6 gap-y-2">
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">{byCost ? 'Spent this week' : 'Tokens this week'}</p>
+        <p className="text-2xl font-semibold tabular-nums">{show(week)}</p>
+        <p className="text-xs text-muted-foreground">{before ? `${show(before)} the week before` : 'nothing the week before'}, where agents report it</p>
+      </div>
+      <div className="flex h-12 min-w-40 flex-1 items-end gap-[2px]" role="img" aria-label={`${byCost ? 'Spend' : 'Tokens'} per day, last ${DAYS} days`}>
+        {days.map(d => (
+          <i
+            key={d.from}
+            title={`${new Date(d.from).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${show(value(d))}`}
+            className={`flex-1 rounded-t-[4px] ${value(d) ? 'bg-[var(--s1)]' : 'bg-muted'}`}
+            style={{ height: value(d) ? `${Math.max(8, (value(d) / top) * 100)}%` : '2px', maxWidth: 24 }}
+          />
+        ))}
+      </div>
     </Card>
   );
 }
@@ -407,6 +444,7 @@ function Overview() {
             to="/needs-you"
           />
         </div>
+        {(cost > 0 || tokens > 0) && <Spend sessions={sessions} />}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Activity sessions={sessions} />
           <Recent decisions={decisions} sessions={sessions} />
@@ -421,12 +459,6 @@ function Overview() {
               ))}
             </div>
           </section>
-        )}
-        {(cost > 0 || tokens > 0) && (
-          <p className="text-xs text-muted-foreground">
-            This week: {tokens ? `${compact(tokens)} tokens` : ''}
-            {cost ? ` · $${cost.toFixed(2)}` : ''}, where the agents report it.
-          </p>
         )}
       </div>
     </Page>
