@@ -93,7 +93,12 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         const setup = await repos.prepare(session.repoId, session.workdir);
         if (setup) append(id, { type: 'step', verb: 'Set up', target: setup.command, output: setup.output, at: Date.now() });
       }
-      given = mode.readOnly ? {} : Object.assign({}, ...tools.map(provide => provide(session)));
+      const offered: Record<string, ToolServer> = Object.assign({}, ...tools.map(provide => provide(session)));
+      given = {};
+      for (const [name, server] of Object.entries(offered)) {
+        if (!mode.readOnly || server.harmless) given[name] = server;
+        else await server.close?.();
+      }
       const asked = await hooks.filter(TurnHook, {
         session,
         prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), prompt)].filter(Boolean).join('\n\n'),

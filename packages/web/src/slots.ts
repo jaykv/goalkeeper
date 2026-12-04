@@ -19,6 +19,7 @@ export function collect(active: string[], integrations: Record<string, WebIntegr
     panel: guarded(sorted(list.flatMap(p => p.panel ?? []))),
     sessionTabs: guarded(sorted(list.flatMap(p => p.sessionTabs ?? []))),
     sessionActions: guarded(list.flatMap(p => p.sessionActions ?? [])),
+    chatBlocks: guarded(list.flatMap(p => p.chatBlocks ?? [])),
     composerModes: list.flatMap(p => p.composerModes ?? []),
     composerActions: guarded(list.flatMap(p => p.composerActions ?? [])),
     settings: guarded(sorted(list.flatMap(p => p.settings ?? []))),

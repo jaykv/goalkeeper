@@ -163,7 +163,8 @@ describe('MCP tools for agents', () => {
       await finished(p, id);
     }
     expect(given[0]!.docs).toEqual({ command: 'docs-mcp', args: ['--x'], env: { K: 'v' } });
-    expect(given[1]).toEqual({});
+    // Only what merely shows people things.
+    expect(Object.keys(given[1]!).sort()).toEqual(['artifacts', 'ui']);
     expect(() => parseServers('{"memory":{"command":"x"}}')).toThrow('cannot be');
     await p.kernel.stop();
   });

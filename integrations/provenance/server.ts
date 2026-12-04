@@ -13,7 +13,7 @@ import { openChain, sha, type Entry } from './chain.ts';
 
 const MAX_FIELD = 8000;
 /** What agents are told and bound by: its history matters as much as theirs. */
-const CONFIG = ['principles', 'knowledge', 'bots', 'projects', 'automations', 'plugins'];
+const CONFIG = ['principles', 'knowledge', 'bots', 'projects', 'automations', 'plugins', 'artifacts'];
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);

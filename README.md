@@ -107,6 +107,14 @@ install only what you trust.** Like other tools, they reach only turns that may 
 loader was written against the specification and tested with plugins made for the tests, not with a
 conformance suite.
 
+## Artifacts and panels
+
+- **Artifacts:** agents publish reports and pages (markdown or HTML) that you read in the app and
+  download as one file. The page's own policy allows no scripts and no network, in the app or out.
+- **Generative UI:** agents draw and update panels in the chat from a fixed set of components
+  ([json-render](https://json-render.dev) specs). Nothing they write is run, and a button that would
+  speak for you shows its words and asks first.
+
 ## Principles and governance
 
 **Principles** in the rail holds what your organization believes and is aiming for. It is put at the
@@ -237,6 +245,8 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `provenance` | The tamper-evident record above |
 | `principles` | Organization principles, goals and enforced rules |
 | `agent-plugins` | agent-plugins.org skills and MCP servers |
+| `artifacts` | Documents agents publish for people |
+| `generative-ui` | Live panels in the chat |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |

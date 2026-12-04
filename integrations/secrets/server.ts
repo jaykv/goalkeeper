@@ -1,16 +1,25 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService } from '../sessions/api.ts';
+import { fileToolServer } from '../sessions/file-tools.ts';
 import { StoreService } from '../store/api.ts';
 import { SecretsService, SecretUseHook, type Secret } from './api.ts';
 import { check, parseHostList, scrub, send } from './broker.ts';
 
-const mcp = fileURLToPath(new URL('./mcp.mjs', import.meta.url));
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
-const MAX_REQUESTS = 50;
+
+const TOOLS = [
+  {
+    name: 'secret_request',
+    description: 'Make an HTTP request that needs a credential you are not given. Write {{secret:NAME}} in a header value, for example "Authorization": "Bearer {{secret:API_TOKEN}}". Only the hosts and methods a person allowed will work.',
+    inputSchema: {
+      type: 'object',
+      properties: { url: { type: 'string' }, method: { type: 'string' }, headers: { type: 'object', additionalProperties: { type: 'string' } }, body: { type: 'string' } },
+      required: ['url', 'headers'],
+    },
+  },
+];
 
 const setup: ServerSetup = ctx => {
   const secrets = ctx.use(StoreService).collection<Secret>('secrets', { sealed: true });
@@ -30,48 +39,25 @@ const setup: ServerSetup = ctx => {
       .join('\n')}`;
   });
 
-  async function answer(session: Session, raw: string): Promise<object> {
-    const request = JSON.parse(raw);
+  async function answer(session: Session, request: any): Promise<string> {
     const allowed = check(request, brokered(session));
     const use = { session, names: allowed.names, method: allowed.method, url: `${allowed.url.origin}${allowed.url.pathname}` };
     await ctx.hooks.filter(SecretUseHook, use);
     const reply = await send(request, allowed, secrets.all());
     await ctx.hooks.emit(SecretUseHook, { ...use, status: reply.status });
-    return { text: reply.text };
+    return reply.text;
   }
 
   sessions.addTools((session): Record<string, any> => {
     if (!brokered(session).length) return {};
-    const dir = join(ctx.dataDir, 'broker', session.id);
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    let served = 0;
-    const timer = setInterval(() => {
-      for (const name of readdirSync(dir).filter(n => n.endsWith('.req'))) {
-        const base = join(dir, name.slice(0, -4));
-        const raw = readFileSync(`${base}.req`, 'utf8');
-        rmSync(`${base}.req`);
-        const work = ++served > MAX_REQUESTS ? Promise.reject(new Error('Too many requests in one turn')) : answer(session, raw);
-        void work
-          // An error can quote what was sent, so it is cleaned like any reply.
-          .catch(error => ({ error: scrub(String(error.cause?.message ?? error.message), secrets.all()) }))
-          .then(reply => {
-            writeFileSync(`${base}.tmp`, JSON.stringify(reply));
-            renameSync(`${base}.tmp`, `${base}.res`);
-          })
-          // The turn may have ended and taken the folder with it.
-          .catch(() => {});
-      }
-    }, 50);
     return {
-      secrets: {
-        command: process.execPath,
-        args: [mcp, dir],
-        async close() {
-          clearInterval(timer);
-          rmSync(dir, { recursive: true, force: true });
-        },
-      },
+      secrets: fileToolServer(join(ctx.dataDir, 'broker', session.id), {
+        tools: TOOLS,
+        call: (_name, args) => answer(session, args),
+        maxCalls: 50,
+        // An error can quote what was sent, so it is cleaned like any reply.
+        scrub: message => scrub(message, secrets.all()),
+      }),
     };
   });
 

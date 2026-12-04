@@ -1,0 +1,1 @@
+{ "id": "artifacts", "name": "Artifacts", "description": "Agents make documents you can open and download: reports, briefs and pages, kept with their versions.", "requires": ["store", "sessions"] }

@@ -24,6 +24,8 @@ export interface WebIntegration {
   sessionActions?: { id: string; Component: ComponentType<{ session: Session }> }[];
   /** Buttons in the composer that can add to what you are typing. */
   composerActions?: { id: string; Component: ComponentType<{ insert: (text: string) => void }> }[];
+  /** Drawn at the end of a session's conversation. */
+  chatBlocks?: { id: string; Component: ComponentType<{ sessionId: string }> }[];
   /** Choices in the composer's mode picker. */
   composerModes?: { id: string; label: string }[];
   settings?: { id: string; label: string; order: number; Component: ComponentType }[];

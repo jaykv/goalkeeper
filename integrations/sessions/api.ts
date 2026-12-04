@@ -48,6 +48,8 @@ export interface ToolServer {
   headers?: Record<string, string>;
   /** The tool is no use unless the agent can serve its app on localhost. */
   needsLocalServer?: boolean;
+  /** Touches only what goalkeeper itself shows people, so read-only turns may have it too. */
+  harmless?: boolean;
   /** Called when the turn ends, however it ends. */
   close?(): Promise<void>;
 }

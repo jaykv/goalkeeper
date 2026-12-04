@@ -41,6 +41,7 @@ export default defineConfig({
     provenance: screen('/provenance', 'integrations/provenance/web.tsx', 'see "Intact:"'),
     principles: screen('/principles', 'integrations/principles/web.tsx', 'see "Agents cannot change these"'),
     plugins: screen('/settings/plugins', 'integrations/agent-plugins/web.tsx', 'see "agent-plugins.org format"'),
+    artifacts: screen('/artifacts', 'integrations/artifacts/web.tsx', 'see "Ask an agent for a report"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',

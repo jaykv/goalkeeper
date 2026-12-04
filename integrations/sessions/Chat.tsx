@@ -1,5 +1,5 @@
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
-import { useApi, useSend } from '@goalkeeper/sdk/web';
+import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { MarkdownRenderer } from '@mastra/playground-ui/components/MarkdownRenderer';
 import { LoaderCircle, RotateCcw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -48,6 +48,7 @@ const elapsed = (since: number) => {
 };
 
 export function Chat({ sessionId, placeholder }: { sessionId: string; placeholder: string }) {
+  const { chatBlocks } = useSlots();
   const session = useApi<SessionDetail>(`/sessions/${sessionId}`, {
     // Fast while words are arriving.
     interval: 300,
@@ -85,6 +86,9 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
               <MarkdownRenderer>{session.data.partial.split('```json')[0]!}</MarkdownRenderer>
             </div>
           )}
+          {chatBlocks.map(({ id, Component }) => (
+            <Component key={id} sessionId={sessionId} />
+          ))}
           {working && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <LoaderCircle size={14} className="animate-spin" /> Working for {elapsed(asked)}
