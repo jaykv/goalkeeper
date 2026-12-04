@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Check } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
+import { hiddenFrom } from '../repos/sandbox.ts';
 import { StoreService, type Store } from '../store/api.ts';
 import { ChecksService, type Checks } from './api.ts';
 import { measure as sandboxed, verdict } from './measure.ts';
@@ -21,7 +22,8 @@ export function createChecks(store: Store, measure = sandboxed): Checks {
 }
 
 const setup: ServerSetup = ctx => {
-  const checks = createChecks(ctx.use(StoreService));
+  const hidden = hiddenFrom(ctx.privatePaths);
+  const checks = createChecks(ctx.use(StoreService), (command, workdir) => sandboxed(command, workdir, hidden));
   ctx.provide(ChecksService, checks);
   ctx.route('GET', '/checks', () => checks.list());
 };

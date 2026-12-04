@@ -20,6 +20,13 @@ export interface InboundRequest {
   raw: string;
 }
 
+export interface Vault {
+  seal(text: string): string;
+  isSealed(text: string): boolean;
+  /** Throws if the key is wrong or the text was altered. */
+  open(text: string): string;
+}
+
 export interface InboundReply {
   status?: number;
   body?: unknown;
@@ -61,6 +68,9 @@ export interface IntegrationContext {
   dataDir: string;
   /** One of the variables the manifest declares: as saved in Settings, else from the environment. */
   env(name: string): string | undefined;
+  vault: Vault;
+  /** Folders no agent may read: the server's records and its key. */
+  privatePaths: string[];
   route(method: 'GET' | 'POST' | 'DELETE', path: string, handler: RouteHandler): void;
   /** An address outside the token, at /in/<path>. The handler authenticates every request itself. */
   inbound(path: string, handler: (request: InboundRequest) => InboundReply | Promise<InboundReply>): void;

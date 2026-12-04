@@ -1,5 +1,5 @@
 import type { Verdict } from '@goalkeeper/sdk';
-import { LocalSandbox } from '@mastra/core/workspace';
+import { privateSandbox, type Hidden } from '../repos/sandbox.ts';
 
 export const SAMPLES = 3;
 
@@ -25,13 +25,9 @@ export function verdict(baseline: number[], samples: number[], direction: 'up' |
  * Runs the person's measure command inside Mastra's OS sandbox, because the worktree it runs
  * in holds code an agent wrote.
  */
-export async function measure(command: string, workdir: string): Promise<number[]> {
-  const sandbox = new LocalSandbox({
-    workingDirectory: workdir,
-    isolation: process.platform === 'darwin' ? 'seatbelt' : process.platform === 'linux' ? 'bwrap' : 'none',
-    env: { PATH: process.env.PATH ?? '' },
-  });
-  await sandbox.start();
+export async function measure(command: string, workdir: string, hidden?: Hidden): Promise<number[]> {
+  const sandbox = await privateSandbox({ workingDirectory: workdir, env: { PATH: process.env.PATH ?? '' } }, hidden);
+  await sandbox._start();
   try {
     const results: number[] = [];
     for (let i = 0; i < SAMPLES; i++) {

@@ -1,8 +1,10 @@
 import { Agent } from '@mastra/core/agent';
 import { MCPClient } from '@mastra/mcp';
-import { LocalFilesystem, LocalSandbox, Workspace } from '@mastra/core/workspace';
+import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
 import type { SessionEvent } from '@goalkeeper/sdk';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
+export { isolation } from '../repos/sandbox.ts';
+import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
 import { ProvidersService } from '../providers/api.ts';
 import { SessionsService, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
 
@@ -12,9 +14,6 @@ const KEYS: Record<string, string> = {
   google: 'GOOGLE_GENERATIVE_AI_API_KEY',
   openrouter: 'OPENROUTER_API_KEY',
 };
-
-export const isolation = () => (process.platform === 'darwin' ? 'seatbelt' : process.platform === 'linux' ? 'bwrap' : 'none') as
-  'seatbelt' | 'bwrap' | 'none';
 
 const HISTORY_LIMIT = 40_000;
 
@@ -35,16 +34,12 @@ const mastraHooks = (mods: ToolHooks) => ({
   },
 });
 
-export async function runMastra(request: RunRequest, model: any): Promise<{ usage?: { inputTokens?: number; outputTokens?: number } }> {
+export async function runMastra(request: RunRequest, model: any, hidden?: Hidden): Promise<{ usage?: { inputTokens?: number; outputTokens?: number } }> {
   const { session, readOnly, emit, signal } = request;
   const workspace = new Workspace({
     id: `session-${session.id}`,
     filesystem: new LocalFilesystem({ basePath: session.workdir, readOnly }),
-    sandbox: new LocalSandbox({
-      workingDirectory: session.workdir,
-      isolation: isolation(),
-      env: { PATH: process.env.PATH ?? '', ...request.env },
-    }),
+    sandbox: await privateSandbox({ workingDirectory: session.workdir, env: { PATH: process.env.PATH ?? '', ...request.env } }, hidden),
   });
   await workspace.init();
   const mcp = Object.keys(request.tools).length
@@ -131,7 +126,7 @@ const setup: ServerSetup = ctx => {
       const id = request.session.model ?? models()[0]?.id;
       const model = id && (providers.resolve(id) ?? fromEnv().find(m => m.id === id)?.id);
       if (!model) throw new Error(`The model "${id}" is no longer configured`);
-      return runMastra(request, model);
+      return runMastra(request, model, hiddenFrom(ctx.privatePaths));
     },
   };
   ctx.use(SessionsService).registerRunner(runner);

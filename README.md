@@ -56,7 +56,7 @@ to its origin for review there. A local repository is merged into your checked-o
 
 Each integration's settings can be set under **Settings → Integrations → Configure**, or as
 environment variables of the same name. One that is missing a required setting stays off, and the
-server starts anyway. Saved settings are kept unencrypted in the data folder, which agents are denied.
+server starts anyway. Saved settings are encrypted, and agents cannot read them.
 
 ## Models
 
@@ -149,10 +149,16 @@ Every layer of the app, including each tool call an agent makes, can be hooked f
 - `redact` replaces exact secret values in what goalkeeper keeps. It cannot see a secret that has been
   encoded or split, and it does not change what the model itself has already read.
 
+**Credentials at rest** (secrets, provider keys, integration settings) are encrypted with AES-256-GCM
+by default. Set `GOALKEEPER_SECRET_KEY` to keep the key off the disk; otherwise one is generated in
+`keys/` inside the data folder, which protects a copied `data/` folder but not a copy of everything.
+Losing or changing the key means entering the credentials again.
+
 **What it does not protect against:** a sandboxed agent can still *read* other files your user can
-read. Provider keys and secrets are stored unencrypted (mode 0600), and secrets are handed to
-agents. The Mastra agent has a weaker sandbox than Claude Code: the read denial and host list above
-are not applied to it. The setup command and anything you merge run unsandboxed.
+read, though not goalkeeper's records or key. Secrets are handed to agents. On macOS, another process
+of the same user may be able to see the environment the server was started with. The Mastra agent has
+a weaker sandbox than Claude Code: the host list above is not applied to it. The setup command and
+anything you merge run unsandboxed.
 
 ## Integrations
 

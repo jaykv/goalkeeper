@@ -56,7 +56,7 @@ const listModels = async (provider: Provider): Promise<string[]> =>
   ((await call(provider, '/models')).data ?? []).map((m: { id: string }) => m.id).filter(Boolean);
 
 const setup: ServerSetup = ctx => {
-  const providers = ctx.use(StoreService).collection<Provider>('providers');
+  const providers = ctx.use(StoreService).collection<Provider>('providers', { sealed: true });
   const get = (id: string) => {
     const provider = providers.get(id);
     if (!provider) throw new HttpError(404, 'No such provider');

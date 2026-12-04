@@ -1,4 +1,3 @@
-import { mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -130,10 +129,5 @@ const runner = (private_: string[], exchange: string): AgentRunner => ({
     }),
 });
 
-const records = (dataDir: string) => {
-  mkdirSync(join(dataDir, 'data'), { recursive: true, mode: 0o700 });
-  return realpathSync(join(dataDir, 'data'));
-};
-
-const setup: ServerSetup = ctx => ctx.use(SessionsService).registerRunner(runner([records(ctx.dataDir)], join(ctx.dataDir, 'tool-hooks')));
+const setup: ServerSetup = ctx => ctx.use(SessionsService).registerRunner(runner(ctx.privatePaths, join(ctx.dataDir, 'tool-hooks')));
 export default setup;

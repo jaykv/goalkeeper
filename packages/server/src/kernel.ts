@@ -1,5 +1,5 @@
 /** Loads integrations and wires them together. It has no product features of its own. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ApiHook } from '@goalkeeper/sdk/events';
@@ -7,12 +7,14 @@ import {
   HttpError,
   type InboundReply,
   type InboundRequest,
+  type Vault,
   type IntegrationContext,
   type IntegrationManifest,
   type RouteHandler,
   type ServerSetup,
   type ServiceKey,
 } from '@goalkeeper/sdk/server';
+import { createVault } from './vault.ts';
 import { HookRegistry } from './hooks.ts';
 
 export interface LoadedIntegration {
@@ -75,6 +77,8 @@ export class Kernel {
   private active = new Set<string>();
   private readonly hooks = new HookRegistry();
   private holds: (() => string | undefined)[] = [];
+  private readonly vault: Vault;
+  private readonly privatePaths: string[];
   private inbounds = new Map<string, (request: InboundRequest) => InboundReply | Promise<InboundReply>>();
   /** Secrets taken out of the environment, so that agents and their commands never inherit them. */
   private readonly held = new Map<string, string>();
@@ -86,6 +90,13 @@ export class Kernel {
   ) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     this.statePath = join(dataDir, 'integration-choices.json');
+    const passphrase = process.env.GOALKEEPER_SECRET_KEY || undefined;
+    delete process.env.GOALKEEPER_SECRET_KEY;
+    this.vault = createVault(dataDir, passphrase);
+    this.privatePaths = ['data', 'keys', 'sandbox'].map(name => {
+      mkdirSync(join(dataDir, name), { recursive: true, mode: 0o700 });
+      return realpathSync(join(dataDir, name));
+    });
     for (const { manifest } of integrations) {
       for (const variable of manifest.env ?? []) {
         const value = process.env[variable.name];
@@ -104,12 +115,14 @@ export class Kernel {
   /** Settings saved from the interface, with the server's other records, which agents cannot read. */
   private saved(): Record<string, Record<string, string>> {
     const path = join(this.dataDir, 'data', 'integration-settings.json');
-    return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+    if (!existsSync(path)) return {};
+    const text = readFileSync(path, 'utf8');
+    return JSON.parse(this.vault.isSealed(text) ? this.vault.open(text) : text);
   }
 
   private writeSaved(settings: Record<string, Record<string, string>>) {
     mkdirSync(join(this.dataDir, 'data'), { recursive: true, mode: 0o700 });
-    writeFileSync(join(this.dataDir, 'data', 'integration-settings.json'), JSON.stringify(settings), { mode: 0o600 });
+    writeFileSync(join(this.dataDir, 'data', 'integration-settings.json'), this.vault.seal(JSON.stringify(settings)), { mode: 0o600 });
   }
 
   private environment(name: string) {
@@ -274,6 +287,8 @@ export class Kernel {
       route: (method, path, handler) => {
         this.routes.push({ method, pattern: path.split('/').filter(Boolean), handler });
       },
+      vault: this.vault,
+      privatePaths: this.privatePaths,
       inbound: (path, handler) => {
         const key = path.replace(/^\//, '');
         if (this.inbounds.has(key)) throw new Error(`/in/${key} is already taken`);

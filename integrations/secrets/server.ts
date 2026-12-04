@@ -4,7 +4,7 @@ import { StoreService } from '../store/api.ts';
 import { SecretsService } from './api.ts';
 
 const setup: ServerSetup = ctx => {
-  const secrets = ctx.use(StoreService).collection<{ id: string; value: string }>('secrets');
+  const secrets = ctx.use(StoreService).collection<{ id: string; value: string }>('secrets', { sealed: true });
   ctx.provide(SecretsService, { values: () => secrets.all().map(s => ({ name: s.id, value: s.value })) });
   ctx.use(SessionsService).addEnv(() => Object.fromEntries(secrets.all().map(s => [s.id, s.value])));
   ctx.route('GET', '/secrets', () => secrets.all().map(({ id }) => ({ id })));

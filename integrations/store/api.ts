@@ -18,7 +18,8 @@ export interface Collection<T extends { id: string }> {
 }
 
 export interface Store {
-  collection<T extends { id: string }>(name: string): Collection<T>;
+  /** `sealed` records are encrypted on disk: for anything holding a credential. */
+  collection<T extends { id: string }>(name: string, options?: { sealed?: boolean }): Collection<T>;
 }
 
 export const StoreService = defineService<Store>('store');
