@@ -1,12 +1,11 @@
 import { Agent } from '@mastra/core/agent';
 import { MCPClient } from '@mastra/mcp';
 import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
-import type { SessionEvent } from '@goalkeeper/sdk';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 export { isolation } from '../repos/sandbox.ts';
 import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
 import { ProvidersService } from '../providers/api.ts';
-import { SessionsService, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
+import { SessionsService, transcript, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
 
 const KEYS: Record<string, string> = {
   anthropic: 'ANTHROPIC_API_KEY',
@@ -16,11 +15,6 @@ const KEYS: Record<string, string> = {
 };
 
 const HISTORY_LIMIT = 40_000;
-
-const transcript = (history: SessionEvent[]) =>
-  history
-    .flatMap(e => (e.type === 'user' ? [`Person: ${e.text}`] : e.type === 'text' ? [`You: ${e.text}`] : []))
-    .join('\n\n');
 
 /** Mastra can skip a call or have its input changed in place; it has no way to add feedback. */
 const mastraHooks = (mods: ToolHooks) => ({

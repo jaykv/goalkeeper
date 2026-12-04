@@ -136,6 +136,12 @@ export const CompactionHook = defineHook<never, Session>('turn.compaction');
 
 export const SessionsService = defineService<Sessions>('sessions');
 
+/** The conversation so far, for a runner that keeps none of its own. */
+export const transcript = (history: SessionEvent[]) =>
+  history
+    .flatMap(e => (e.type === 'user' ? [`Person: ${e.text}`] : e.type === 'text' ? [`You: ${e.text}`] : []))
+    .join('\n\n');
+
 /** Everything the agent said in the latest turn. */
 export const lastReply = (events: SessionEvent[]): string => {
   const start = events.findLastIndex(e => e.type === 'user');

@@ -15,6 +15,7 @@
     "vet": "vet"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "^2.12.1",
     "@goalkeeper/sdk": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@mastra/core": "1.87.0",
