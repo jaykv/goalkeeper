@@ -1,7 +1,7 @@
 import { Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
-import type { Note } from './server.ts';
+import type { Note } from './brief.ts';
 
 function Knowledge() {
   const found = useApi<Note[]>('/knowledge');

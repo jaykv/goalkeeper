@@ -166,7 +166,7 @@ const setup: ServerSetup = ctx => {
   sessions.registerMode({ id: 'dream', label: 'Dream', readOnly: true, instructions: DREAM_INSTRUCTIONS });
 
   const adopted = (repoId: string) => skills.all().filter(s => s.repoId === repoId && s.status === 'adopted');
-  sessions.addContext(session => (session.mode === 'dream' ? '' : index(memories.all(), session.repoId, adopted(session.repoId))));
+  sessions.addContext(session => (session.mode === 'dream' ? '' : index(memories.all(), session.repoId, adopted(session.repoId))), 'Learned memory');
 
   // ---- tools for a working agent
   const turns = new Map<string, string>();

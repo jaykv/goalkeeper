@@ -13,7 +13,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   const logs = store.collection<{ id: string; events: SessionEvent[] }>('session-events');
   const runners = new Map<string, AgentRunner>();
   const modes = new Map<string, SessionMode>([['normal', { id: 'normal', label: 'Normal', readOnly: false, instructions: '' }]]);
-  const contexts: ((session: Session) => string)[] = [];
+  const contexts: { provide: (session: Session) => string; label: string }[] = [];
   const envs: ((session: Session) => Record<string, string>)[] = [];
   const tools: ((session: Session) => Record<string, ToolServer>)[] = [];
   const partials = new Map<string, string>();
@@ -102,7 +102,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       const asked = await hooks.filter(TurnHook, {
         session,
         prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), prompt)].filter(Boolean).join('\n\n'),
-        instructions: [mode.instructions, ...contexts.map(provide => provide(session))].filter(Boolean).join('\n\n'),
+        instructions: [mode.instructions, ...contexts.map(c => c.provide(session))].filter(Boolean).join('\n\n'),
         env: Object.assign({}, ...envs.map(provide => provide(session))),
         allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
       });
@@ -227,7 +227,16 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     runners: () => [...runners.values()],
     registerMode: mode => void modes.set(mode.id, mode),
     modes: () => [...modes.values()],
-    addContext: provider => void contexts.push(provider),
+    addContext: (provide, label = 'Other') => void contexts.push({ provide, label }),
+    briefing: session =>
+      contexts.flatMap(({ provide, label }) => {
+        try {
+          const text = provide(session);
+          return text ? [{ label, text }] : [];
+        } catch (error) {
+          return [{ label, text: `(could not be shown: ${(error as Error).message})` }];
+        }
+      }),
     addEnv: provider => void envs.push(provider),
     addTools: provider => void tools.push(provider),
     partial(id) {

@@ -78,7 +78,7 @@ const setup: ServerSetup = ctx => {
     return `# Skills\nWhen one fits the task, read its file first and follow it. Paths inside it are relative to its folder.\n${skills
       .map(s => `- ${s.name}: ${s.description} (${s.path})`)
       .join('\n')}`;
-  });
+  }, 'Agent plugin skills');
   // "!name do this" points the agent at that skill.
   sessions.addExpander((prompt, session) => {
     const match = /^!([a-z0-9-]+)\s*([\s\S]*)$/.exec(prompt);

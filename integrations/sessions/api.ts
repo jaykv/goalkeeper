@@ -106,8 +106,10 @@ export interface Sessions {
   runners(): AgentRunner[];
   modes(): SessionMode[];
   registerMode(mode: SessionMode): void;
-  /** Text added to every session's instructions. */
-  addContext(provider: (session: Session) => string): void;
+  /** Text added to every session's instructions. `label` names it where people see what agents read. */
+  addContext(provider: (session: Session) => string, label?: string): void;
+  /** What each context provider would add for this session, by label, without starting anything. */
+  briefing(session: Session): { label: string; text: string }[];
   addEnv(provider: (session: Session) => Record<string, string>): void;
   addTools(provider: (session: Session) => Record<string, ToolServer>): void;
   /** The reply being written right now. */

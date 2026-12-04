@@ -37,7 +37,7 @@ const setup: ServerSetup = ctx => {
     return `Credentials you can use but not see, with the \`secret_request\` tool:\n${usable
       .map(s => `- {{secret:${s.id}}} → ${s.hosts!.join(', ')} (${(s.methods ?? ['GET']).join(', ')})`)
       .join('\n')}`;
-  });
+  }, 'Credentials');
 
   async function answer(session: Session, request: any): Promise<string> {
     const allowed = check(request, brokered(session));

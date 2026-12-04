@@ -96,8 +96,8 @@ describe('browser use', () => {
     // The scripted runner registers again on reload.
     await go('normal');
     await go('ask');
-    // Read-only turns keep only the tools that merely show people things.
-    const shows = ['artifacts', 'ui'];
+    // Read-only turns keep only the tools that merely show people things or read what they wrote.
+    const shows = ['artifacts', 'knowledge', 'ui'];
     expect(seen.map(t => t.sort())).toEqual([[...shows, 'board', 'memory'].sort(), [...shows, 'board', 'browser', 'memory'].sort(), shows]);
     await p.kernel.stop();
   });

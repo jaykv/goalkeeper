@@ -45,7 +45,7 @@ const setup: ServerSetup = ctx => {
     ]
       .filter(Boolean)
       .join('\n');
-  });
+  }, 'Project');
 
   function draft(body: any, existing?: Project): Project {
     const repoIds: unknown = body.repoIds ?? existing?.repoIds;

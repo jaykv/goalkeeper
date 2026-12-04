@@ -83,6 +83,7 @@ const setup: ServerSetup = ctx => {
   });
   sessions.addContext(session =>
     session.mode === 'normal' ? 'There is a team board (the `board` tools). Read it before starting; post once when you finish something others should know.' : '',
+    'Team board',
   );
 
   ctx.route('GET', '/board', () => all());

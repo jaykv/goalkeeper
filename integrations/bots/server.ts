@@ -24,7 +24,7 @@ const setup: ServerSetup = ctx => {
   ctx.provide(BotsService, bots);
   ctx.after(TurnHook, bots.turnEnded);
   ctx.after(ResolveHook, bots.resolved);
-  sessions.addContext(session => (session.mode === 'lead' ? LEAD_INSTRUCTIONS : ''));
+  sessions.addContext(session => (session.mode === 'lead' ? LEAD_INSTRUCTIONS : ''), 'Bot lead');
   const timer = setInterval(() => bots.tick(), 60_000);
   ctx.onDispose(() => clearInterval(timer));
 

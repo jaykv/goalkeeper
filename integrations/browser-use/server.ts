@@ -54,6 +54,7 @@ const setup: ServerSetup = ctx => {
     session.mode === 'normal'
       ? 'You have a browser (the `browser` tools: open a URL, snapshot to get element refs, act on a ref, screenshot). When a change is visible in a UI, open it and take a screenshot as proof.'
       : '',
+    'Browser',
   );
 
   ctx.route('GET', '/sessions/:id/recordings', ({ params }) => {
