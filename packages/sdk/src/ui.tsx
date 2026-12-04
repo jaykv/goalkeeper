@@ -18,9 +18,17 @@ export const Card = ({ children, className = '' }: { children: ReactNode; classN
   <div className={`rounded-xl border border-border bg-card p-4 ${className}`}>{children}</div>
 );
 
-export const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="py-8 text-center text-sm text-muted-foreground">{children}</p>
-);
+/** What a place looks like with nothing in it yet: what will appear, and how to get there. */
+export const Empty = ({ children, icon, action }: { children: ReactNode; icon?: ReactNode; action?: ReactNode }) =>
+  children === 'Loading…' ? (
+    <p className="py-8 text-center text-sm text-muted-foreground">{children}</p>
+  ) : (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center">
+      {icon && <span className="text-muted-foreground">{icon}</span>}
+      <p className="max-w-md text-sm text-muted-foreground">{children}</p>
+      {action}
+    </div>
+  );
 
 export const Problem = ({ error }: { error: Error | null | undefined }) =>
   error ? (
