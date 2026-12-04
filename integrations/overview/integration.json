@@ -1,0 +1,7 @@
+{
+  "id": "overview",
+  "name": "Overview",
+  "description": "Your agents at a glance: what needs you, what is running, what finished, how your Bots' measures moved and how long decisions wait.",
+  "requires": ["sessions", "needs-you"],
+  "optional": ["bots", "checks", "projects"]
+}

@@ -1,0 +1,365 @@
+/**
+ * One page that says how things stand, for the person using it. Needs you is the only thing that
+ * asks for you; everything else here is to understand what the agents did without reading it all.
+ */
+import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
+import { ago, Card, Page } from '@goalkeeper/sdk/ui';
+import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
+import { ArrowRight, CircleCheck, CircleDot, Inbox, LayoutDashboard, LoaderCircle, Moon, TriangleAlert } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+
+const DAY = 86_400_000;
+const DAYS = 14;
+
+type BotRow = Bot & { status?: string; needsYou?: number };
+
+const startOfDay = (t: number) => {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+const median = (xs: number[]) => {
+  if (!xs.length) return undefined;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+const duration = (ms: number) => {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = minutes / 60;
+  return hours < 48 ? `${hours.toFixed(hours < 10 ? 1 : 0)} h` : `${Math.round(hours / 24)} days`;
+};
+const compact = (n: number) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+
+// The chart roles, light and dark stepped separately (validated reference palette).
+const VIZ = `
+.gk-viz { --s1: #257de0; --crit: #dc3c3d; --good: #0aac23; --grid: #e7e7e7; --axis: #c2c2c2; --surface: var(--card); }
+html.dark .gk-viz { --s1: #338ced; --crit: #dc3c3d; --good: #0aac23; --grid: #303030; --axis: #474747; }
+`;
+
+function Stat({ label, value, note, to }: { label: string; value: ReactNode; note?: ReactNode; to?: string }) {
+  const body = (
+    <Card className={`h-full space-y-1 ${to ? 'transition-colors hover:border-foreground/30' : ''}`}>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-2xl font-semibold tabular-nums">{value}</p>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    </Card>
+  );
+  return to ? <Link to={to}>{body}</Link> : body;
+}
+
+/** The person's one regular stop. Loud when something waits, calm when nothing does. */
+function Hero({ open }: { open: Decision[] }) {
+  const oldest = open.reduce<number | undefined>((min, d) => (min === undefined || d.createdAt < min ? d.createdAt : min), undefined);
+  if (!open.length)
+    return (
+      <Card className="flex items-center gap-3">
+        <CircleCheck className="shrink-0 text-emerald-600 dark:text-emerald-400" size={22} aria-hidden />
+        <div>
+          <p className="font-medium">Nothing needs you</p>
+          <p className="text-sm text-muted-foreground">Your Bots and sessions carry on by themselves. Anything that needs a person will land in Needs you.</p>
+        </div>
+      </Card>
+    );
+  return (
+    <Link to="/needs-you" className="block" data-testid="overview-needs-you">
+      <Card className="flex items-center gap-4 border-foreground/20 transition-colors hover:border-foreground/40">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background">
+          <Inbox size={20} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-medium">
+            {open.length} {open.length === 1 ? 'thing needs' : 'things need'} you
+          </p>
+          <p className="truncate text-sm text-muted-foreground">
+            {open.slice(0, 3).map(d => d.title).join(' · ')}
+            {oldest !== undefined && ` · oldest waiting ${Date.now() - oldest < 60_000 ? 'under a minute' : duration(Date.now() - oldest)}`}
+          </p>
+        </div>
+        <span className="flex items-center gap-1 text-sm font-medium">
+          Decide <ArrowRight size={16} aria-hidden />
+        </span>
+      </Card>
+    </Link>
+  );
+}
+
+/** Sessions that ended each day: finished and failed, stacked, with a tooltip and a table view. */
+function Activity({ sessions }: { sessions: Session[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const [table, setTable] = useState(false);
+  const today = startOfDay(Date.now());
+  const days = Array.from({ length: DAYS }, (_, i) => {
+    const from = today - (DAYS - 1 - i) * DAY;
+    const ended = sessions.filter(s => s.status !== 'working' && s.updatedAt >= from && s.updatedAt < from + DAY);
+    return { from, done: ended.filter(s => s.status !== 'failed').length, failed: ended.filter(s => s.status === 'failed').length };
+  });
+  const top = Math.max(4, ...days.map(d => d.done + d.failed));
+  const step = top <= 4 ? 1 : top <= 10 ? 2 : Math.ceil(top / 4);
+  const max = Math.ceil(top / step) * step;
+  const W = 560, H = 160, L = 28, B = 22, T = 8;
+  const band = (W - L) / DAYS;
+  const bar = Math.min(24, band - 6);
+  const y = (v: number) => T + (H - T - B) * (1 - v / max);
+  const label = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const total = days.reduce((n, d) => n + d.done + d.failed, 0);
+
+  return (
+    <Card className="gk-viz space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 className="flex-1 text-sm font-medium">Sessions that ended, last {DAYS} days</h2>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <i className="size-2.5 rounded-sm" style={{ background: 'var(--s1)' }} /> Finished
+        </span>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <i className="size-2.5 rounded-sm" style={{ background: 'var(--crit)' }} /> Failed
+        </span>
+        <button className="text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setTable(!table)}>
+          {table ? 'Show chart' : 'Show table'}
+        </button>
+      </div>
+      {table ? (
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th className="py-1 text-left font-normal">Day</th>
+              <th className="py-1 text-right font-normal">Finished</th>
+              <th className="py-1 text-right font-normal">Failed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map(d => (
+              <tr key={d.from} className="border-t border-border">
+                <td className="py-1">{label(d.from)}</td>
+                <td className="py-1 text-right tabular-nums">{d.done}</td>
+                <td className="py-1 text-right tabular-nums">{d.failed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="relative">
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${total} sessions ended in the last ${DAYS} days`}>
+            {Array.from({ length: max / step + 1 }, (_, i) => i * step).map(v => (
+              <g key={v}>
+                <line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke={v === 0 ? 'var(--axis)' : 'var(--grid)'} strokeWidth={1} />
+                <text x={L - 6} y={y(v) + 3} textAnchor="end" className="fill-muted-foreground" fontSize={10}>
+                  {v}
+                </text>
+              </g>
+            ))}
+            {days.map((d, i) => {
+              const x = L + i * band + (band - bar) / 2;
+              const doneTop = y(d.done);
+              const failTop = y(d.done + d.failed);
+              const r = 4;
+              // Square at the baseline, 4px round at the data end, a 2px surface gap between segments.
+              const seg = (top: number, bottom: number, roundTop: boolean) => {
+                const h = bottom - top;
+                if (h <= 0) return '';
+                const rr = roundTop ? Math.min(r, h, bar / 2) : 0;
+                return `M${x},${bottom} V${top + rr} Q${x},${top} ${x + rr},${top} H${x + bar - rr} Q${x + bar},${top} ${x + bar},${top + rr} V${bottom} Z`;
+              };
+              const gap = d.failed && d.done ? 2 : 0;
+              return (
+                <g key={d.from} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+                  <rect x={L + i * band} y={T} width={band} height={H - T - B} fill="transparent" />
+                  {hover === i && <rect x={L + i * band + 1} y={T} width={band - 2} height={H - T - B} className="fill-muted" opacity={0.6} />}
+                  <path d={seg(doneTop, y(0), !d.failed)} fill="var(--s1)" />
+                  <path d={seg(failTop, doneTop - gap, true)} fill="var(--crit)" />
+                  {(i % 2 === (DAYS - 1) % 2) && (
+                    <text x={x + bar / 2} y={H - 6} textAnchor="middle" className="fill-muted-foreground" fontSize={10}>
+                      {label(d.from)}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+          {hover !== null && (
+            <div
+              className="pointer-events-none absolute top-0 z-10 rounded-lg border border-border bg-background px-2 py-1 text-xs shadow-md"
+              style={{ left: `${((L + hover * band + band / 2) / W) * 100}%`, transform: 'translateX(-50%)' }}
+            >
+              <p className="font-medium">{label(days[hover]!.from)}</p>
+              <p>Finished {days[hover]!.done}</p>
+              <p>Failed {days[hover]!.failed}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Each measured value over time: the median of the samples after each change. */
+function Trend({ checks }: { checks: Check[] }) {
+  const points = checks
+    .filter(c => c.samples.length)
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map(c => median(c.samples)!);
+  const first = checks.find(c => c.baseline.length);
+  if (first) points.unshift(median(first.baseline)!);
+  if (points.length < 2) return null;
+  const W = 120, H = 32, P = 4;
+  const lo = Math.min(...points), hi = Math.max(...points);
+  const x = (i: number) => P + (i * (W - 2 * P)) / (points.length - 1);
+  const y = (v: number) => (hi === lo ? H / 2 : H - P - ((v - lo) * (H - 2 * P)) / (hi - lo));
+  const d = points.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join(' ');
+  const last = points.length - 1;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Measure went from ${points[0]} to ${points[last]}`}>
+      <path d={d} fill="none" stroke="var(--s1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x(last)} cy={y(points[last]!)} r={4} fill="var(--s1)" stroke="var(--card)" strokeWidth={2} />
+    </svg>
+  );
+}
+
+const BOT_STATUS: Record<string, { Icon: typeof CircleDot; tone: string }> = {
+  Working: { Icon: LoaderCircle, tone: 'text-sky-600 dark:text-sky-400 animate-spin' },
+  'Needs you': { Icon: CircleDot, tone: 'text-amber-600 dark:text-amber-400' },
+  Idle: { Icon: Moon, tone: 'text-muted-foreground' },
+};
+
+function BotCard({ bot, checks }: { bot: BotRow; checks: Check[] }) {
+  const mine = checks.filter(c => c.botId === bot.id);
+  const held = mine.filter(c => c.verdict === 'held').length;
+  const missed = mine.filter(c => c.verdict === 'not-held' || c.verdict === 'noisy').length;
+  const { Icon, tone } = BOT_STATUS[bot.status ?? ''] ?? { Icon: TriangleAlert, tone: 'text-red-600 dark:text-red-400' };
+  return (
+    <Link to={`/bots/${bot.id}`} className="block">
+      <Card className="gk-viz h-full space-y-2 transition-colors hover:border-foreground/30">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-medium">{bot.name}</p>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Icon size={12} className={tone} aria-hidden /> {bot.status ?? 'Unknown'}
+          </span>
+        </div>
+        <p className="line-clamp-2 text-sm text-muted-foreground">{bot.goal}</p>
+        <div className="flex items-end justify-between gap-2">
+          <div className="space-y-0.5 text-xs text-muted-foreground">
+            <p>{bot.intervalMinutes ? `Wakes every ${bot.intervalMinutes >= 60 ? `${Math.round(bot.intervalMinutes / 60)} h` : `${bot.intervalMinutes} min`}` : 'Wakes when asked'}</p>
+            <p>{bot.lastWakeAt ? `Last woke ${ago(bot.lastWakeAt)}` : 'Not woken yet'}</p>
+            <p>{mine.length ? `${held} of ${mine.length} changes held${missed ? `, ${missed} did not` : ''}` : bot.metric ? 'Nothing measured yet' : 'No measure command'}</p>
+          </div>
+          <Trend checks={mine} />
+        </div>
+      </Card>
+    </Link>
+  );
+}
+
+function Recent({ decisions, sessions }: { decisions: Decision[]; sessions: Session[] }) {
+  const items = [
+    ...decisions
+      .filter(d => d.status === 'resolved' && d.resolvedAt)
+      .map(d => ({ at: d.resolvedAt!, icon: <CircleCheck size={14} className="text-emerald-600 dark:text-emerald-400" aria-label="Decided" role="img" />, text: d.title, note: d.resolution ?? 'decided', to: d.sessionId ? `/sessions/${d.sessionId}` : '/needs-you' })),
+    ...sessions
+      .filter(s => s.status === 'failed')
+      .map(s => ({ at: s.updatedAt, icon: <TriangleAlert size={14} className="text-red-600 dark:text-red-400" aria-label="Failed" role="img" />, text: s.title, note: 'failed', to: `/sessions/${s.id}` })),
+    ...sessions
+      .filter(s => s.status === 'complete' && s.hasChanges)
+      .map(s => ({ at: s.updatedAt, icon: <CircleCheck size={14} className="text-sky-600 dark:text-sky-400" aria-label="Finished" role="img" />, text: s.title, note: 'finished with changes', to: `/sessions/${s.id}` })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 8);
+  return (
+    <Card className="space-y-2">
+      <h2 className="text-sm font-medium">Lately</h2>
+      {items.length ? (
+        <ul className="space-y-1">
+          {items.map((item, i) => (
+            <li key={i}>
+              <Link to={item.to} className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-muted">
+                {item.icon}
+                <span className="min-w-0 flex-1 truncate">{item.text}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {item.note} · {ago(item.at)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">Nothing has finished yet.</p>
+      )}
+    </Card>
+  );
+}
+
+function Overview() {
+  const inProject = useInProject();
+  const sessionsQ = useApi<Session[]>('/sessions', { interval: 5000 });
+  const decisionsQ = useApi<Decision[]>('/decisions', { interval: 5000 });
+  const botsQ = useApi<BotRow[]>('/bots', { interval: 5000 });
+  const checksQ = useApi<Check[]>('/checks', { interval: 10000 });
+  const sessions = inProject(sessionsQ.data ?? []);
+  const bots = inProject(botsQ.data ?? []);
+  const mineIds = new Set(sessions.map(s => s.id));
+  const decisions = (decisionsQ.data ?? []).filter(d => !d.sessionId || mineIds.has(d.sessionId));
+  const checks = (checksQ.data ?? []).filter(c => mineIds.has(c.sessionId));
+  const now = Date.now();
+  const week = now - 7 * DAY;
+  const open = decisions.filter(d => d.status === 'open').sort((a, b) => a.createdAt - b.createdAt);
+  const working = sessions.filter(s => s.status === 'working').length;
+  const ended = (from: number, to: number) => sessions.filter(s => s.status !== 'working' && s.updatedAt >= from && s.updatedAt < to).length;
+  const thisWeek = ended(week, now + 1);
+  const lastWeek = ended(week - 7 * DAY, week);
+  const measured = checks.filter(c => c.verdict !== 'pending');
+  const held = measured.filter(c => c.verdict === 'held').length;
+  const waits = decisions.filter(d => d.resolvedAt && d.resolvedAt >= week).map(d => d.resolvedAt! - d.createdAt);
+  const wait = median(waits);
+  const cost = sessions.filter(s => s.updatedAt >= week).reduce((n, s) => n + (s.usage?.costUsd ?? 0), 0);
+  const tokens = sessions.filter(s => s.updatedAt >= week).reduce((n, s) => n + (s.usage?.inputTokens ?? 0) + (s.usage?.outputTokens ?? 0), 0);
+
+  return (
+    <Page title="Overview">
+      <style>{VIZ}</style>
+      <div className="mx-auto max-w-5xl space-y-4" data-testid="overview">
+        <Hero open={open} />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Working now" value={working} note={working ? 'sessions running' : 'nothing running'} />
+          <Stat
+            label="Ended this week"
+            value={thisWeek}
+            note={lastWeek || thisWeek ? `${thisWeek >= lastWeek ? '+' : '−'}${Math.abs(thisWeek - lastWeek)} on the week before` : 'no sessions yet'}
+          />
+          <Stat label="Changes that held" value={measured.length ? `${held}/${measured.length}` : '—'} note={measured.length ? 'beat the measure every run' : 'set a measure on a Bot'} to="/bots" />
+          <Stat
+            label="You take to decide"
+            value={wait !== undefined ? duration(wait) : '—'}
+            note={wait !== undefined ? `median of ${waits.length} this week` : 'nothing decided this week'}
+            to="/needs-you"
+          />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Activity sessions={sessions} />
+          <Recent decisions={decisions} sessions={sessions} />
+        </div>
+        {bots.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="text-sm font-medium">Bots</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {bots.map(b => (
+                <BotCard key={b.id} bot={b} checks={checks} />
+              ))}
+            </div>
+          </section>
+        )}
+        {(cost > 0 || tokens > 0) && (
+          <p className="text-xs text-muted-foreground">
+            This week: {tokens ? `${compact(tokens)} tokens` : ''}
+            {cost ? ` · $${cost.toFixed(2)}` : ''}, where the agents report it.
+          </p>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+export default defineWebIntegration({
+  rail: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/overview', order: 2 }],
+  routes: [{ path: '/overview', element: <Overview /> }],
+});

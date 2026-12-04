@@ -49,6 +49,7 @@ export default defineConfig({
     themes: screen('/themes', 'integrations/themes/web.tsx', 'see "Page width"'),
     helper: screen('/', 'integrations/helper/web.tsx', 'tap helper-open', 'see "I show every change before it happens"'),
     palette: screen('/', 'integrations/command-palette/web.tsx', 'tap palette-open', 'see "Create a Bot"'),
+    overview: screen('/overview', 'integrations/overview/web.tsx', 'see "things need you"', 'see "Sessions that ended"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',
