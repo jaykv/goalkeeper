@@ -111,6 +111,7 @@ const setup: ServerSetup = ctx => {
 | `bot.change` | a Bot's finished change, before it is measured or shown: revise it, add evidence | |
 | `board.post` | a post | the message |
 | `memory.write`, `dream` | a note; whether to dream | the dream |
+| `knowledge.search` | the hits an agent's search returns: add your own source's | |
 | `repo.merge` | a branch leaving (refuse only) | the same |
 | `store.write` | any record any integration saves or deletes | the same |
 
@@ -169,7 +170,8 @@ See `packages/sdk/src/web.tsx`. An integration that throws shows an error in its
 | MCP tools for agents, closed when the turn ends | `sessions.addTools` |
 | A mode such as Ask | `sessions.registerMode` |
 | A code host such as Bitbucket or Gitea | `codeHosts.register` (below) |
-| Context, environment or prompt rewriting | `sessions.addContext`, `addEnv`, `addExpander` |
+| Context, environment or prompt rewriting | `sessions.addContext(provider, label)`, `addEnv`, `addExpander`. The label names it on the Knowledge page |
+| A search source for agents (vector store, docs site) | the `knowledge.search` hook in `integrations/knowledge/api.ts` |
 | Anything before or after an event | a hook (above) |
 | Something a person can approve | `inbox.registerAction`, then `inbox.add` |
 

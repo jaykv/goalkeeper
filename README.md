@@ -207,6 +207,23 @@ write `@Bot Name` and it wakes with your message and answers in the thread. Over
 The shape follows [vercel/board](https://github.com/vercel/board) and
 [talkto](https://github.com/plannotator/talkto); it does not sync with either.
 
+## Knowledge
+
+The **Knowledge** page is what agents know before they start and what they can look up while they
+work, in one place: principles, your notes and playbooks, and what dreams learned.
+
+- A note is either **read by every agent**, in full at the start of each turn it applies to, or
+  **looked up when it matters**: agents see only its title and find it with `knowledge_search` and
+  `knowledge_read`. Long reference notes belong in the second kind; they cost nothing until used.
+- Every agent's notes have a size limit (about 1,500 tokens). A note that does not fit is named
+  rather than dropped, and the page says so.
+- A note can be for everyone, one project or one repository. Playbooks are steps you start with `!name`.
+- Each note shows how often it was read, found or called, and which ones have never reached an agent.
+- **What agents read** shows the exact instructions an agent there starts with, by where they come
+  from and how big each part is. **Try a search** runs the search an agent would.
+- Search is ranked (BM25) over your notes, with no index or service to run. Another search source,
+  such as a vector store or a docs site, joins through the `knowledge.search` hook.
+
 ## Dreams
 
 Agents forget. Dreams is the part that looks back: when a session's context is compacted, after a few
@@ -316,6 +333,7 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - A token saved for gh or glab is handed to those tools only; `git push` uses the server's own git credentials.
 - Session sharing, teams, accounts, billing.
 - The interface polls every second or two.
+- Knowledge search is by words, not meaning: no embeddings are built in. A vector store would be an integration on the `knowledge.search` hook; none is written yet.
 - Hooks are server-side. The interface has slots to add to, but no way to wrap or replace what is there.
 
 ## Tested, and not
@@ -331,6 +349,6 @@ the image builds, starts, signs in, clones a public repository and sandboxes a m
 
 Not yet tried: any agent working inside the container, a real ntfy server, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
-collector, MCP tools listed for a real agent, command hooks with a real agent, a timed wake.
+collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, command hooks with a real agent, a timed wake.
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

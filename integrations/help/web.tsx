@@ -6,7 +6,7 @@ const topics = [
   ['Ask for something', 'Type on the home page. Enter sends, Shift+Enter makes a new line.'],
   ['Give a Bot a goal', 'Say what outcome it owns and how you know. It finds the work itself.'],
   ['Needs you', 'Approvals, choices and reports. Nothing merges until you say so.'],
-  ['Playbooks', 'Save one under Settings → Knowledge, then start a message with !name.'],
+  ['Playbooks', 'Save one on the Knowledge page, then start a message with !name.'],
   ['Integrations', 'Turn features on and off under Settings → Integrations.'],
 ];
 
