@@ -3,6 +3,7 @@
  * asks for you; everything else here is to understand what the agents did without reading it all.
  */
 import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
+import type { Run, Workflow } from '../workflows/api.ts';
 import { ago, Card, Page } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
 import { ArrowRight, CircleCheck, CircleDot, Inbox, LayoutDashboard, LoaderCircle, Moon, TriangleAlert } from 'lucide-react';
@@ -251,6 +252,75 @@ function BotCard({ bot, checks }: { bot: BotRow; checks: Check[] }) {
   );
 }
 
+const RUN: Record<string, { label: string; className: string }> = {
+  done: { label: 'Done', className: 'bg-[var(--s1)]' },
+  failed: { label: 'Failed', className: 'bg-[var(--crit)]' },
+  interrupted: { label: 'Interrupted', className: 'bg-[var(--crit)]' },
+  running: { label: 'Running', className: 'bg-[var(--s1)] opacity-40 animate-pulse' },
+  waiting: { label: 'Waiting for you', className: 'bg-amber-500' },
+  stopped: { label: 'Stopped', className: 'bg-muted-foreground/40' },
+  'turned-down': { label: 'Turned down', className: 'bg-muted-foreground/40' },
+};
+
+const when = (w: Workflow) =>
+  w.trigger.kind === 'manual'
+    ? 'by hand'
+    : w.trigger.kind === 'schedule'
+      ? `every ${w.trigger.everyMinutes >= 60 ? `${Math.round(w.trigger.everyMinutes / 60)} h` : `${w.trigger.everyMinutes} min`}`
+      : `on ${w.trigger.event.replace('.', ' ')}`;
+
+/** Each workflow's last runs as a strip, oldest to newest, so a streak of failures stands out. */
+function Workflows({ workflows, runs }: { workflows: Workflow[]; runs: Run[] }) {
+  const week = Date.now() - 7 * DAY;
+  const recent = runs.filter(r => r.startedAt >= week);
+  const ok = recent.filter(r => r.status === 'done').length;
+  const ended = recent.filter(r => r.status !== 'running' && r.status !== 'waiting').length;
+  return (
+    <Card className="gk-viz space-y-3" data-testid="overview-workflows">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="flex-1 text-sm font-medium">Workflows</h2>
+        <span className="text-xs text-muted-foreground">
+          {recent.length ? `${recent.length} runs this week${ended ? `, ${ok} of ${ended} done` : ''}` : 'no runs this week'}
+        </span>
+        <Link to="/workflows" className="text-xs text-muted-foreground underline-offset-2 hover:underline">
+          All workflows
+        </Link>
+      </div>
+      <ul className="space-y-1">
+        {workflows.map(w => {
+          const mine = runs.filter(r => r.workflowId === w.id).sort((a, b) => a.startedAt - b.startedAt);
+          const last = mine.at(-1);
+          const strip = mine.slice(-12);
+          // A repeat step is hillclimbing: say how many of its rounds were kept.
+          const rounds = last ? Object.values(last.steps).flatMap(step => step.rounds ?? []) : [];
+          const kept = rounds.filter(r => r.kept).length;
+          return (
+            <li key={w.id}>
+              <Link to={`/workflows/${w.id}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-muted">
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-sm ${w.enabled ? '' : 'text-muted-foreground'}`}>{w.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {w.enabled ? when(w) : 'off'}
+                    {last && ` · ${RUN[last.status]?.label.toLowerCase() ?? last.status} ${ago(last.endedAt ?? last.startedAt)}`}
+                    {rounds.length > 0 && ` · climbed ${kept} of ${rounds.length} rounds`}
+                  </span>
+                </span>
+                <span className="flex shrink-0 gap-0.5" role="img" aria-label={strip.length ? `Last ${strip.length} runs: ${strip.map(r => RUN[r.status]?.label ?? r.status).join(', ')}` : 'Not run yet'}>
+                  {strip.length ? (
+                    strip.map(r => <i key={r.id} title={`${RUN[r.status]?.label ?? r.status}, ${ago(r.startedAt)}`} className={`h-4 w-1.5 rounded-sm ${RUN[r.status]?.className ?? 'bg-muted'}`} />)
+                  ) : (
+                    <span className="text-xs text-muted-foreground">not run yet</span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 function Recent({ decisions, sessions }: { decisions: Decision[]; sessions: Session[] }) {
   const items = [
     ...decisions
@@ -295,6 +365,9 @@ function Overview() {
   const decisionsQ = useApi<Decision[]>('/decisions', { interval: 5000 });
   const botsQ = useApi<BotRow[]>('/bots', { interval: 5000 });
   const checksQ = useApi<Check[]>('/checks', { interval: 10000 });
+  const workflowsQ = useApi<Workflow[]>('/workflows', { interval: 10000 });
+  const runsQ = useApi<Run[]>('/workflows/runs?limit=200', { interval: 5000 });
+  const workflows = inProject(workflowsQ.data ?? []);
   const sessions = inProject(sessionsQ.data ?? []);
   const bots = inProject(botsQ.data ?? []);
   const mineIds = new Set(sessions.map(s => s.id));
@@ -338,6 +411,7 @@ function Overview() {
           <Activity sessions={sessions} />
           <Recent decisions={decisions} sessions={sessions} />
         </div>
+        {workflows.length > 0 && <Workflows workflows={workflows} runs={runsQ.data ?? []} />}
         {bots.length > 0 && (
           <section className="space-y-2">
             <h2 className="text-sm font-medium">Bots</h2>
