@@ -102,7 +102,7 @@ export interface Sessions {
   registerMode(mode: SessionMode): void;
   /** Text added to every session's instructions. */
   addContext(provider: (session: Session) => string): void;
-  addEnv(provider: () => Record<string, string>): void;
+  addEnv(provider: (session: Session) => Record<string, string>): void;
   addTools(provider: (session: Session) => Record<string, ToolServer>): void;
   /** The reply being written right now. */
   partial(id: string): string;

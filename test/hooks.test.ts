@@ -119,7 +119,7 @@ describe('a mod', () => {
       emit({ type: 'step', verb: 'Ran', target: 'env', output: `API_KEY=${value}` });
       emit({ type: 'text', text: `The key is ${value}.` });
     });
-    await p.call('POST', '/secrets', { name: 'API_KEY', value });
+    await p.call('POST', '/secrets', { name: 'API_KEY', value, expose: true });
     const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
     const { id } = await p.call('POST', '/sessions', { prompt: 'show me', repoId, runner: 'scripted' });
     const session = await until(async () => {

@@ -117,8 +117,8 @@ describe('a session', () => {
     const { id: repoId } = await call('POST', '/repos', { path: repo });
     await call('POST', '/knowledge', { title: 'Style', body: 'Use tabs' });
     await call('POST', '/knowledge', { kind: 'playbook', title: 'fix', body: 'Reproduce first.' });
-    await call('POST', '/secrets', { name: 'API_KEY', value: 'hunter2' });
-    await expect(call('POST', '/secrets', { name: 'PATH', value: 'x' })).rejects.toThrow('UPPER_CASE');
+    await call('POST', '/secrets', { name: 'API_KEY', value: 'hunter2', expose: true });
+    await expect(call('POST', '/secrets', { name: 'PATH', value: 'x', expose: true })).rejects.toThrow('UPPER_CASE');
     await call('POST', '/sessions', { prompt: '!fix the bug', repoId, runner: 'scripted' });
     await until(async () => seen);
     expect(seen.prompt).toBe('Reproduce first.\n\nthe bug');

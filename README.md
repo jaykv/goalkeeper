@@ -88,6 +88,15 @@ and merged into its own repository. Agents can read the project's other reposito
 their own copy. Changes across repositories are separate approvals, not one atomic merge. Dream
 memory is still kept per repository.
 
+## Secrets an agent can use but not see
+
+Give a secret the hosts it may go to. Agents are told its name, and call `secret_request` with
+`{{secret:NAME}}` in a header; goalkeeper makes the request and removes the value from the reply.
+Only https (or this machine), only the methods you tick (GET by default), headers only, and
+redirects are not followed. You can instead hand a value to agents, who can then read it. You are
+trusting the allowed host: one that echoes a credential in another encoding would leak it. The tool
+is given only to turns that may change things.
+
 ## Plan first, MCP, telemetry, hooks
 
 - **Plan first:** pick it under the composer. The agent changes nothing; its plan waits in Needs you,

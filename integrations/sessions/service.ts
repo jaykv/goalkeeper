@@ -14,7 +14,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   const runners = new Map<string, AgentRunner>();
   const modes = new Map<string, SessionMode>([['normal', { id: 'normal', label: 'Normal', readOnly: false, instructions: '' }]]);
   const contexts: ((session: Session) => string)[] = [];
-  const envs: (() => Record<string, string>)[] = [];
+  const envs: ((session: Session) => Record<string, string>)[] = [];
   const tools: ((session: Session) => Record<string, ToolServer>)[] = [];
   const partials = new Map<string, string>();
   const expanders: ((prompt: string, session: Session) => string)[] = [];
@@ -97,7 +97,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         session,
         prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), prompt)].filter(Boolean).join('\n\n'),
         instructions: [mode.instructions, ...contexts.map(provide => provide(session))].filter(Boolean).join('\n\n'),
-        env: Object.assign({}, ...envs.map(provide => provide())),
+        env: Object.assign({}, ...envs.map(provide => provide(session))),
         allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
       });
       const result = await runner.run({

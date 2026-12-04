@@ -1,7 +1,7 @@
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService, type ToolServer } from '../sessions/api.ts';
 
-const RESERVED = ['board', 'memory', 'browser'];
+const RESERVED = ['board', 'memory', 'browser', 'secrets'];
 
 export function parseServers(text: string): Record<string, ToolServer> {
   const listed = JSON.parse(text) as Record<string, ToolServer>;
