@@ -1,0 +1,1 @@
+{ "id": "command-palette", "name": "Command palette", "description": "Press Ctrl+K (⌘K on a Mac) to go anywhere, open a Bot or session, or switch light and dark.", "requires": ["sessions"] }

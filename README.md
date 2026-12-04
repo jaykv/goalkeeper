@@ -293,6 +293,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
+| `command-palette` | Ctrl+K (⌘K) to go to any page, Bot, session or decision, start work, or switch light and dark |
 | `integrations-manager` | Settings and this list |
 
 Writing one: [docs/integrations.md](docs/integrations.md).

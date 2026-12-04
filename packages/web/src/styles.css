@@ -27,7 +27,7 @@ html.dark {
 }
 
 /* A visible ring for keyboard users only. */
-:where(a, button, select, input, textarea, summary, [role='tab'], [tabindex]):focus-visible {
+:where(a, button, select, summary, [role='tab'], [tabindex]:not([cmdk-input])):focus-visible {
   outline: 2px solid color-mix(in oklab, var(--foreground) 55%, transparent);
   outline-offset: 2px;
 }
