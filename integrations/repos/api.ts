@@ -12,6 +12,8 @@ export interface Repo {
   setupCommand?: string;
   /** The only hosts an agent's commands may reach, such as a package registry. Empty: none. */
   allowedHosts?: string[];
+  /** Goalkeeper's own, not one of yours. */
+  hidden?: boolean;
 }
 
 export interface Copy {
@@ -23,6 +25,8 @@ export interface Copy {
 export interface Repos {
   list(): Repo[];
   get(id: string): Repo;
+  /** An empty repository of the app's own, for sessions that are about the app rather than code. */
+  scratch(): Repo;
   /**
    * A session's own clone on its own branch. Not a worktree: a worktree shares your refs, so an
    * agent could move your branches without asking.

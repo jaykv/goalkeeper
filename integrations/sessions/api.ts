@@ -88,6 +88,7 @@ export interface NewSession {
   shown?: string;
   botId?: string;
   parentId?: string;
+  hidden?: boolean;
 }
 
 export interface Sessions {

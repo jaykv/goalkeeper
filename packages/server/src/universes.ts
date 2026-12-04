@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { HttpError, type InboundRequest, type UniverseHost, type UniverseInfo } from '@goalkeeper/sdk/server';
+import { HttpError, type App, type InboundRequest, type UniverseHost, type UniverseInfo } from '@goalkeeper/sdk/server';
 import { discoverIntegrations, Kernel, takeEnvironment, type Environment, type LoadedIntegration } from './kernel.ts';
 import { createVault } from './vault.ts';
 
@@ -160,6 +160,13 @@ export class Universes implements UniverseHost {
   manifests() {
     return this.kernel.manifests();
   }
+
+  readonly app: App = {
+    request: (method, path, body) => this.kernel.app.request(method, path, body),
+    integrations: () => this.kernel.app.integrations(),
+    setEnabled: (id, enabled) => this.kernel.setEnabled(id, enabled),
+    configure: (id, values) => this.kernel.configure(id, values),
+  };
 
   // The server's front: whatever the current universe is.
   catalogue = async () => (await this.ready, this.kernel.list());

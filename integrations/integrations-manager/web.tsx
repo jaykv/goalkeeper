@@ -16,6 +16,7 @@ interface Info {
   hasWeb: boolean;
   env: { name: string; description: string; required?: boolean; secret?: boolean; type?: string; set?: 'saved' | 'environment'; value?: string }[];
   missing: string[];
+  failed?: string;
   hooks: string[];
   incidents: { hook: string; kind: string; message: string; at: number }[];
 }
@@ -94,6 +95,7 @@ function Integrations() {
                 Lately {p.incidents.at(-1)!.kind} at {p.incidents.at(-1)!.hook}: {p.incidents.at(-1)!.message}
               </p>
             )}
+            {p.failed && <p className="break-words text-xs text-red-700 dark:text-red-400">Did not start: {p.failed}</p>}
             {p.missing.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-400">Not configured: set {p.missing.join(', ')}.</p>}
             {p.env.length > 0 && (
               <button className="text-xs underline" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? '' : p.id)}>

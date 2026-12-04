@@ -14,6 +14,7 @@ import {
   type ServerSetup,
   type ServiceKey,
   type UniverseHost,
+  type App,
 } from '@goalkeeper/sdk/server';
 import { createVault } from './vault.ts';
 import { HookRegistry } from './hooks.ts';
@@ -23,6 +24,8 @@ export interface LoadedIntegration {
   dir: string;
   setup?: ServerSetup;
   hasWeb: boolean;
+  /** Written for this universe rather than shipped: its failure must not take the app with it. */
+  own?: boolean;
 }
 
 /** What was in the server's own environment, taken out so that agents never inherit it. */
@@ -72,6 +75,7 @@ export async function discoverIntegrations(roots: string[], { lazy = false } = {
         dir,
         setup: !server ? undefined : lazy ? async ctx => (await load(server))(ctx) : await load(server),
         hasWeb: existsSync(join(dir, 'web.tsx')),
+        own: lazy,
       });
     }
   }
@@ -108,6 +112,7 @@ export class Kernel {
   private services = new Map<string, unknown>();
   private disposers: (() => void | Promise<void>)[] = [];
   private active = new Set<string>();
+  private failed = new Map<string, string>();
   private readonly hooks = new HookRegistry();
   private holds: (() => string | undefined)[] = [];
   private readonly vault: Vault;
@@ -140,6 +145,16 @@ export class Kernel {
   manifests() {
     return this.integrations.map(i => i.manifest);
   }
+
+  readonly app: App = {
+    request: (method, path, body) => {
+      const url = new URL(path, 'http://goalkeeper');
+      return this.handle(method, url.pathname, Object.fromEntries(url.searchParams), body);
+    },
+    integrations: () => this.list(),
+    setEnabled: (id, enabled) => this.setEnabled(id, enabled),
+    configure: (id, values) => this.configure(id, values),
+  };
 
   /** Your choices, kept apart from each integration's own default. */
   private choices(): Record<string, boolean> {
@@ -227,7 +242,14 @@ export class Kernel {
     for (const integration of loadOrder(this.integrations)) {
       const { id, requires = [] } = integration.manifest;
       if (!this.isEnabled(integration.manifest, choices) || this.missing(integration.manifest).length || requires.some(dependency => !this.active.has(dependency))) continue;
-      await integration.setup?.(this.context(integration));
+      try {
+        await integration.setup?.(this.context(integration));
+      } catch (error) {
+        if (!integration.own) throw error;
+        console.error(`Integration "${id}" did not start:`, error);
+        this.failed.set(id, error instanceof Error ? error.message : String(error));
+        continue;
+      }
       this.active.add(id);
     }
   }
@@ -241,6 +263,7 @@ export class Kernel {
     this.inbounds.clear();
     this.hooks.clear();
     this.active.clear();
+    this.failed.clear();
   }
 
   list() {
@@ -267,6 +290,7 @@ export class Kernel {
       hasServer: !!setup,
       hooks: this.hooks.of(manifest.id),
       incidents: this.hooks.incidentsOf(manifest.id).slice(-5),
+      failed: this.failed.get(manifest.id),
     }));
   }
 
@@ -353,6 +377,7 @@ export class Kernel {
       after: (hook, handler, options) => this.hooks.after(manifest.id, hook, handler, options),
       hooks: this.hooks,
       universes: this.universes,
+      app: this.universes?.app ?? this.app,
     };
   }
 }

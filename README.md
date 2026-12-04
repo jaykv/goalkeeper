@@ -133,6 +133,13 @@ the light or dark choice kept by the browser, and anything signed in outside goa
 `claude` or `gh` CLI. An integration declares what of its records travels with `portable` in its
 `integration.json`.
 
+## Keeper, the helper
+
+The mascot in the corner. Ask it how something works or to set it up; it reads the app and proposes
+changes, and nothing happens until you press **Apply**. It cannot ask to enter credentials, approve
+or merge work, or bring in a universe. It can draft a new integration, which arrives switched off for
+you to read. Not yet tried with a real model; the integration-writing path has no test.
+
 ## Themes and layouts
 
 **Themes and layouts** in the rail: colours for light and dark, type, corners, spacing and page

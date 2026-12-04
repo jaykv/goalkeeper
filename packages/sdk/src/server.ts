@@ -65,7 +65,16 @@ export interface UniverseInfo {
 }
 
 /** The server's own handle on universes; only the `universes` integration needs it. */
+export interface App {
+  request(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<unknown>;
+  integrations(): { id: string; name: string; description: string; enabled: boolean; active: boolean; missing: string[]; env: { name: string; description: string; secret?: boolean; value?: string }[] }[];
+  setEnabled(id: string, enabled: boolean): Promise<void>;
+  configure(id: string, values: Record<string, unknown>): Promise<void>;
+}
+
 export interface UniverseHost {
+  /** Reaches whichever universe is running, even after a restart. */
+  app: App;
   list(): UniverseInfo[];
   dir(id: string): string;
   vault(id: string): Vault;
@@ -138,6 +147,11 @@ export interface IntegrationContext {
   after<A>(hook: Hook<any, A>, handler: After<A>, options?: HookOptions): void;
   /** For raising your own events. */
   hooks: Hooks;
+  /**
+   * The app as a person uses it. Whatever is done through here is done as them, so only do on their
+   * word what they have seen.
+   */
+  app: App;
   /** Absent where there is only the one setup, as in tests. */
   universes?: UniverseHost;
 }

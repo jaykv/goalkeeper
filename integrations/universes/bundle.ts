@@ -68,6 +68,8 @@ export function exportBundle(host: UniverseHost, id: string, { name, description
     if (part.learned === true && !learned) continue;
     const kept: Record<string, any>[] = [];
     for (const original of readSealed<Record<string, any>[]>(join(dir, 'data', `${collection}.json`), vault, [])) {
+      // The app's own, remade wherever it is needed.
+      if (original.hidden) continue;
       const record = { ...original };
       for (const field of part.omit ?? []) delete record[field];
       if (part.learned && part.learned !== true && !learned) Object.assign(record, part.learned);

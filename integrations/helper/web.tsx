@@ -1,0 +1,125 @@
+import type { Session } from '@goalkeeper/sdk';
+import { Button, Card, Problem } from '@goalkeeper/sdk/ui';
+import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
+import { useLayout } from '@goalkeeper/sdk/layout';
+import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Chat } from '../sessions/Chat.tsx';
+import { Composer } from '../sessions/Composer.tsx';
+import { Mascot } from './Mascot.tsx';
+import type { Proposal } from './server.ts';
+
+function ProposalCard({ proposal }: { proposal: Proposal }) {
+  const answer = useSend<boolean>(apply => [`/helper/proposals/${proposal.id}`, 'POST', { apply }]);
+  return (
+    <Card className="space-y-2" >
+      <p className="text-sm font-medium">{proposal.summary}</p>
+      <ul className="space-y-2">
+        {proposal.changes.map((change, i) => (
+          <li key={i} className="text-sm">
+            {change.does}
+            <span className="block text-xs text-muted-foreground">{change.why}</span>
+            <details className="text-xs">
+              <summary className="cursor-pointer text-muted-foreground">Exactly what</summary>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-background p-2">
+                {change.kind === 'new-integration' ? change.server : JSON.stringify(change.kind === 'call' ? { [`${change.method} ${change.path}`]: change.body } : { ...change, does: undefined, why: undefined }, null, 2)}
+              </pre>
+            </details>
+          </li>
+        ))}
+      </ul>
+      {proposal.status === 'open' ? (
+        <div className="flex gap-2">
+          <Button size="sm" variant="primary" disabled={answer.isPending} onClick={() => answer.mutate(true)}>
+            Apply
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => answer.mutate(false)}>
+            No thanks
+          </Button>
+        </div>
+      ) : (
+        <div className="text-xs text-muted-foreground">
+          {proposal.status === 'dismissed' ? 'Not applied.' : proposal.results?.map((r, i) => <p key={i}>{r}</p>)}
+        </div>
+      )}
+      <Problem error={answer.error} />
+    </Card>
+  );
+}
+
+function Proposals({ sessionId }: { sessionId: string }) {
+  const proposals = useApi<Proposal[]>(`/helper/proposals?session=${sessionId}`, { interval: 1000 });
+  return (
+    <>
+      {proposals.data?.map(p => (
+        <ProposalCard key={p.id} proposal={p} />
+      ))}
+    </>
+  );
+}
+
+function Helper() {
+  const { helper: side } = useLayout();
+  const [open, setOpen] = useState(false);
+  const current = useApi<{ sessionId: string | null }>('/helper', { interval: open ? 2000 : 6000 });
+  const sessionId = current.data?.sessionId ?? '';
+  const session = useApi<Session>(`/sessions/${sessionId}`, { enabled: !!sessionId, interval: 2000 });
+  const waiting = useApi<Proposal[]>(`/helper/proposals?session=${sessionId}`, { enabled: !!sessionId });
+  const send = useSend<string>(text => ['/helper/messages', 'POST', { text }]);
+  const reset = useSend<void>(() => ['/helper/reset']);
+  // Tells bars along the bottom right to leave the mascot its corner.
+  useEffect(() => {
+    if (side === 'right') document.documentElement.style.setProperty('--corner-space', '4.5rem');
+    return () => void document.documentElement.style.removeProperty('--corner-space');
+  }, [side]);
+  if (side === 'hidden') return null;
+  const corner = side === 'left' ? 'left-3' : 'right-3';
+  const mood = waiting.data?.some(p => p.status === 'open') ? 'waiting' : session.data?.status === 'working' ? 'thinking' : 'idle';
+
+  if (!open) {
+    return (
+      <button className={`fixed bottom-3 z-40 ${corner} rounded-full drop-shadow-md`} onClick={() => setOpen(true)} aria-label="Ask Keeper" title="Ask Keeper" data-testid="helper-open">
+        <Mascot mood={mood} />
+      </button>
+    );
+  }
+  return (
+    <section
+      aria-label="Keeper"
+      className={`fixed bottom-3 z-40 ${corner} flex h-[min(36rem,calc(100%-1.5rem))] w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-xl`}
+    >
+      <header className="flex items-center gap-2 border-b border-border px-3 py-1">
+        <Mascot mood={mood} size={32} />
+        <h2 className="flex-1 text-sm font-medium">Keeper</h2>
+        {sessionId && (
+          <Button size="sm" variant="ghost" onClick={() => reset.mutate()}>
+            New chat
+          </Button>
+        )}
+        <button className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-card" onClick={() => setOpen(false)} aria-label="Close Keeper">
+          <X size={16} />
+        </button>
+      </header>
+      {sessionId ? (
+        <Chat key={sessionId} sessionId={sessionId} placeholder="Ask Keeper" />
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3">
+          <div className="space-y-2 text-sm text-muted-foreground">
+            <p>Hello. Ask me how something works, or to set it up for you. I show every change before it happens.</p>
+            {['What can you do here?', 'Make a calmer dark theme', 'Create a Bot that watches our tests', 'Build me a workflow for a weekly report'].map(idea => (
+              <Button key={idea} size="sm" onClick={() => send.mutate(idea)}>
+                {idea}
+              </Button>
+            ))}
+          </div>
+          <Composer placeholder="Ask Keeper" error={send.error} onSend={(text, _mode, done) => send.mutate(text, { onSuccess: done })} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default defineWebIntegration({
+  overlays: [{ id: 'helper', Component: Helper }],
+  chatBlocks: [{ id: 'helper', Component: Proposals }],
+});

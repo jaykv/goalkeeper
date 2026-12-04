@@ -10,7 +10,7 @@ const setup: ServerSetup = ctx => {
   ctx.onDispose(() => sessions.shutdown());
   ctx.holdReload(() => (sessions.list().some(s => s.status === 'working') ? 'Wait for the running sessions to finish' : undefined));
 
-  ctx.route('GET', '/sessions', () => sessions.list());
+  ctx.route('GET', '/sessions', () => sessions.list().filter(s => !s.hidden));
   ctx.route('GET', '/sessions/:id', ({ params }) => ({
     ...sessions.get(params.id!),
     events: sessions.events(params.id!),

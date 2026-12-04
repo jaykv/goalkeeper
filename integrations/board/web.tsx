@@ -48,6 +48,8 @@ function Write({ channel, re, placeholder }: { channel: string; re?: string; pla
   return (
     <form
       className="space-y-1 p-3"
+      // Room for whatever waits in the corner.
+      style={{ paddingRight: 'var(--corner-space, 0.75rem)' }}
       onSubmit={e => {
         e.preventDefault();
         if (text.trim()) send.mutate(undefined, { onSuccess: () => setText('') });

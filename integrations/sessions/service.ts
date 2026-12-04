@@ -210,6 +210,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         updatedAt: now,
         botId: input.botId,
         parentId: input.parentId,
+        hidden: input.hidden,
         ...repos.createCopy(input.repoId, id),
       });
       const session = start(id, input.prompt, input.shown, input.person);

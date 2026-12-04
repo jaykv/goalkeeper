@@ -1,6 +1,6 @@
 import { exec } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import { HttpError } from '@goalkeeper/sdk/server';
@@ -55,8 +55,17 @@ export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
   };
 
   return {
-    list: () => repos.all(),
+    list: () => repos.all().filter(r => !r.hidden),
     get,
+    scratch() {
+      const path = join(dataDir, 'scratch');
+      if (!existsSync(join(path, '.git'))) {
+        mkdirSync(path, { recursive: true });
+        git(path, 'init', '--quiet', '-b', 'main');
+        git(path, '-c', 'user.name=goalkeeper', '-c', 'user.email=goalkeeper@localhost', 'commit', '--quiet', '--allow-empty', '-m', 'start');
+      }
+      return repos.put({ id: 'scratch', name: 'goalkeeper', path, hidden: true });
+    },
     add(path: string, previewUrl?: string, setupCommand?: string, allowedHosts: string[] = []): Repo {
       let top: string;
       try {
@@ -69,7 +78,7 @@ export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
       return repos.put({ id: known?.id ?? randomUUID(), name: basename(top), path: top, previewUrl, setupCommand, allowedHosts });
     },
     clone(url: string, setupCommand?: string, allowedHosts: string[] = []): Repo {
-      const known = repos.all().find(r => r.url === url);
+      const known = repos.all().find(r => r.url === url && !r.hidden);
       if (known) return repos.put({ ...known, setupCommand, allowedHosts });
       const name = parseRemote(url);
       const root = join(dataDir, 'repos');

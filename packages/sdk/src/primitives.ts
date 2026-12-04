@@ -38,6 +38,8 @@ export interface Session {
   model?: string;
   botId?: string;
   parentId?: string;
+  /** Part of the app itself rather than your work: left out of lists. */
+  hidden?: boolean;
   /** What the last turn used, where the runner says. */
   usage?: Usage;
   /** The runner's own conversation id, so a follow-up keeps its context. */

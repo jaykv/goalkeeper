@@ -48,7 +48,7 @@ const setup: ServerSetup = ctx => {
       if (args.mode && args.mode !== 'normal' && !mode) throw new HttpError(400, `No mode "${args.mode}"`);
       return brief(sessions.create({ repoId: repo.id, prompt: need('prompt'), mode }).id);
     }
-    if (name === 'list_sessions') return sessions.list().slice(0, 30).map(s => brief(s.id));
+    if (name === 'list_sessions') return sessions.list().filter(s => !s.hidden).slice(0, 30).map(s => brief(s.id));
     if (name === 'get_session') return { ...brief(need('id')), reply: lastReply(sessions.events(args.id!)).slice(0, 6000) };
     if (name === 'send_message') return brief(sessions.send(need('id'), need('text')).id);
     if (name === 'list_needs_you') {

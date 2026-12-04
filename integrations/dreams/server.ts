@@ -207,7 +207,7 @@ const setup: ServerSetup = ctx => {
 
   // ---- when to dream
   ctx.after(CompactionHook, session => {
-    if (settings().onCompaction && session.mode !== 'dream') automatically(session.repoId, 'compaction', session);
+    if (settings().onCompaction && session.mode !== 'dream' && !session.hidden) automatically(session.repoId, 'compaction', session);
   });
   ctx.after(TurnHook, session => {
     if (session.mode === 'dream') {
