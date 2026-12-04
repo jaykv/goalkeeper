@@ -1,0 +1,90 @@
+/** The product's primitives. Plugins implement them; the kernel knows none of them. */
+
+export type SessionStatus = 'working' | 'waiting' | 'complete' | 'failed';
+
+/** One conversation with an agent, working in its own clone of a repository. */
+export interface Session {
+  id: string;
+  title: string;
+  repoId: string;
+  runner: string;
+  mode: string;
+  status: SessionStatus;
+  /** What the agent is doing right now, shown under the title. */
+  activity: string;
+  createdAt: number;
+  updatedAt: number;
+  workdir: string;
+  branch: string;
+  baseSha: string;
+  /** The branch differs from where it started, so there is something to review or merge. */
+  hasChanges?: boolean;
+  botId?: string;
+  parentId?: string;
+  /** The runner's own conversation id, so a follow-up keeps its context. */
+  resumeId?: string;
+}
+
+export type SessionEvent =
+  | { type: 'user'; text: string; at: number }
+  | { type: 'text'; text: string; at: number }
+  | { type: 'step'; verb: string; target: string; output?: string; at: number }
+  | { type: 'error'; text: string; at: number };
+
+/** A standing owner of an outcome. It is given a goal, not a backlog. */
+export interface Bot {
+  id: string;
+  name: string;
+  repoId: string;
+  runner: string;
+  goal: string;
+  /** How you know the goal is being met, in words. */
+  measure: string;
+  /** A command a person wrote that prints a number. Only people set it, never an agent. */
+  metric?: { command: string; direction: 'up' | 'down' };
+  may: string;
+  askFirst: string;
+  /** Minutes between wake-ups; 0 means only when asked. */
+  intervalMinutes: number;
+  /** What it tried and what was turned down, so it does not repeat itself. */
+  memory: string[];
+  leadSessionId?: string;
+  lastWakeAt?: number;
+  createdAt: number;
+}
+
+export type DecisionKind = 'approve' | 'choose' | 'read';
+
+/** Something only a person can settle: the whole of the "Needs you" inbox. */
+export interface Decision {
+  id: string;
+  kind: DecisionKind;
+  title: string;
+  detail: string;
+  botId?: string;
+  sessionId?: string;
+  options?: { id: string; label: string; recommended?: boolean }[];
+  evidence: { label: string; value: string }[];
+  /** What happens on approval, run by whichever plugin registered the type. */
+  action?: { type: string; payload: Record<string, string> };
+  status: 'open' | 'resolved';
+  resolution?: string;
+  createdAt: number;
+  resolvedAt?: number;
+}
+
+export type Verdict = 'pending' | 'held' | 'noisy' | 'not-held';
+
+/** What a change was expected to improve, recorded before the work, measured after. */
+export interface Check {
+  id: string;
+  sessionId: string;
+  botId?: string;
+  expectation: string;
+  command: string;
+  direction: 'up' | 'down';
+  baseline: number[];
+  samples: number[];
+  verdict: Verdict;
+  createdAt: number;
+}

@@ -1,0 +1,1 @@
+{"id": "sessions", "name": "Sessions", "description": "Chat with an agent working in its own clone.", "requires": ["store", "repos"]}

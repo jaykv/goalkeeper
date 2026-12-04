@@ -1,0 +1,1 @@
+{ "id": "runner-mastra", "name": "Mastra runner", "description": "Runs sessions with a Mastra agent and workspace, on your own model key.", "requires": ["sessions"] }

@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { parsePlan } from '../plugins/bots/plan.ts';
+import { measure, verdict } from '../plugins/checks/measure.ts';
+import { createParser } from '../plugins/runner-claude-code/parse.ts';
+import { splitPages } from '../plugins/wiki/server.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmp } from './helpers.ts';
+
+describe('checks', () => {
+  it('hold only when every run beats every earlier run', () => {
+    expect(verdict([1, 1, 1], [2, 2, 2], 'up')).toBe('held');
+    expect(verdict([5, 6, 5], [4, 4, 4], 'down')).toBe('held');
+    expect(verdict([1, 3, 2], [4, 2, 5], 'up')).toBe('noisy');
+    expect(verdict([2, 2, 2], [2, 2, 2], 'up')).toBe('not-held');
+    expect(verdict([2], [3], 'up')).toBe('pending');
+  });
+
+  it('measure inside a sandbox that cannot write outside the copy', async () => {
+    const work = tmp();
+    const outside = join(process.env.HOME!, `.goalkeeper-test-${process.pid}`);
+    expect(await measure('echo "took 42"', work)).toEqual([42, 42, 42]);
+    await expect(measure(`echo x > ${outside} && echo 1`, work)).rejects.toThrow('measure failed');
+    expect(existsSync(outside)).toBe(false);
+  });
+});
+
+describe('a Bot plan', () => {
+  it('is the last json block, capped at three delegations', () => {
+    const item = { title: 't', task: 't', expectation: 'e' };
+    const plan = parsePlan('```json\n{}\n```\n```json\n' + JSON.stringify({ delegate: [item, item, item, item] }) + '\n```');
+    expect(plan.delegate).toHaveLength(3);
+    expect(() => parsePlan('no plan')).toThrow('without a plan');
+    expect(() => parsePlan('```json\n{"delegate":[{"title":"x"}]}\n```')).toThrow();
+  });
+});
+
+describe('Claude Code output', () => {
+  it('becomes text and steps', () => {
+    const events: any[] = [];
+    const parser = createParser('/w', e => events.push(e));
+    parser.line('{"type":"system","subtype":"init","session_id":"abc"}');
+    parser.line('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Read","input":{"file_path":"/w/a.ts"}}]}}');
+    parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"1","content":"body"}]}}');
+    parser.line('{"type":"assistant","message":{"content":[{"type":"text","text":"Done"}]}}');
+    parser.line('not json');
+    expect(parser.state.resumeId).toBe('abc');
+    expect(events).toEqual([{ type: 'step', verb: 'Read', target: 'a.ts', output: 'body' }, { type: 'text', text: 'Done' }]);
+  });
+});
+
+it('splits a wiki into pages without splitting code', () => {
+  expect(splitPages('# A\n```sh\n# not a page\n```\n# B\ntext').map(p => p.title)).toEqual(['A', 'B']);
+});

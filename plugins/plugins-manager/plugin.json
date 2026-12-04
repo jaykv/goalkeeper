@@ -1,0 +1,1 @@
+{ "id": "plugins-manager", "name": "Plugin manager", "description": "Turn plugins on and off.", "requires": [], "essential": true }

@@ -1,0 +1,82 @@
+/** The browser half of the plugin contract: slots the shell renders and plugins fill. */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import type { Session } from './primitives.ts';
+
+export interface RailItem {
+  id: string;
+  label: string;
+  icon: ComponentType<{ size?: number }>;
+  to: string;
+  order: number;
+  placement?: 'top' | 'bottom';
+}
+
+export interface WebPlugin {
+  /** Icons in the narrow rail on the far left. */
+  rail?: RailItem[];
+  routes?: { path: string; element: ReactNode }[];
+  /** Blocks in the list column beside the rail. */
+  panel?: { id: string; order: number; Component: ComponentType }[];
+  /** Tool tabs beside a session's chat. */
+  sessionTabs?: { id: string; label: string; order: number; Component: ComponentType<{ session: Session }> }[];
+  /** Buttons in a session's header. */
+  sessionActions?: { id: string; Component: ComponentType<{ session: Session }> }[];
+  /** Choices in the composer's mode picker. */
+  composerModes?: { id: string; label: string }[];
+  settings?: { id: string; label: string; order: number; Component: ComponentType }[];
+}
+
+export const defineWebPlugin = (plugin: WebPlugin) => plugin;
+
+/** Everything contributed by the plugins that are switched on. */
+export const SlotsContext = createContext<Required<WebPlugin> | null>(null);
+export const useSlots = () => {
+  const slots = useContext(SlotsContext);
+  if (!slots) throw new Error('Slots are only available inside the shell');
+  return slots;
+};
+
+const TOKEN = 'goalkeeper.token';
+
+/** The server prints a link carrying the token; keep it for this tab and drop it from the URL. */
+export function takeToken(): void {
+  const match = /#token=([\w-]+)/.exec(location.hash);
+  if (!match) return;
+  sessionStorage.setItem(TOKEN, match[1]!);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: { 'x-goalkeeper-token': sessionStorage.getItem(TOKEN) ?? '', 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(response.status === 401 ? 'Open the link the server printed to sign in.' : (data.error ?? response.statusText));
+  }
+  return data as T;
+}
+
+/** Live data: re-read every couple of seconds. */
+export const useApi = <T,>(path: string, options: { enabled?: boolean; interval?: number | false } = {}) =>
+  useQuery<T, Error>({
+    queryKey: [path],
+    queryFn: () => api<T>(path),
+    refetchInterval: options.interval ?? 2000,
+    enabled: options.enabled ?? true,
+  });
+
+/** A write that refreshes everything on success. */
+export function useSend<V, R = unknown>(request: (input: V) => [path: string, method?: string, body?: unknown]) {
+  const client = useQueryClient();
+  return useMutation<R, Error, V>({
+    mutationFn: input => {
+      const [path, method = 'POST', body] = request(input);
+      return api<R>(path, method, body);
+    },
+    onSuccess: () => client.invalidateQueries(),
+  });
+}

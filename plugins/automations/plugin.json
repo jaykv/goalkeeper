@@ -1,0 +1,1 @@
+{ "id": "automations", "name": "Automations", "description": "Start a session on a schedule.", "requires": ["store","sessions"] }

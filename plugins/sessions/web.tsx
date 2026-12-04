@@ -1,0 +1,166 @@
+import type { Session } from '@goalkeeper/sdk';
+import { field, Page, Problem } from '@goalkeeper/sdk/ui';
+import { defineWebPlugin, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
+import { Circle, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Link, NavLink, useNavigate, useParams } from 'react-router';
+import type { Repo } from '../repos/api.ts';
+import { Chat, type SessionDetail } from './Chat.tsx';
+import { Composer } from './Composer.tsx';
+
+interface RunnerInfo {
+  id: string;
+  label: string;
+  unavailable: string | null;
+}
+
+function Home() {
+  const repos = useApi<Repo[]>('/repos');
+  const runners = useApi<RunnerInfo[]>('/runners');
+  const [repoId, setRepoId] = useState('');
+  const [runner, setRunner] = useState('');
+  const navigate = useNavigate();
+  const ready = (runners.data ?? []).filter(r => !r.unavailable);
+  const repo = repoId || repos.data?.[0]?.id || '';
+  const create = useSend<{ prompt: string; mode: string }, Session>(({ prompt, mode }) => [
+    '/sessions',
+    'POST',
+    { prompt, mode, repoId: repo, runner: runner || ready[0]?.id },
+  ]);
+  return (
+    <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
+      <div className="w-full max-w-2xl space-y-4">
+        <h1 className="text-center text-2xl">What should we work on?</h1>
+        <Composer
+          placeholder="Ask goalkeeper to build features, fix bugs, or work on your code"
+          pickMode
+          busy={create.isPending}
+          error={create.error}
+          onSend={(prompt, mode, done) =>
+            create.mutate({ prompt, mode }, { onSuccess: session => (done(), navigate(`/sessions/${session.id}`)) })
+          }
+        >
+          <select className="max-w-40 bg-transparent outline-none" value={repo} onChange={e => setRepoId(e.target.value)} aria-label="Repository">
+            {repos.data?.map(r => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <select className="bg-transparent outline-none" value={runner} onChange={e => setRunner(e.target.value)} aria-label="Agent">
+            {ready.map(r => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </Composer>
+        {repos.data?.length === 0 && (
+          <p className="text-center text-sm text-muted-foreground">
+            <Link className="underline" to="/settings/repos">
+              Add a repository
+            </Link>{' '}
+            to start.
+          </p>
+        )}
+        {runners.data && ready.length === 0 && <Problem error={new Error('No agent runner is available. See Settings.')} />}
+      </div>
+    </div>
+  );
+}
+
+function SessionPage() {
+  const { id = '' } = useParams();
+  const { sessionTabs, sessionActions } = useSlots();
+  const session = useApi<SessionDetail>(`/sessions/${id}`, { interval: 1000 });
+  const [tab, setTab] = useState('');
+  const current = sessionTabs.find(t => t.id === tab);
+  return (
+    <Page
+      title={session.data?.title ?? 'Session'}
+      actions={
+        <>
+          {session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
+          <div role="tablist" className="flex gap-1">
+            {sessionTabs.map(t => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`rounded-md px-2 py-1 text-xs ${tab === t.id ? 'bg-muted' : 'text-muted-foreground'}`}
+                onClick={() => setTab(tab === t.id ? '' : t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </>
+      }
+    >
+      <div className="-m-4 flex h-[calc(100%+2rem)] min-h-0">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Chat key={id} sessionId={id} placeholder="Ask goalkeeper to build features, fix bugs, or work on your code" />
+        </div>
+        {current && session.data && (
+          <div className="flex w-1/2 min-w-0 flex-col overflow-auto border-l border-border p-3">
+            <current.Component key={`${current.id}-${id}`} session={session.data} />
+          </div>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+function SessionRow({ session }: { session: Session }) {
+  const Icon = session.status === 'working' ? LoaderCircle : session.status === 'failed' ? TriangleAlert : Circle;
+  return (
+    <NavLink
+      to={`/sessions/${session.id}`}
+      className={({ isActive }) => `flex items-start gap-2 rounded-lg px-2 py-1.5 ${isActive ? 'bg-muted' : 'hover:bg-card'}`}
+    >
+      <Icon size={12} className={`mt-1 shrink-0 text-muted-foreground ${session.status === 'working' ? 'animate-spin' : ''}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm">{session.title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{session.activity || session.status}</span>
+      </span>
+      {session.hasChanges && <GitPullRequest size={12} className="mt-1 shrink-0 text-muted-foreground" />}
+    </NavLink>
+  );
+}
+
+function SessionList() {
+  const sessions = useApi<Session[]>('/sessions');
+  const [filter, setFilter] = useState('');
+  const shown = (sessions.data ?? []).filter(s => s.title.toLowerCase().includes(filter.toLowerCase()));
+  const groups = [
+    ['Working', shown.filter(s => s.status === 'working')],
+    ['Complete', shown.filter(s => s.status !== 'working').slice(0, 50)],
+  ] as const;
+  return (
+    <section className="mt-3">
+      <h2 className="px-2 text-sm font-medium">Sessions</h2>
+      {(sessions.data?.length ?? 0) > 8 && (
+        <input className={`${field} mt-1`} placeholder="Filter" value={filter} onChange={e => setFilter(e.target.value)} />
+      )}
+      {groups.map(([label, items]) => (
+        <div key={label} className="mt-2">
+          <p className="px-2 text-xs text-muted-foreground">
+            {label} {items.length}
+          </p>
+          {items.map(s => (
+            <SessionRow key={s.id} session={s} />
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export default defineWebPlugin({
+  rail: [{ id: 'home', label: 'Home', icon: House, to: '/', order: 1 }],
+  routes: [
+    { path: '/', element: <Home /> },
+    { path: '/sessions/:id', element: <SessionPage /> },
+  ],
+  panel: [{ id: 'sessions', order: 20, Component: SessionList }],
+});

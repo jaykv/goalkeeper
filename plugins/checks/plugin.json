@@ -1,0 +1,1 @@
+{ "id": "checks", "name": "Checks", "description": "What a change should improve, measured before and after by your command.", "requires": ["store","sessions"] }

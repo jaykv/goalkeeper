@@ -1,0 +1,1 @@
+{ "id": "needs-you", "name": "Needs you", "description": "The decisions only you can make.", "requires": ["store"] }

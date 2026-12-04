@@ -1,0 +1,45 @@
+import type { RunnerEvent } from '../sessions/api.ts';
+
+const VERBS: Record<string, [string, string]> = {
+  Bash: ['Ran', 'command'],
+  Read: ['Read', 'file_path'],
+  Edit: ['Edited', 'file_path'],
+  Write: ['Wrote', 'file_path'],
+  Glob: ['Searched', 'pattern'],
+  Grep: ['Searched', 'pattern'],
+};
+
+/** Turns Claude Code's stream-json lines into session events. */
+export function createParser(workdir: string, emit: (event: RunnerEvent) => void) {
+  const pending = new Map<string, { verb: string; target: string }>();
+  const state: { resumeId?: string; error?: string } = {};
+  const line = (raw: string) => {
+    let message: any;
+    try {
+      message = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (message.session_id) state.resumeId = message.session_id;
+    if (message.type === 'result' && message.is_error) state.error = message.result || message.subtype;
+    const content = message.message?.content;
+    if (!Array.isArray(content)) return;
+    for (const block of content) {
+      if (message.type === 'assistant' && block.type === 'text' && block.text.trim()) {
+        emit({ type: 'text', text: block.text });
+      }
+      if (message.type === 'assistant' && block.type === 'tool_use') {
+        const [verb, key] = VERBS[block.name] ?? [block.name, 'description'];
+        pending.set(block.id, { verb, target: String(block.input?.[key] ?? '').replace(`${workdir}/`, '') });
+      }
+      if (message.type === 'user' && block.type === 'tool_result') {
+        const step = pending.get(block.tool_use_id);
+        if (!step) continue;
+        pending.delete(block.tool_use_id);
+        const output = Array.isArray(block.content) ? block.content.map((c: any) => c.text ?? '').join('') : String(block.content ?? '');
+        emit({ type: 'step', ...step, output: output.slice(0, 4000) });
+      }
+    }
+  };
+  return { line, state };
+}

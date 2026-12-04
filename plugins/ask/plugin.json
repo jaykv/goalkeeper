@@ -1,0 +1,1 @@
+{ "id": "ask", "name": "Ask", "description": "Questions about a codebase, without changing it.", "requires": ["sessions"] }

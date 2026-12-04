@@ -1,0 +1,18 @@
+/* Mastra's theme and components, the same base Mastra Factory's UI is built on. */
+@import 'tailwindcss';
+@import '@mastra/playground-ui/components.css';
+@import '@mastra/playground-ui/sources.css';
+@import '@mastra/playground-ui/fonts.css';
+@source '../../../plugins';
+@source '../../sdk/src';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--sidebar);
+  color: var(--foreground);
+}

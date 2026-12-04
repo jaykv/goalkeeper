@@ -1,0 +1,224 @@
+import { randomUUID } from 'node:crypto';
+import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
+import { HttpError } from '@goalkeeper/sdk/server';
+import type { Checks } from '../checks/api.ts';
+import type { Inbox } from '../needs-you/api.ts';
+import type { Repos } from '../repos/api.ts';
+import { lastReply, type Sessions } from '../sessions/api.ts';
+import type { Store } from '../store/api.ts';
+import { parsePlan } from './plan.ts';
+
+const MAX_OPEN_DECISIONS = 5;
+const MEMORY_LIMIT = 50;
+
+interface Deps {
+  store: Store;
+  repos: Repos;
+  sessions: Sessions;
+  inbox: Inbox;
+  checks: Checks;
+}
+
+export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt'>;
+
+export function createBots({ store, repos, sessions, inbox, checks }: Deps) {
+  const bots = store.collection<Bot>('bots');
+  /** Which check belongs to which delegated session. */
+  const pending = store.collection<{ id: string; checkId?: string; expectation: string; note?: string }>('delegations');
+
+  const get = (id: string) => {
+    const bot = bots.get(id);
+    if (!bot) throw new HttpError(404, 'No such Bot');
+    return bot;
+  };
+  const remember = (id: string, facts: string[]) => {
+    if (!bots.get(id)) return;
+    bots.put({ ...get(id), memory: [...get(id).memory, ...facts].slice(-MEMORY_LIMIT) });
+  };
+  const own = (id: string) => sessions.list().filter(s => s.botId === id);
+  const open = (id: string) => inbox.list().filter(d => d.botId === id && d.status === 'open');
+  /** Bots whose plan is still being carried out. */
+  const delegating = new Set<string>();
+  const busy = (id: string) => delegating.has(id) || own(id).some(s => s.status === 'working');
+
+  const briefing = (bot: Bot, note?: string) =>
+    [
+      `# ${bot.name}`,
+      `Goal: ${bot.goal}`,
+      `How you know: ${bot.measure}`,
+      bot.may && `You may: ${bot.may}`,
+      bot.askFirst && `Ask first: ${bot.askFirst}`,
+      bot.metric && `A person's measure runs on every change: \`${bot.metric.command}\` (better is ${bot.metric.direction}).`,
+      bot.memory.length > 0 && `Your memory:\n${bot.memory.map(m => `- ${m}`).join('\n')}`,
+      open(bot.id).length > 0 && `Still waiting on a person:\n${open(bot.id).map(d => `- ${d.title}`).join('\n')}`,
+      note ? `A person says: ${note}` : 'Wake up and take the next step toward the goal.',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+  function wake(id: string, note?: string): Session {
+    const bot = get(id);
+    if (busy(id)) throw new HttpError(409, `${bot.name} is still working`);
+    // Each wake is a new session on the current code; memory is what carries over.
+    const lead = sessions.create({
+      prompt: briefing(bot, note),
+      shown: note ?? 'Wake up',
+      repoId: bot.repoId,
+      runner: bot.runner,
+      mode: 'lead',
+      title: `${bot.name}: ${note?.slice(0, 60) ?? 'wake-up'}`,
+      botId: id,
+    });
+    bots.put({ ...get(id), leadSessionId: lead.id, lastWakeAt: Date.now() });
+    return lead;
+  }
+
+  async function delegate(bot: Bot, lead: Session) {
+    const plan = parsePlan(lastReply(sessions.events(lead.id)));
+    remember(bot.id, plan.remember);
+    for (const decision of plan.decisions) {
+      inbox.add({
+        kind: 'choose',
+        title: decision.title,
+        detail: decision.detail,
+        botId: bot.id,
+        sessionId: lead.id,
+        options: decision.options.map((o, i) => ({ id: o.label, label: o.label, recommended: o.recommended ?? false })),
+      });
+    }
+    // The starting point is measured first, on a clean copy of the base, so a quick agent
+    // cannot finish before there is something to compare it with.
+    let baseline: number[] | undefined;
+    let note: string | undefined;
+    if (bot.metric && plan.delegate.length) {
+      const base = repos.createCopy(bot.repoId, randomUUID());
+      try {
+        await repos.prepare(bot.repoId, base.workdir);
+        baseline = await checks.baseline(bot.metric.command, base.workdir);
+      } catch (error) {
+        note = error instanceof Error ? error.message : String(error);
+      } finally {
+        repos.removeCopy(base.workdir);
+      }
+    }
+    for (const item of plan.delegate) {
+      const child = sessions.create({
+        prompt: `${item.task}\n\nThis should improve: ${item.expectation}`,
+        repoId: bot.repoId,
+        runner: bot.runner,
+        title: item.title,
+        botId: bot.id,
+        parentId: lead.id,
+      });
+      const check =
+        bot.metric && baseline
+          ? checks.expect({ sessionId: child.id, botId: bot.id, expectation: item.expectation, baseline, ...bot.metric })
+          : undefined;
+      pending.put({ id: child.id, expectation: item.expectation, checkId: check?.id, note });
+    }
+    // A follow-up question that started nothing is answered in the chat, not in your inbox.
+    const followUp = sessions.events(lead.id).filter(e => e.type === 'user').length > 1;
+    if (followUp && !plan.delegate.length) return;
+    inbox.add({
+      kind: 'read',
+      title: `${bot.name} report`,
+      detail: plan.report || (plan.delegate.length ? `Started ${plan.delegate.length} sessions.` : 'Nothing worth doing right now.'),
+      botId: bot.id,
+      sessionId: lead.id,
+      evidence: plan.delegate.map(d => ({ label: 'Started', value: d.title })),
+    });
+  }
+
+  async function review(bot: Bot, child: Session) {
+    const work = pending.get(child.id) ?? { id: child.id, expectation: child.title };
+    const diff = repos.diff(child.workdir, child.baseSha);
+    if (child.status === 'failed' || !diff.trim()) {
+      remember(bot.id, [`"${child.title}" produced no change: ${child.activity}`]);
+      return;
+    }
+    const lines = diff.split('\n');
+    const added = lines.filter(l => l.startsWith('+') && !l.startsWith('+++')).length;
+    const removed = lines.filter(l => l.startsWith('-') && !l.startsWith('---')).length;
+    const evidence = [
+      { label: 'Expected', value: work.expectation },
+      { label: 'Change', value: `+${added} −${removed} on ${child.branch}` },
+    ];
+    let measured: Check | undefined;
+    if (work.checkId) {
+      try {
+        // The agent that built it does not get to say whether it helped.
+        measured = await checks.finish(work.checkId, child.workdir);
+        evidence.push({
+          label: 'Measured',
+          value: `${measured.verdict}: before ${measured.baseline.join(', ')}; after ${measured.samples.join(', ')}`,
+        });
+      } catch (error) {
+        evidence.push({ label: 'Measured', value: `failed: ${error instanceof Error ? error.message : error}` });
+      }
+    } else {
+      evidence.push({ label: 'Measured', value: work.note ? `not measured: ${work.note}` : 'no measure set for this Bot' });
+    }
+    if (measured?.verdict === 'not-held') remember(bot.id, [`"${child.title}" did not improve the measure`]);
+    inbox.add({
+      kind: 'approve',
+      title: `Review: ${child.title}`,
+      detail: lastReply(sessions.events(child.id)).slice(0, 1200),
+      botId: bot.id,
+      sessionId: child.id,
+      evidence,
+      action: { type: 'merge', payload: { repoId: bot.repoId, workdir: child.workdir, branch: child.branch } },
+    });
+  }
+
+  sessions.registerMode({ id: 'lead', label: 'Bot', readOnly: true, instructions: '' });
+  sessions.onTurnEnd(async session => {
+    const bot = session.botId ? bots.get(session.botId) : undefined;
+    if (!bot) return;
+    if (session.mode === 'lead') {
+      if (session.status !== 'complete') return;
+      delegating.add(bot.id);
+      try {
+        await delegate(bot, session);
+      } finally {
+        delegating.delete(bot.id);
+      }
+    } else await review(bot, session);
+  });
+  inbox.registerAction('merge', ({ repoId, workdir, branch }) => repos.merge(repoId!, workdir!, branch!));
+  inbox.onResolve((decision: Decision) => {
+    if (!decision.botId || decision.kind === 'read') return;
+    const answer =
+      decision.kind === 'choose' && decision.resolution !== 'dismiss'
+        ? `answered "${decision.resolution}"`
+        : decision.resolution === 'approve'
+          ? 'approved'
+          : 'turned down';
+    remember(decision.botId, [`"${decision.title}" was ${answer}`]);
+  });
+
+  return {
+    list: () =>
+      bots.all().map(bot => ({
+        ...bot,
+        status: busy(bot.id) ? 'Working' : open(bot.id).some(d => d.kind !== 'read') ? 'Needs you' : 'Idle',
+        needsYou: open(bot.id).length,
+      })),
+    get,
+    create: (input: NewBot) => bots.put({ ...input, id: randomUUID(), memory: [], createdAt: Date.now() }),
+    remove: (id: string) => bots.delete(id),
+    wake,
+    /** Wakes every Bot whose interval has passed and that is not already waiting on you. */
+    tick(now = Date.now()) {
+      for (const bot of bots.all()) {
+        if (!bot.intervalMinutes || busy(bot.id) || open(bot.id).length >= MAX_OPEN_DECISIONS) continue;
+        if (now - (bot.lastWakeAt ?? 0) < bot.intervalMinutes * 60_000) continue;
+        try {
+          wake(bot.id);
+        } catch (error) {
+          console.error(`Could not wake ${bot.name}:`, error);
+          bots.put({ ...bot, lastWakeAt: now });
+        }
+      }
+    },
+  };
+}

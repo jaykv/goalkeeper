@@ -1,0 +1,1 @@
+{ "id": "session-code", "name": "Code", "description": "Files and diff of the session, with merge.", "requires": ["sessions"] }

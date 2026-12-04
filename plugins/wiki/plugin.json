@@ -1,0 +1,1 @@
+{ "id": "wiki", "name": "Wiki", "description": "Generated documentation for a repository.", "requires": ["store","repos","sessions"] }
