@@ -107,6 +107,32 @@ install only what you trust.** Like other tools, they reach only turns that may 
 loader was written against the specification and tested with plugins made for the tests, not with a
 conformance suite.
 
+## Universes
+
+A universe is a whole setup: projects, Bots, automations, principles, knowledge, repositories,
+providers, secrets, plugins, your own integrations, and which integrations are on with what
+settings. Never sessions or other history. Each universe has its own data folder and key; switching
+restarts the integrations on another one.
+
+- **Move your own** to another machine: everything, including credentials and what agents learned,
+  locked with a passphrase (scrypt, AES-256-GCM). Paste it there, say it is yours, and map any
+  repository folder that moved.
+- **Share:** no credentials, no folder paths, nothing learned. Copy and paste it, send the file, or
+  commit it to a repository under `.goalkeeper/universes/` (several per repository), where others
+  import it and later take updates. Pushing is yours to do.
+- **Choose what goes and what comes in:** everything is ticked; untick groups or single items, your
+  own integrations included. The same picker on import takes only parts, into a new universe or into
+  the one you are in.
+- **Bringing one in is treated as untrusted:** you see what it would tell your agents, and anything
+  that runs a command, runs its code, sends data somewhere or removes a safeguard stays off unless
+  you say yes. It gets none of the server's environment credentials unless it is your own locked
+  one and you restore all of it.
+
+Not carried: credentials set only in the server's environment (the export lists what it noticed),
+the light or dark choice kept by the browser, and anything signed in outside goalkeeper such as the
+`claude` or `gh` CLI. An integration declares what of its records travels with `portable` in its
+`integration.json`.
+
 ## Artifacts and panels
 
 - **Artifacts:** agents publish reports and pages (markdown or HTML) that you read in the app and
@@ -247,6 +273,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `agent-plugins` | agent-plugins.org skills and MCP servers |
 | `artifacts` | Documents agents publish for people |
 | `generative-ui` | Live panels in the chat |
+| `universes` | Switch, move and share whole setups |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |

@@ -70,7 +70,7 @@ const { kernel, call } = await product(async ({ session, prompt, emit, tools }) 
     }
     emit({ type: 'text', text: 'Added the health check. All 12 tests pass.' });
   }
-});
+}, { universes: true });
 
 // The integrations that are off by default are on here, so their screens are checked too.
 for (const id of ['browser-use', 'github-triggers', 'voice']) await kernel.setEnabled(id, true);
@@ -87,6 +87,7 @@ await call('POST', '/dreams/settings', { everySessions: 0 });
 const [seeded] = await call<{ id: string }[]>('GET', '/repos');
 await call('POST', '/dreams', { repoId: seeded!.id });
 await until(async () => (await call<{ dreams: { status: string }[] }>('GET', '/dreams')).dreams[0]?.status === 'done');
+await call('POST', '/principles', { kind: 'principle', text: 'Say how you know' });
 await call('POST', '/board/messages', { channel: 'deploys', text: 'www is live' });
 const { id: spare } = await call('POST', '/repos', { path: gitRepo() });
 await call('POST', '/bots', { name: 'Flow Bot', repoId: spare, runner: 'scripted', goal: 'Spare', measure: 'none' });

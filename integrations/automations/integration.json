@@ -1,1 +1,22 @@
-{ "id": "automations", "name": "Automations", "description": "Start a session on a schedule.", "requires": ["store","sessions"] }
+{
+  "id": "automations",
+  "name": "Automations",
+  "description": "Start a session on a schedule.",
+  "requires": [
+    "store",
+    "sessions"
+  ],
+  "portable": [
+    {
+      "collection": "automations",
+      "label": "Automations",
+      "omit": [
+        "lastError"
+      ],
+      "stamp": [
+        "lastRunAt"
+      ],
+      "risky": "starts agents on a schedule"
+    }
+  ]
+}

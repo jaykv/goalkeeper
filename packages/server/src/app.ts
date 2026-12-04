@@ -4,11 +4,16 @@ import { readFileSync } from 'node:fs';
 import { Hono } from 'hono';
 import { FileReply, HttpError } from '@goalkeeper/sdk/server';
 import type { Kernel } from './kernel.ts';
+import type { Universes } from './universes.ts';
+
+/** One universe's kernel, or whichever is current. */
+type Front = Pick<Kernel, 'setEnabled' | 'configure' | 'receive' | 'handle'> & ({ list: Kernel['list'] } | { catalogue: Universes['catalogue'] });
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const isLoopback = (host: string) => /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host);
 
-export function createApp(kernel: Kernel, token: string, publicHost?: string) {
+export function createApp(kernel: Front, token: string, publicHost?: string) {
+  const integrations = async () => ('catalogue' in kernel ? kernel.catalogue() : kernel.list());
   const app = new Hono();
   app.use(async (c, next) => {
     await next();
@@ -47,16 +52,16 @@ export function createApp(kernel: Kernel, token: string, publicHost?: string) {
     const method = c.req.method;
     try {
       const body = method === 'POST' ? await c.req.json().catch(() => ({})) : undefined;
-      if (path === '/integrations' && method === 'GET') return c.json(kernel.list());
+      if (path === '/integrations' && method === 'GET') return c.json(await integrations());
       const toggle = /^\/integrations\/([\w-]+)$/.exec(path);
       if (toggle && method === 'POST') {
         await kernel.setEnabled(toggle[1]!, body?.enabled === true);
-        return c.json(kernel.list());
+        return c.json(await integrations());
       }
       const configure = /^\/integrations\/([\w-]+)\/settings$/.exec(path);
       if (configure && method === 'POST') {
         await kernel.configure(configure[1]!, body?.values ?? {});
-        return c.json(kernel.list());
+        return c.json(await integrations());
       }
       const reply = await kernel.handle(method, path, Object.fromEntries(url.searchParams), body);
       if (reply instanceof FileReply) {

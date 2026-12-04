@@ -148,3 +148,15 @@ See `packages/sdk/src/web.tsx`. An integration that throws shows an error in its
 | Something a person can approve | `inbox.registerAction`, then `inbox.add` |
 
 Integrations are trusted code: they run in the server process with your privileges.
+
+## Travelling with a universe
+
+`portable` in `integration.json` lists the collections that are setup rather than history:
+`{"collection": "name", "label": "Shown name"}`, plus any of `omit` (history fields), `learned`,
+`credentials` (only in a locked export), `runs` (imported only if the person agrees), `arrive`
+(what fields become unless they agree to keep them), `risky` (why a record needs agreement) and
+`stamp`. `protective: true` marks an integration an import may not switch off unasked. A collection
+nothing declares stays behind.
+
+Integrations of your own go in the universe's `integrations/` folder (`server.mjs` or `server.ts`)
+and are loaded only while switched on.

@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import type { AgentRunner, RunRequest } from '../integrations/sessions/api.ts';
 import { SessionsService } from '../integrations/sessions/api.ts';
 import { discoverIntegrations, Kernel, type LoadedIntegration } from '../packages/server/src/kernel.ts';
+import { Universes } from '../packages/server/src/universes.ts';
 
 export const root = resolve(import.meta.dirname, '..');
 export const tmp = () => mkdtempSync(join(tmpdir(), 'gk-'));
@@ -26,7 +27,7 @@ export function gitRepo(): string {
 }
 
 /** The real integrations, with a scripted agent in place of the model runners. */
-export async function product(script: (request: RunRequest) => void | Promise<void>, { roots = [] as string[] } = {}) {
+export async function product(script: (request: RunRequest) => void | Promise<void>, { roots = [] as string[], universes = false } = {}) {
   const runner: AgentRunner = {
     id: 'scripted',
     label: 'Scripted',
@@ -45,13 +46,14 @@ export async function product(script: (request: RunRequest) => void | Promise<vo
   // No real runners: a test, or a flow clicking the default agent, must never start a paid model.
   const integrations = (await discoverIntegrations([join(root, 'integrations'), ...roots])).filter(i => !i.manifest.id.startsWith('runner-'));
   const data = tmp();
-  const kernel = new Kernel([...integrations, scripted], data);
+  // With `universes`, the server's real front: several setups to switch between.
+  const kernel = universes ? new Universes([...integrations, scripted], data) : new Kernel([...integrations, scripted], data);
   await kernel.start();
   const call = <T = any>(method: string, path: string, body?: unknown) => {
     const url = new URL(path, 'http://x');
     return kernel.handle(method, url.pathname, Object.fromEntries(url.searchParams), body) as Promise<T>;
   };
-  return { kernel, call, data };
+  return { kernel: kernel as Kernel, call, data };
 }
 
 export async function until<T>(read: () => Promise<T | undefined | false>): Promise<T> {

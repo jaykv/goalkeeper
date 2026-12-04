@@ -1,1 +1,14 @@
-{ "id": "provenance", "name": "Provenance", "description": "A tamper-evident record of who asked for what, what each agent was told and did, and who approved it.", "requires": ["sessions", "repos", "needs-you"], "optional": ["secrets"] }
+{
+  "id": "provenance",
+  "name": "Provenance",
+  "description": "A tamper-evident record of who asked for what, what each agent was told and did, and who approved it.",
+  "requires": [
+    "sessions",
+    "repos",
+    "needs-you"
+  ],
+  "optional": [
+    "secrets"
+  ],
+  "protective": true
+}

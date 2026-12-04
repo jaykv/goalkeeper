@@ -1,1 +1,18 @@
-{ "id": "agent-plugins", "name": "Agent plugins", "description": "Install plugins in the agent-plugins.org format: skills and MCP servers for your agents.", "requires": ["store", "sessions"] }
+{
+  "id": "agent-plugins",
+  "name": "Agent plugins",
+  "description": "Install plugins in the agent-plugins.org format: skills and MCP servers for your agents.",
+  "requires": [
+    "store",
+    "sessions"
+  ],
+  "portable": [
+    {
+      "collection": "plugins",
+      "label": "Agent plugins",
+      "arrive": {
+        "enabled": false
+      }
+    }
+  ]
+}

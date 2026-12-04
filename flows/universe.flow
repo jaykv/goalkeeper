@@ -1,0 +1,5 @@
+# screens: universes
+open /universes
+type universe-name "Research"
+tap universe-create
+see "Switch"

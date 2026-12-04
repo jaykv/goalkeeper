@@ -1,5 +1,5 @@
 /** Loads integrations and wires them together. It has no product features of its own. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ApiHook, IntegrationHook } from '@goalkeeper/sdk/events';
@@ -13,6 +13,7 @@ import {
   type RouteHandler,
   type ServerSetup,
   type ServiceKey,
+  type UniverseHost,
 } from '@goalkeeper/sdk/server';
 import { createVault } from './vault.ts';
 import { HookRegistry } from './hooks.ts';
@@ -24,7 +25,36 @@ export interface LoadedIntegration {
   hasWeb: boolean;
 }
 
-export async function discoverIntegrations(roots: string[]): Promise<LoadedIntegration[]> {
+/** What was in the server's own environment, taken out so that agents never inherit it. */
+export interface Environment {
+  passphrase?: string;
+  held: Map<string, string>;
+}
+
+export function takeEnvironment(integrations: LoadedIntegration[]): Environment {
+  const passphrase = process.env.GOALKEEPER_SECRET_KEY || undefined;
+  delete process.env.GOALKEEPER_SECRET_KEY;
+  const held = new Map<string, string>();
+  for (const { manifest } of integrations) {
+    for (const variable of manifest.env ?? []) {
+      const value = process.env[variable.name];
+      if (!variable.secret || !value) continue;
+      held.set(variable.name, value);
+      delete process.env[variable.name];
+    }
+  }
+  return { passphrase, held };
+}
+
+export interface KernelOptions {
+  environment?: Environment;
+  /** Replaces the default of this data folder's own records and key. */
+  privatePaths?: string[];
+  universes?: UniverseHost;
+}
+
+/** `lazy`: nothing of an integration is run until it is set up. */
+export async function discoverIntegrations(roots: string[], { lazy = false } = {}): Promise<LoadedIntegration[]> {
   const found: LoadedIntegration[] = [];
   for (const root of roots) {
     if (!existsSync(root)) continue;
@@ -34,11 +64,13 @@ export async function discoverIntegrations(roots: string[]): Promise<LoadedInteg
       if (!entry.isDirectory() || !existsSync(manifestPath)) continue;
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IntegrationManifest;
       if (found.some(p => p.manifest.id === manifest.id)) throw new Error(`Two integrations are named "${manifest.id}"`);
-      const server = join(dir, 'server.ts');
+      const server = ['server.ts', 'server.mjs'].map(name => join(dir, name)).find(existsSync);
+      // The time in the address makes a changed file load afresh.
+      const load = async (path: string) => (await import(`${pathToFileURL(path).href}${lazy ? `?at=${statSync(path).mtimeMs}` : ''}`)).default as ServerSetup;
       found.push({
         manifest,
         dir,
-        setup: existsSync(server) ? (await import(pathToFileURL(server).href)).default : undefined,
+        setup: !server ? undefined : lazy ? async ctx => (await load(server))(ctx) : await load(server),
         hasWeb: existsSync(join(dir, 'web.tsx')),
       });
     }
@@ -81,31 +113,32 @@ export class Kernel {
   private readonly vault: Vault;
   private readonly privatePaths: string[];
   private inbounds = new Map<string, (request: InboundRequest) => InboundReply | Promise<InboundReply>>();
-  /** Secrets taken out of the environment, so that agents and their commands never inherit them. */
-  private readonly held = new Map<string, string>();
+  /** Secrets taken out of the environment. */
+  private readonly held: Map<string, string>;
   private readonly statePath: string;
+
+  private readonly universes?: UniverseHost;
 
   constructor(
     private readonly integrations: LoadedIntegration[],
     private readonly dataDir: string,
+    options: KernelOptions = {},
   ) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     this.statePath = join(dataDir, 'integration-choices.json');
-    const passphrase = process.env.GOALKEEPER_SECRET_KEY || undefined;
-    delete process.env.GOALKEEPER_SECRET_KEY;
+    const { passphrase, held } = options.environment ?? takeEnvironment(integrations);
+    this.held = held;
     this.vault = createVault(dataDir, passphrase);
-    this.privatePaths = ['data', 'keys', 'sandbox'].map(name => {
+    const own = ['data', 'keys', 'sandbox'].map(name => {
       mkdirSync(join(dataDir, name), { recursive: true, mode: 0o700 });
       return realpathSync(join(dataDir, name));
     });
-    for (const { manifest } of integrations) {
-      for (const variable of manifest.env ?? []) {
-        const value = process.env[variable.name];
-        if (!variable.secret || !value) continue;
-        this.held.set(variable.name, value);
-        delete process.env[variable.name];
-      }
-    }
+    this.privatePaths = options.privatePaths ?? own;
+    this.universes = options.universes;
+  }
+
+  manifests() {
+    return this.integrations.map(i => i.manifest);
   }
 
   /** Your choices, kept apart from each integration's own default. */
@@ -173,7 +206,8 @@ export class Kernel {
     }
   }
 
-  private refuseIfHeld() {
+  /** Throws while something is running that a reload would cut off. */
+  refuseIfHeld() {
     const held = this.holds.map(reason => reason()).find(Boolean);
     if (held) throw new HttpError(409, held);
   }
@@ -318,6 +352,7 @@ export class Kernel {
       before: (hook, handler, options) => this.hooks.before(manifest.id, hook, handler, options),
       after: (hook, handler, options) => this.hooks.after(manifest.id, hook, handler, options),
       hooks: this.hooks,
+      universes: this.universes,
     };
   }
 }

@@ -1,1 +1,34 @@
-{"id": "bots", "name": "Bots", "description": "Standing owners of a goal. They find the work, delegate it and bring you decisions.", "requires": ["store", "repos", "sessions", "needs-you", "checks"], "optional": ["projects"]}
+{
+  "id": "bots",
+  "name": "Bots",
+  "description": "Standing owners of a goal. They find the work, delegate it and bring you decisions.",
+  "requires": [
+    "store",
+    "repos",
+    "sessions",
+    "needs-you",
+    "checks"
+  ],
+  "optional": [
+    "projects"
+  ],
+  "portable": [
+    {
+      "collection": "bots",
+      "label": "Bots",
+      "omit": [
+        "leadSessionId",
+        "lastWakeAt"
+      ],
+      "learned": {
+        "memory": []
+      },
+      "runs": [
+        "metric"
+      ],
+      "arrive": {
+        "intervalMinutes": 0
+      }
+    }
+  ]
+}

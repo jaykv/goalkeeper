@@ -1,1 +1,18 @@
-{"id": "github-triggers", "name": "GitHub triggers", "description": "Starts a session for each issue given a label you choose. Uses your gh sign-in.", "requires": ["store", "repos", "sessions"], "defaultOff": true}
+{
+  "id": "github-triggers",
+  "name": "GitHub triggers",
+  "description": "Starts a session for each issue given a label you choose. Uses your gh sign-in.",
+  "requires": [
+    "store",
+    "repos",
+    "sessions"
+  ],
+  "defaultOff": true,
+  "portable": [
+    {
+      "collection": "github-watches",
+      "label": "GitHub watches",
+      "risky": "starts agents from what others write on GitHub"
+    }
+  ]
+}

@@ -1,1 +1,22 @@
-{"id":"providers","name":"Model providers","description":"Any OpenAI-compatible endpoint, added in Settings or over the API, for agents other than Claude Code.","requires":["store"]}
+{
+  "id": "providers",
+  "name": "Model providers",
+  "description": "Any OpenAI-compatible endpoint, added in Settings or over the API, for agents other than Claude Code.",
+  "requires": [
+    "store"
+  ],
+  "portable": [
+    {
+      "collection": "providers",
+      "label": "Model providers",
+      "omit": [
+        "check"
+      ],
+      "credentials": [
+        "apiKey",
+        "headers"
+      ],
+      "risky": "your code and prompts are sent to its address"
+    }
+  ]
+}

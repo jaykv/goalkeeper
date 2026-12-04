@@ -1,1 +1,16 @@
-{"id": "projects", "name": "Projects", "description": "The context you work in: a goal, one or more repositories, and the Bots on it.", "requires": ["store", "repos", "sessions"]}
+{
+  "id": "projects",
+  "name": "Projects",
+  "description": "The context you work in: a goal, one or more repositories, and the Bots on it.",
+  "requires": [
+    "store",
+    "repos",
+    "sessions"
+  ],
+  "portable": [
+    {
+      "collection": "projects",
+      "label": "Projects"
+    }
+  ]
+}

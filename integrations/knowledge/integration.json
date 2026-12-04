@@ -1,1 +1,15 @@
-{ "id": "knowledge", "name": "Knowledge and playbooks", "description": "Notes every session reads, and !playbooks you can call.", "requires": ["store","sessions"] }
+{
+  "id": "knowledge",
+  "name": "Knowledge and playbooks",
+  "description": "Notes every session reads, and !playbooks you can call.",
+  "requires": [
+    "store",
+    "sessions"
+  ],
+  "portable": [
+    {
+      "collection": "knowledge",
+      "label": "Knowledge and playbooks"
+    }
+  ]
+}

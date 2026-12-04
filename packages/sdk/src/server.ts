@@ -32,7 +32,55 @@ export interface InboundReply {
   body?: unknown;
 }
 
+/** How one of an integration's collections travels with a universe. Undeclared ones stay behind. */
+export interface Portable {
+  collection: string;
+  label: string;
+  /** Fields that are history, not setup. */
+  omit?: string[];
+  /** What agents have learned: true for the whole collection, or fields with their empty values. */
+  learned?: true | Record<string, unknown>;
+  /** Fields that travel only in your own, passphrase-locked export. */
+  credentials?: string[];
+  /** Fields that run commands or widen reach: imported only if the person says so. */
+  runs?: string[];
+  /** What these fields become on import unless the person says to keep them. */
+  arrive?: Record<string, unknown>;
+  /** Why a record is imported only if the person says so. */
+  risky?: string;
+  /** Fields set to the time of import. */
+  stamp?: string[];
+}
+
+export interface UniverseInfo {
+  id: string;
+  name: string;
+  description: string;
+  current: boolean;
+  /** Made here, or declared your own on import: it may use the server's environment credentials. */
+  trusted: boolean;
+  createdAt: number;
+  /** Where it was imported from, so that it can be updated. */
+  source?: { repo: string; file: string };
+}
+
+/** The server's own handle on universes; only the `universes` integration needs it. */
+export interface UniverseHost {
+  list(): UniverseInfo[];
+  dir(id: string): string;
+  vault(id: string): Vault;
+  manifests(): IntegrationManifest[];
+  create(info: { name: string; description?: string; trusted: boolean; source?: UniverseInfo['source'] }): string;
+  update(id: string, patch: Partial<Pick<UniverseInfo, 'name' | 'description' | 'source' | 'trusted'>>): void;
+  remove(id: string): void;
+  switch(id: string): Promise<void>;
+  rewrite(id: string, change: () => void | Promise<void>): Promise<void>;
+}
+
 export interface IntegrationManifest {
+  portable?: Portable[];
+  /** Switching it off removes a safeguard, so an import may not do it unasked. */
+  protective?: boolean;
   /** The environment variables it reads. It can read no others through its context. */
   env?: EnvVar[];
   id: string;
@@ -90,6 +138,8 @@ export interface IntegrationContext {
   after<A>(hook: Hook<any, A>, handler: After<A>, options?: HookOptions): void;
   /** For raising your own events. */
   hooks: Hooks;
+  /** Absent where there is only the one setup, as in tests. */
+  universes?: UniverseHost;
 }
 
 export type ServerSetup = (ctx: IntegrationContext) => void | Promise<void>;
