@@ -1,9 +1,12 @@
 import { schema } from '@json-render/react/schema';
 import { defineCatalog } from '@json-render/core';
 import { defineRegistry, JSONUIProvider, Renderer } from '@json-render/react';
-import { Button, Card } from '@goalkeeper/sdk/ui';
+import type { Spec } from '@json-render/core';
+import { Button, Card, Empty, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
+import { LayoutTemplate } from 'lucide-react';
 import { createContext, useContext } from 'react';
+import { NavLink, useParams } from 'react-router';
 import { components } from './catalog.ts';
 import type { Panel } from './server.ts';
 
@@ -108,20 +111,70 @@ const drawn: Drawn = {
 
 const { registry } = defineRegistry(catalog, { components: drawn as any });
 
+const Drawn = ({ spec }: { spec: Spec }) => (
+  <JSONUIProvider registry={registry}>
+    <Renderer spec={spec} registry={registry} />
+  </JSONUIProvider>
+);
+
+interface ScreenInfo {
+  integration: string;
+  from: string;
+  id: string;
+  label: string;
+}
+
+/** Listed beside the rail, only once some integration has a screen. */
+function ScreenList() {
+  const screens = useApi<ScreenInfo[]>('/screens', { interval: 5000 });
+  if (!screens.data?.length) return null;
+  return (
+    <section className="mt-3" aria-label="Screens">
+      <h2 className="px-2 text-sm font-medium">Screens</h2>
+      {screens.data.map(screen => (
+        <NavLink
+          key={`${screen.integration}/${screen.id}`}
+          to={`/screens/${screen.integration}/${screen.id}`}
+          title={`From ${screen.from}`}
+          className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-muted' : 'hover:bg-card'}`}
+        >
+          <LayoutTemplate size={14} className="shrink-0 text-muted-foreground" />
+          <span className="truncate">{screen.label}</span>
+        </NavLink>
+      ))}
+    </section>
+  );
+}
+
+function Screen() {
+  const { integration, screen } = useParams();
+  const drawn = useApi<ScreenInfo & { spec: Spec }>(`/screens/${integration}/${screen}`, { interval: 5000 });
+  return (
+    <Page title={drawn.data?.label ?? 'Screen'} actions={drawn.data && <span className="text-xs text-muted-foreground">From {drawn.data.from}</span>}>
+      <div className="flex-1 overflow-y-auto p-4">
+        <Problem error={drawn.error} />
+        {drawn.data ? <Drawn spec={drawn.data.spec} /> : !drawn.error && <Empty>Loading…</Empty>}
+      </div>
+    </Page>
+  );
+}
+
 function Panels({ sessionId }: { sessionId: string }) {
   const panels = useApi<Panel[]>(`/sessions/${sessionId}/panels`, { interval: 700 });
   const send = useSend<string>(text => [`/sessions/${sessionId}/messages`, 'POST', { text }]);
   return (
     <Send.Provider value={text => send.mutate(text)}>
       {panels.data?.map(panel => (
-        <Card key={panel.id} className="space-y-2" >
-          <JSONUIProvider registry={registry}>
-            <Renderer spec={panel.spec} registry={registry} />
-          </JSONUIProvider>
+        <Card key={panel.id} className="space-y-2">
+          <Drawn spec={panel.spec} />
         </Card>
       ))}
     </Send.Provider>
   );
 }
 
-export default defineWebIntegration({ chatBlocks: [{ id: 'generative-ui', Component: Panels }] });
+export default defineWebIntegration({
+  chatBlocks: [{ id: 'generative-ui', Component: Panels }],
+  panel: [{ id: 'screens', order: 30, Component: ScreenList }],
+  routes: [{ path: '/screens/:integration/:screen', element: <Screen /> }],
+});

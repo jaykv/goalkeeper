@@ -1,3 +1,5 @@
+import { guide as components } from '../generative-ui/catalog.ts';
+
 /**
  * What the helper can see and what it can ask to change. Anything not listed here it can only point
  * you to: credentials, approving or merging work, and bringing in another universe stay in your hands
@@ -57,6 +59,10 @@ ${CHANGES.map(c => `- ${c.method} ${c.path}: ${c.does}${c.body ? ` ${c.body}` : 
   ctx.before({name: 'tool.call'}, call => { throw new Error('why not') }); ctx.after({name: 'turn'}, session => {});
   ctx.use({id: 'sessions'}).addContext(session => 'text for every agent') or .addTools(...).
   No imports from goalkeeper; Node built-ins are available. It arrives switched off for the person to read first.
+  To give it pages of its own, add \`screens: [{id, label}]\` and answer each with
+  ctx.route('GET', '/<its id>/screens/<screen id>', () => spec). A spec is {"root": "<key>", "elements": {"<key>": {"type", "props", "children": ["<key>"]}}},
+  drawn afresh every few seconds and listed under Screens beside the rail. Components:
+${components().split('\n').map(line => `  ${line}`).join('\n')}
 
 ## Only the person can
 Enter secret values and API keys (Settings → Secrets, Settings → Models), approve or merge work (Needs you),

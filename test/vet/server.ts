@@ -2,12 +2,13 @@
  * What `vet` drives: the real server and integrations with a scripted agent in place of a model,
  * a seeded repository and Bot, and the Vite dev server in front. Nothing here ships.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer as createHttp } from 'node:http';
 import { join, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createServer } from 'vite';
 import { createApp } from '../../packages/server/src/app.ts';
+import type { Universes } from '../../packages/server/src/universes.ts';
 import { gitRepo, product, until, useTool } from '../helpers.ts';
 
 // What the "add a provider" flow connects to.
@@ -17,7 +18,7 @@ const port = Number(process.argv[2] ?? 5399);
 const token = 'vet-harness';
 let change = 0;
 
-const { kernel, call } = await product(async ({ session, prompt, emit, tools }) => {
+const { kernel, call, data } = await product(async ({ session, prompt, emit, tools }) => {
   if (session.mode === 'dream') {
     const from = /<session id="([^"]+)" title="Add a health check"/.exec(prompt)?.[1] ?? /<session id="([^"]+)"/.exec(prompt)![1]!;
     const evidence = { session: from, quote: 'All 12 tests pass' };
@@ -74,6 +75,22 @@ const { kernel, call } = await product(async ({ session, prompt, emit, tools }) 
 
 // The integrations that are off by default are on here, so their screens are checked too.
 for (const id of ['browser-use', 'issue-triggers', 'voice']) await kernel.setEnabled(id, true);
+
+// One of your own integrations, as Keeper writes them, with a screen and no interface code.
+await (kernel as unknown as Universes).rewrite('home', () => {
+  const dir = join(data, 'integrations', 'deploy-tally');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'integration.json'), JSON.stringify({ id: 'deploy-tally', name: 'Deploy tally', description: 'Deploys by day', requires: [], screens: [{ id: 'week', label: 'Deploys this week' }] }));
+  writeFileSync(
+    join(dir, 'server.mjs'),
+    `export default ctx => ctx.route('GET', '/deploy-tally/screens/week', () => ({ root: 'card', elements: {
+  card: { type: 'Card', props: { title: 'This week' }, children: ['total', 'days'] },
+  total: { type: 'Stat', props: { label: 'Deploys', value: '9', tone: 'good' } },
+  days: { type: 'Bars', props: { items: [{ label: 'Mon', value: 2 }, { label: 'Tue', value: 4 }, { label: 'Wed', value: 3 }] } },
+} }));`,
+  );
+});
+await kernel.setEnabled('deploy-tally', true);
 
 // Two repositories, so a flow that merges cannot change what the screens show.
 const wake = async (name: string, goal: string) => {

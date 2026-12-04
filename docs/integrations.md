@@ -132,6 +132,30 @@ carries on, so keep `tool.call` handlers quick and do not treat them as your onl
 
 `integrations/redact`, `watchdog` and `second-opinion` are mods made only of hooks.
 
+## Screens without interface code
+
+An integration with no `web.tsx` can still add pages. Declare them in `integration.json` and answer
+each from a route of its own with a spec in Generative UI's components (Card, Stack, Heading, Text,
+Stat, Badge, Table, Bars, Progress, Checklist):
+
+```json
+"screens": [{ "id": "week", "label": "Deploys this week" }]
+```
+
+```js
+ctx.route('GET', '/deploy-tally/screens/week', () => ({
+  root: 'card',
+  elements: {
+    card: { type: 'Card', props: { title: 'This week' }, children: ['total'] },
+    total: { type: 'Stat', props: { label: 'Deploys', value: '9' } },
+  },
+}));
+```
+
+While it is on, each is listed under Screens beside the rail and redrawn every few seconds. A spec
+is checked before it is drawn and nothing in it runs, so this is how integrations written for you by
+Keeper, or brought in with a universe, add their own screens with no rebuild.
+
 ## Interface slots
 
 `rail`, `routes`, `panel`, `sessionTabs`, `sessionActions`, `composerActions`, `composerModes`, `settings`.

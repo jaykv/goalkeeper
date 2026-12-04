@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Session } from '@goalkeeper/sdk';
-import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
+import { HttpError, requireString, type ScreenDeclaration, type ServerSetup } from '@goalkeeper/sdk/server';
+import { SCREEN_ID } from '../generative-ui/catalog.ts';
 import { ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { fileToolServer } from '../sessions/file-tools.ts';
@@ -12,7 +13,7 @@ import { allowed, guide, readable } from './catalog.ts';
 export type Change =
   | { kind: 'call'; method: 'POST' | 'DELETE'; path: string; body?: unknown; why: string }
   | { kind: 'integration'; integration: string; enabled?: boolean; settings?: Record<string, unknown>; why: string }
-  | { kind: 'new-integration'; id: string; name: string; description: string; server: string; why: string };
+  | { kind: 'new-integration'; id: string; name: string; description: string; server: string; screens?: ScreenDeclaration[]; why: string };
 
 export interface Proposal {
   id: string;
@@ -73,7 +74,18 @@ const setup: ServerSetup = ctx => {
       if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,40}$/.test(id)) throw new Error('id: lowercase letters, digits and dashes');
       if (ctx.universes.manifests().some(m => m.id === id)) throw new Error(`"${id}" is already installed`);
       if (typeof server !== 'string' || !server.includes('export default') || server.length > 60_000) throw new Error('server: a module with a default export, under 60k characters');
-      return { kind: 'new-integration', id, name: String(name || id).slice(0, 60), description: String(description ?? '').slice(0, 300), server, why, does: `Write a new integration "${name || id}", switched off. It is code with everything the server can do: read it first.` };
+      const screens = checkedScreens(change.screens);
+      const pages = screens.length ? ` with ${screens.length === 1 ? 'a screen' : `${screens.length} screens`} (${screens.map(s => s.label).join(', ')})` : '';
+      return {
+        kind: 'new-integration',
+        id,
+        name: String(name || id).slice(0, 60),
+        description: String(description ?? '').slice(0, 300),
+        server,
+        screens: screens.length ? screens : undefined,
+        why,
+        does: `Write a new integration "${name || id}"${pages}, switched off. It is code with everything the server can do: read it first.`,
+      };
     }
     const method = change?.method;
     const path = String(change?.path ?? '');
@@ -139,7 +151,7 @@ const setup: ServerSetup = ctx => {
           const dir = join(host.dir(current), 'integrations', change.id);
           await host.rewrite(current, () => {
             mkdirSync(dir, { recursive: true });
-            writeFileSync(join(dir, 'integration.json'), JSON.stringify({ id: change.id, name: change.name, description: change.description, requires: [] }, null, 2));
+            writeFileSync(join(dir, 'integration.json'), JSON.stringify({ id: change.id, name: change.name, description: change.description, requires: [], screens: change.screens }, null, 2));
             writeFileSync(join(dir, 'server.mjs'), change.server);
             // Off until the person turns it on.
             writeFileSync(join(host.dir(current), 'integration-choices.json'), JSON.stringify({ ...readChoices(host.dir(current)), [change.id]: false }));
@@ -173,6 +185,15 @@ const setup: ServerSetup = ctx => {
     return apply(proposal);
   });
 };
+
+function checkedScreens(screens: unknown): ScreenDeclaration[] {
+  if (screens === undefined) return [];
+  if (!Array.isArray(screens) || screens.length > 8) throw new Error('screens: a list of up to 8 {id, label}');
+  return screens.map(screen => {
+    if (!SCREEN_ID.test(String(screen?.id))) throw new Error('A screen id: lowercase letters, digits and dashes');
+    return { id: String(screen.id), label: String(screen.label || screen.id).slice(0, 60) };
+  });
+}
 
 function readChoices(dir: string): Record<string, boolean> {
   try {

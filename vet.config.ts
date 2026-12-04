@@ -44,6 +44,7 @@ export default defineConfig({
     plugins: screen('/settings/plugins', 'integrations/agent-plugins/web.tsx', 'see "agent-plugins.org format"'),
     artifacts: screen('/artifacts', 'integrations/artifacts/web.tsx', 'see "Ask an agent for a report"'),
     panel: screen('/', 'integrations/generative-ui/web.tsx', 'tap "Add a health check"', 'see "Run again"'),
+    'own-screen': screen('/', 'integrations/generative-ui/web.tsx', 'tap "Deploys this week"', 'see "From Deploy tally"'),
     universes: screen('/universes', 'integrations/universes/web.tsx', 'see "Bring in a universe"'),
     share: screen('/universes', 'integrations/universes/web.tsx', 'tap "Share or move"', 'see "Principles and rules"'),
     themes: screen('/themes', 'integrations/themes/web.tsx', 'see "Page width"'),

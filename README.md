@@ -128,17 +128,18 @@ restarts the integrations on another one.
   you say yes. It gets none of the server's environment credentials unless it is your own locked
   one and you restore all of it.
 
-Not carried: credentials set only in the server's environment (the export lists what it noticed),
-the light or dark choice kept by the browser, and anything signed in outside goalkeeper such as the
-`claude` or `gh` CLI. An integration declares what of its records travels with `portable` in its
+Light or dark travels with the rest of your look. Settings given only in the server's environment
+go with your own locked copy and arrive as that universe's settings; a shared one lists them as
+needed instead. Not carried: anything signed in outside goalkeeper, such as the `claude` or `gh` CLI. An integration declares what of its records travels with `portable` in its
 `integration.json`.
 
 ## Keeper, the helper
 
 The mascot in the corner. Ask it how something works or to set it up; it reads the app and proposes
 changes, and nothing happens until you press **Apply**. It cannot ask to enter credentials, approve
-or merge work, or bring in a universe. It can draft a new integration, which arrives switched off for
-you to read. Not yet tried with a real model; the integration-writing path has no test.
+or merge work, or bring in a universe. It can draft a new integration, with screens of its own drawn from
+Generative UI's components (listed under Screens beside the rail), which arrives switched off for you
+to read. Not yet tried with a real model.
 
 ## Themes and layouts
 
@@ -154,7 +155,8 @@ address draws the standard look. Not yet: rearranging within a page, or adding n
   download as one file. The page's own policy allows no scripts and no network, in the app or out.
 - **Generative UI:** agents draw and update panels in the chat from a fixed set of components
   ([json-render](https://json-render.dev) specs). Nothing they write is run, and a button that would
-  speak for you shows its words and asks first.
+  speak for you shows its words and asks first. An integration can add whole pages the same way,
+  with no interface code: see [Screens](docs/integrations.md#screens-without-interface-code).
 
 ## Principles and governance
 

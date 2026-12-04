@@ -67,7 +67,7 @@ export interface UniverseInfo {
 /** The server's own handle on universes; only the `universes` integration needs it. */
 export interface App {
   request(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<unknown>;
-  integrations(): { id: string; name: string; description: string; enabled: boolean; active: boolean; missing: string[]; env: { name: string; description: string; secret?: boolean; value?: string }[] }[];
+  integrations(): { id: string; name: string; description: string; enabled: boolean; active: boolean; screens?: ScreenDeclaration[]; missing: string[]; env: { name: string; description: string; secret?: boolean; value?: string }[] }[];
   setEnabled(id: string, enabled: boolean): Promise<void>;
   configure(id: string, values: Record<string, unknown>): Promise<void>;
 }
@@ -107,6 +107,16 @@ export interface IntegrationManifest {
   essential?: boolean;
   /** Starts switched off, because it widens what agents can do. */
   defaultOff?: boolean;
+  /**
+   * Pages it adds with no interface code: each is drawn from what its own route
+   * `GET /<integration id>/screens/<screen id>` returns, a spec in Generative UI's components.
+   */
+  screens?: ScreenDeclaration[];
+}
+
+export interface ScreenDeclaration {
+  id: string;
+  label: string;
 }
 
 export interface RouteRequest {

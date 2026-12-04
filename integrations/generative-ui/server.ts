@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import type { Spec } from '@json-render/core';
 import type { Session } from '@goalkeeper/sdk';
-import type { ServerSetup } from '@goalkeeper/sdk/server';
+import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService } from '../sessions/api.ts';
 import { fileToolServer } from '../sessions/file-tools.ts';
 import { StoreService } from '../store/api.ts';
-import { checked, guide, patched } from './catalog.ts';
+import { checked, guide, patched, SCREEN_ID } from './catalog.ts';
 
 export interface Panel {
   id: string;
@@ -54,5 +54,29 @@ const setup: ServerSetup = ctx => {
     ui: { harmless: true, ...fileToolServer(join(ctx.dataDir, 'ui', session.id), { tools: TOOLS, call: (name, args) => call(session, name, args), maxCalls: 300 }) },
   }));
   ctx.route('GET', '/sessions/:id/panels', ({ params }) => panels.all().filter(p => p.sessionId === params.id));
+
+  // Screens: whole pages an integration declares in its manifest, written as specs rather than code,
+  // so one written for you (by Keeper, say) can add its own without a rebuild.
+  const declared = () =>
+    ctx.app
+      .integrations()
+      .filter(i => i.active)
+      .flatMap(i => (i.screens ?? []).filter(s => SCREEN_ID.test(String(s?.id))).map(s => ({ integration: i.id, from: i.name, id: s.id, label: String(s.label || s.id).slice(0, 60) })));
+  ctx.route('GET', '/screens', declared);
+  ctx.route('GET', '/screens/:integration/:screen', async ({ params }) => {
+    const screen = declared().find(s => s.integration === params.integration && s.id === params.screen);
+    if (!screen) throw new HttpError(404, 'No such screen, or its integration is off');
+    let spec: unknown;
+    try {
+      spec = await ctx.app.request('GET', `/${screen.integration}/screens/${screen.id}`);
+    } catch (error) {
+      throw new HttpError(502, `${screen.from} could not draw it: ${(error as Error).message}`);
+    }
+    try {
+      return { ...screen, spec: checked(spec) };
+    } catch (error) {
+      throw new HttpError(502, `${screen.from} drew something this app cannot show: ${(error as Error).message}`);
+    }
+  });
 };
 export default setup;
