@@ -24,6 +24,8 @@ const setup: ServerSetup = ctx => {
   const reports = ctx.env('NTFY_REPORTS') === 'true';
   const link = ctx.env('GOALKEEPER_PUBLIC_URL');
   ctx.after(DecisionHook, decision => {
+    // Filed away by a rule before anyone was told: nothing to tell.
+    if (decision.status !== 'open') return;
     if (decision.kind === 'read' && !reports) return;
     // An ntfy outage must not hold up or fail the work that raised the decision.
     fetch(server, {

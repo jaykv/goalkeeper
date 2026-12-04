@@ -1,0 +1,8 @@
+{
+  "id": "needs-you-rules",
+  "name": "Needs you rules",
+  "description": "Keeps Needs you to what matters: reports you only skim, such as a workflow that finished fine, are filed away as read, counted and still there to look at. Anything that asks you to decide always reaches you.",
+  "category": "Work",
+  "requires": ["store", "needs-you"],
+  "portable": [{ "collection": "needs-you-rules", "label": "Needs you rules", "omit": ["quieted", "lastAt"] }]
+}

@@ -82,6 +82,8 @@ const setup: ServerSetup = ctx => {
   });
 
   ctx.after(DecisionHook, decision => {
+    // Filed away by a rule before anyone was told: nothing to tell.
+    if (decision.status !== 'open') return;
     if (decision.kind === 'read' && !reports) return;
     // Delivery must not hold up or fail the work that raised the decision.
     for (const subscriber of subscribers.all()) void push(subscriber, payload(decision));
