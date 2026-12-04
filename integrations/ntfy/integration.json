@@ -1,0 +1,14 @@
+{
+  "id": "ntfy",
+  "name": "Phone notifications (ntfy)",
+  "description": "Pushes what needs you to your phone or desktop through ntfy, the open-source notification service you can host yourself. Tapping one opens Needs you.",
+  "category": "Connections",
+  "requires": ["needs-you"],
+  "env": [
+    { "name": "NTFY_TOPIC", "description": "The topic to publish to. Anyone who knows it can read it, so make it long and unguessable", "required": true, "secret": true },
+    { "name": "NTFY_SERVER", "description": "The ntfy server, default https://ntfy.sh" },
+    { "name": "NTFY_TOKEN", "description": "An access token, if your server needs one", "secret": true },
+    { "name": "NTFY_REPORTS", "description": "Also notify for reports that only need reading (off: only what blocks work)", "type": "boolean" },
+    { "name": "GOALKEEPER_PUBLIC_URL", "description": "Used to open Needs you from the notification" }
+  ]
+}

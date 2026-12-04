@@ -1,3 +1,5 @@
+import type { Decision } from '@goalkeeper/sdk';
+import { message as ntfyMessage } from '../integrations/ntfy/server.ts';
 import { describe, expect, it } from 'vitest';
 import { parsePlan } from '../integrations/bots/plan.ts';
 import { measure, verdict } from '../integrations/checks/measure.ts';
@@ -51,4 +53,20 @@ describe('Claude Code output', () => {
 
 it('splits a wiki into pages without splitting code', () => {
   expect(splitPages('# A\n```sh\n# not a page\n```\n# B\ntext').map(p => p.title)).toEqual(['A', 'B']);
+});
+
+describe('ntfy', () => {
+  const decision: Decision = { id: 'd', kind: 'approve', title: 'Review: Add a health check', detail: 'Added it.\n\nAll   12 pass', evidence: [], status: 'open', createdAt: 0 };
+  it('says what needs you, loudly when it blocks work, and opens Needs you', () => {
+    expect(ntfyMessage({ ...decision }, 'topic', 'https://gk.example/')).toEqual({
+      topic: 'topic',
+      title: 'Needs you: Review: Add a health check',
+      message: 'Added it. All 12 pass',
+      priority: 4,
+      tags: ['raising_hand'],
+      click: 'https://gk.example/needs-you',
+    });
+    expect(ntfyMessage({ ...decision, kind: 'read' }, 'topic')).toMatchObject({ priority: 2, tags: ['memo'] });
+    expect(ntfyMessage({ ...decision, kind: 'read' }, 'topic')).not.toHaveProperty('click');
+  });
 });

@@ -295,6 +295,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `overview` | Your agents at a glance: what needs you, what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
+| `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
 | `command-palette` | Ctrl+K (⌘K) to go to any page, Bot, session or decision, start work, or switch light and dark |
 | `integrations-manager` | Settings and this list |
 
@@ -326,7 +327,7 @@ board, a dream started by a real compaction, and a mod denying, rewriting and an
 The Mastra agent was run against a local OpenAI-compatible stand-in, not a real model. In Docker:
 the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
 
-Not yet tried: any agent working inside the container, a real custom provider, opening a pull
+Not yet tried: any agent working inside the container, a real ntfy server, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
 collector, MCP tools listed for a real agent, command hooks with a real agent, a timed wake.
 
