@@ -77,6 +77,25 @@ when the Mastra agent is chosen; Bots and triggers use the first.
 
 `GOALKEEPER_MASTRA_MODEL=provider/model`, with that provider's key, uses Mastra's model router.
 
+### Fallbacks
+
+Settings → Fallbacks. When a try fails, its message is read as rate limited or overloaded, timed
+out, a server or network error, a refused key or bill, a conversation too long for the model, a
+content filter, or something else. A passing failure is tried again on the same model, after the
+wait the provider asked for (`Retry-After`) or 2, 4, 8… seconds, at most 30. Then the turn moves
+along a chain: ordered agents and models, chosen for turns by a given agent, model, Bot, project or
+mode, the chain matching the most of those winning. A model that just failed rests (a minute when
+busy, 30 seconds when down or slow, ten minutes when its key is refused), and new turns start on
+the next one meanwhile. A chain can also give up on a try that says nothing for so many seconds.
+
+With no chain, a model is retried twice and nothing else is tried: another provider would be sent
+your code. A fallback after the agent had started tells the next model to check the files and carry
+on. The chat shows each retry and fallback, Provenance records `model.failed` and `model.used`, and
+the settings page shows how each model has been doing since the server started. Over the API:
+`GET /api/fallbacks`, `POST /api/fallbacks/:id` (`default` for the catch-all), `DELETE`, and
+`GET /api/fallbacks/for/:session` for the order a session would go in. A mod can decide instead with
+the `model.attempt` hook. Claude Code is offered as one agent: it runs on its own default model.
+
 ## Projects
 
 The context you switch between, from the list column. A project is a goal, **one or more
@@ -347,7 +366,7 @@ board, a dream started by a real compaction, and a mod denying, rewriting and an
 The Mastra agent was run against a local OpenAI-compatible stand-in, not a real model. In Docker:
 the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
 
-Not yet tried: any agent working inside the container, a real ntfy server, a real custom provider, opening a pull
+Not yet tried: any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
 collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, command hooks with a real agent, a timed wake.
 

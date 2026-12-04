@@ -145,6 +145,8 @@ const setup: ServerSetup = ctx => {
   ctx.route('GET', '/fallbacks', () => ({
     chains: all(),
     kinds: KINDS,
+    runners: sessions.runners().map(r => ({ id: r.id, label: r.label, unavailable: r.unavailable() ?? null, models: r.models?.() ?? [] })),
+    modes: sessions.modes().map(m => ({ id: m.id, label: m.label })),
     health: [...health.values()].sort((a, b) => (b.lastAt ?? 0) - (a.lastAt ?? 0)),
     recent,
   }));

@@ -113,6 +113,7 @@ const setup: ServerSetup = ctx => {
 | `memory.write`, `dream` | a note; whether to dream | the dream |
 | `knowledge.search` | the hits an agent's search returns: add your own source's | |
 | `repo.merge` | a branch leaving (refuse only) | the same |
+| `model.attempt` | which agent and model a try runs on; after a failure, whether and when to retry | how the try went |
 | `store.write` | any record any integration saves or deletes | the same |
 
 - `ctx.before(hook, handler, { priority })`: lower runs first, then load order. Each sees what the one

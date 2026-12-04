@@ -34,6 +34,7 @@ export default defineConfig({
     triggers: screen('/settings/issue-triggers', 'integrations/issue-triggers/web.tsx', 'see "Checked every five minutes"'),
     'code-hosts': screen('/settings/code-hosts', 'integrations/code-hosts/web.tsx', 'see "Where your repositories live"', 'see "GitLab"'),
     models: screen('/settings/models', 'integrations/providers/web.tsx', 'see "Test & save"'),
+    fallbacks: screen('/settings/fallbacks', 'integrations/fallbacks/web.tsx', 'see "Every other turn"', 'tap "Add a chain"', 'see "Move on when it is"'),
     board: screen('/board', 'integrations/board/web.tsx', 'see "www is live"', 'see "Needs you: Review: Add a health check"'),
     channel: screen('/board/deploys', 'integrations/board/web.tsx', 'tap "Reply"', 'see "Thread in #deploys"'),
     dreams: screen('/dreams', 'integrations/dreams/web.tsx', 'see "No measure is set"'),
