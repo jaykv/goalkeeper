@@ -1,7 +1,7 @@
 import { Problem } from '@goalkeeper/sdk/ui';
 import { useSlots } from '@goalkeeper/sdk/web';
 import { ArrowUp, Square } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 interface Props {
   placeholder: string;
@@ -12,19 +12,30 @@ interface Props {
   /** Extra pickers, shown beside the mode. */
   children?: ReactNode;
   pickMode?: boolean;
+  /** Starting points under an empty box: tapping one fills it in, for you to change and send. */
+  suggestions?: string[];
 }
 
-export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode }: Props) {
+export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions }: Props) {
   const { composerModes, composerActions } = useSlots();
   const [text, setText] = useState('');
   const [mode, setMode] = useState('normal');
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Grows with what you write, up to about ten lines, then scrolls.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+  }, [text]);
   const send = () => {
     if (text.trim() && !busy) onSend(text.trim(), mode, () => setText(''));
   };
   return (
     <div className="w-full space-y-1">
-      <div className="rounded-2xl border border-border bg-card p-3">
+      <div className="rounded-2xl border border-border bg-card p-3 transition-colors focus-within:border-foreground/30">
         <textarea
+          ref={box}
           className="w-full resize-none bg-transparent text-sm outline-none"
           rows={2}
           aria-label={placeholder}
@@ -74,6 +85,19 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
         </div>
       </div>
       <Problem error={error} />
+      {suggestions && !text && (
+        <div className="flex flex-wrap justify-center gap-2 pt-2">
+          {suggestions.map(idea => (
+            <button
+              key={idea}
+              className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+              onClick={() => (setText(idea), box.current?.focus())}
+            >
+              {idea}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

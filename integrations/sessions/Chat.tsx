@@ -1,7 +1,7 @@
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { MarkdownRenderer } from '@mastra/playground-ui/components/MarkdownRenderer';
-import { LoaderCircle, RotateCcw } from 'lucide-react';
+import { ChevronRight, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Composer } from './Composer.tsx';
 
@@ -32,14 +32,46 @@ function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => vo
   }
   if (event.type === 'text') return <div className="text-sm"><MarkdownRenderer>{withoutPlan(event.text)}</MarkdownRenderer></div>;
   if (event.type === 'error') return <p className="text-sm text-red-700 dark:text-red-400">{event.text}</p>;
+  const Icon = stepIcon(event.verb);
+  const label = (
+    <>
+      <Icon size={13} className="shrink-0 text-muted-foreground" aria-hidden />
+      <span className="shrink-0 text-muted-foreground">{event.verb}</span>
+      <span className="min-w-0 truncate font-mono text-xs">{event.target}</span>
+    </>
+  );
+  if (!event.output) return <div className="flex items-center gap-2 py-0.5 text-sm">{label}</div>;
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer list-none truncate">
-        <span className="text-muted-foreground">{event.verb}</span> {event.target}
+    <details className="group/step text-sm">
+      <summary className="flex list-none items-center gap-2 rounded-md py-0.5 hover:bg-card [&::-webkit-details-marker]:hidden">
+        {label}
+        <ChevronRight size={13} className="ml-auto shrink-0 text-muted-foreground transition-transform group-open/step:rotate-90" aria-hidden />
       </summary>
-      {event.output && <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-card p-2 text-xs">{event.output}</pre>}
+      <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-card p-2 text-xs">{event.output}</pre>
     </details>
   );
+}
+
+/** A glance at the kind of step, from the verb the runner reported. */
+function stepIcon(verb: string) {
+  const v = verb.toLowerCase();
+  if (/^(ran|run|exec|bash|shell)/.test(v)) return SquareTerminal;
+  if (/^(wrote|write|edit|creat|chang|updat|delet|mov)/.test(v)) return Pencil;
+  if (/^(read|open|view|list)/.test(v)) return FileText;
+  if (/^(search|grep|find|glob)/.test(v)) return Search;
+  if (/^(fetch|brows|visit|navigat|request)/.test(v)) return Globe;
+  return Wrench;
+}
+
+/** Runs of steps sit together on one line down the side, so the words stand out from the work. */
+function groupSteps(events: SessionEvent[]) {
+  const groups: { start: number; events: SessionEvent[] }[] = [];
+  events.forEach((event, i) => {
+    const last = groups.at(-1);
+    if (event.type === 'step' && last?.events[0]?.type === 'step') last.events.push(event);
+    else groups.push({ start: i, events: [event] });
+  });
+  return groups;
 }
 
 const elapsed = (since: number) => {
@@ -57,10 +89,16 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
   const stop = useSend<void>(() => [`/sessions/${sessionId}/stop`]);
   const restore = useSend<number>(eventIndex => [`/sessions/${sessionId}/restore`, 'POST', { eventIndex }]);
   const end = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  // Follow new words only while the reader is at the bottom; scrolling up to read stays put.
+  const following = useRef(true);
   const count = session.data?.events.length;
+  useEffect(() => {
+    following.current = true;
+  }, [sessionId]);
   // Braces: scrollIntoView returns a promise in some browsers, which React would take for a cleanup.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
+    if (following.current) end.current?.scrollIntoView({ block: 'end' });
   }, [count, sessionId, session.data?.partial]);
 
   if (!session.data) return <p className="p-4 text-sm text-muted-foreground">{session.error?.message ?? 'Loading…'}</p>;
@@ -68,19 +106,34 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
   const asked = session.data.events.findLast(e => e.type === 'user')?.at ?? session.data.createdAt;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 overflow-y-auto"
+        onScroll={e => {
+          const el = e.currentTarget;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+      >
         <div className="mx-auto max-w-2xl space-y-3 p-4">
-          {session.data.events.map((event, i) => (
-            <Event
-              key={i}
-              event={event}
-              onRestore={
-                event.type === 'user' && event.checkpoint && !working
-                  ? () => confirm('Put the files back to before this message? Later changes are discarded.') && restore.mutate(i)
-                  : undefined
-              }
-            />
-          ))}
+          {groupSteps(session.data.events).map(group =>
+            group.events[0]!.type === 'step' ? (
+              <div key={group.start} className="space-y-0.5 border-l-2 border-border pl-3">
+                {group.events.map((event, j) => (
+                  <Event key={group.start + j} event={event} />
+                ))}
+              </div>
+            ) : (
+              <Event
+                key={group.start}
+                event={group.events[0]!}
+                onRestore={
+                  group.events[0]!.type === 'user' && group.events[0]!.checkpoint && !working
+                    ? () => confirm('Put the files back to before this message? Later changes are discarded.') && restore.mutate(group.start)
+                    : undefined
+                }
+              />
+            ),
+          )}
           {session.data.partial && (
             <div className="text-sm">
               <MarkdownRenderer>{session.data.partial.split('```json')[0]!}</MarkdownRenderer>

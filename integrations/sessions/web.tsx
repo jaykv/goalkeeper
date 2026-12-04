@@ -39,10 +39,17 @@ function Home() {
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-4">
       <div className="w-full max-w-2xl space-y-4">
+        <Waiting />
         <h1 className="text-center text-2xl">What should we work on?</h1>
         <Composer
           placeholder="Ask goalkeeper to build features, fix bugs, or work on your code"
           pickMode
+          suggestions={[
+            'Find and fix the flakiest test',
+            'Explain how this codebase is organised',
+            'Add tests where coverage is thinnest',
+            'Tidy up the README',
+          ]}
           busy={create.isPending}
           error={create.error}
           onSend={(prompt, mode, done) =>
@@ -84,6 +91,22 @@ function Home() {
         {runners.data && ready.length === 0 && <Problem error={new Error('No agent runner is available. See Settings.')} />}
       </div>
     </div>
+  );
+}
+
+/** A quiet pointer to what needs you, so the front door never hides it. */
+function Waiting() {
+  const decisions = useApi<{ status: string }[]>('/decisions', { interval: 5000 });
+  const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
+  if (!count) return null;
+  return (
+    <Link
+      to="/needs-you"
+      className="mx-auto flex w-fit items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs transition-colors hover:border-foreground/30"
+    >
+      <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
+      {count} {count === 1 ? 'thing needs' : 'things need'} you
+    </Link>
   );
 }
 

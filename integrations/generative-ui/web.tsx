@@ -76,8 +76,9 @@ const drawn: Drawn = {
         {props.items.map((item: { label: string; value: number }, i: number) => (
           <div key={i} className="flex items-center gap-2 text-xs">
             <span className="w-28 shrink-0 break-words">{item.label}</span>
-            <span className="h-3 rounded-sm bg-foreground/60" style={{ width: `${(item.value / top) * 55}%` }} />
-            <span>{item.value}</span>
+            {/* One series: the reference blue, square at the baseline and round at the data end. */}
+            <span className="h-3 rounded-r-[4px] bg-[#257de0] dark:bg-[#338ced]" style={{ width: `${(item.value / top) * 55}%` }} />
+            <span className="tabular-nums">{item.value}</span>
           </div>
         ))}
       </div>
@@ -88,7 +89,9 @@ const drawn: Drawn = {
       <p>
         {props.label}: {Math.round(props.percent)}%
       </p>
-      <progress className="w-full" max={100} value={props.percent} aria-label={props.label} />
+      <div role="progressbar" aria-label={props.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(props.percent)} className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-[#257de0] transition-[width] dark:bg-[#338ced]" style={{ width: `${Math.max(0, Math.min(100, props.percent))}%` }} />
+      </div>
     </div>
   ),
   Checklist: ({ props }) => (
