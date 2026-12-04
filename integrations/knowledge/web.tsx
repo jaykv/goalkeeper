@@ -211,6 +211,7 @@ function Briefed({ briefing, principles }: { briefing?: Briefing; principles?: n
 function TrySearch({ scope }: { scope: string }) {
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');
+  const gaps = useApi<{ id: string; query: string; sessions: number; asked: boolean }[]>('/knowledge/gaps', { interval: 10000 });
   const hits = useApi<Hit[]>(`/knowledge/search?q=${encodeURIComponent(asked)}&${scope}`, { enabled: !!asked, interval: false });
   return (
     <div className="space-y-3">
@@ -234,6 +235,20 @@ function TrySearch({ scope }: { scope: string }) {
           <p className="whitespace-pre-wrap text-xs text-muted-foreground">{h.text}</p>
         </Card>
       ))}
+      {!!gaps.data?.length && (
+        <section className="space-y-1 pt-2" data-testid="knowledge-gaps">
+          <h2 className="text-xs text-muted-foreground">Agents searched for these and found nothing</h2>
+          {gaps.data.map(g => (
+            <button key={g.id} className="flex w-full items-baseline justify-between gap-2 rounded-lg px-2 py-1 text-left text-sm hover:bg-card" onClick={() => (setQ(g.query), setAsked(g.query))}>
+              <span className="min-w-0 truncate">{g.query}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {g.sessions} session{g.sessions === 1 ? '' : 's'}
+                {g.asked && ' · in Needs you'}
+              </span>
+            </button>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

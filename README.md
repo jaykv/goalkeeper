@@ -240,6 +240,8 @@ work, in one place: principles, your notes and playbooks, and what dreams learne
 - Each note shows how often it was read, found or called, and which ones have never reached an agent.
 - **What agents read** shows the exact instructions an agent there starts with, by where they come
   from and how big each part is. **Try a search** runs the search an agent would.
+- When agents in two separate sessions search for the same thing and find nothing, **Needs you** asks
+  you once. Your answer becomes a note they look up next time.
 - Search is ranked (BM25) over your notes, with no index or service to run. Another search source,
   such as a vector store or a docs site, joins through the `knowledge.search` hook.
 

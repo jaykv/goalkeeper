@@ -2,16 +2,31 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
+import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { SessionsService, TurnHook } from '../sessions/api.ts';
 import { fileToolServer } from '../sessions/file-tools.ts';
 import { StoreService } from '../store/api.ts';
 import { KnowledgeSearchHook, KnowledgeService, type Hit } from './api.ts';
 import { applies, brief, expandPlaybook, tokens, type Note, type Usage } from './brief.ts';
-import { rank } from './search.ts';
+import { rank, words } from './search.ts';
 
 export { applies, expandPlaybook, type Note } from './brief.ts';
 
 type Scope = Pick<Session, 'id' | 'repoId' | 'projectId'>;
+
+/** A question agents asked and found nothing for. */
+interface Gap {
+  id: string;
+  query: string;
+  repoId: string;
+  projectId?: string;
+  sessionIds: string[];
+  decisionId?: string;
+}
+
+/** Asked in this many separate sessions, a gap goes to Needs you. */
+const GAP_SESSIONS = 2;
+const NOBODY = 'nobody';
 
 const TOOLS = [
   {
@@ -32,6 +47,8 @@ const setup: ServerSetup = ctx => {
   /** Kept apart from the notes, so a universe carries what people wrote and not how often it was read. */
   const usage = store.collection<Usage>('knowledge-usage');
   const sessions = ctx.use(SessionsService);
+  const inbox = ctx.optional(InboxService);
+  const gaps = store.collection<Gap>('knowledge-gaps');
 
   const count = (id: string, what: 'briefed' | 'found' | 'called') => {
     const was = usage.get(id) ?? { id, briefed: 0, found: 0, called: 0 };
@@ -66,6 +83,7 @@ const setup: ServerSetup = ctx => {
       if (!query) throw new Error('query is required');
       const hits = await search(query, session);
       hits.forEach(h => h.noteId && count(h.noteId, 'found'));
+      if (!hits.length) missed(query, session);
       if (!hits.length) return 'Nothing found. Nobody has written this down here yet.';
       return `${hits.map((h, i) => `${i + 1}. ${h.title} (${h.source}${h.url ? `, ${h.url}` : ''})\n${h.text}`).join('\n\n')}\n\nRead a note in full with knowledge_read.`;
     }
@@ -75,6 +93,33 @@ const setup: ServerSetup = ctx => {
     count(note.id, 'found');
     return note.body;
   }
+
+  /** The same question, however it is worded, asked again by another session, is worth a person's answer. */
+  function missed(query: string, session: Session) {
+    const key = [...new Set(words(query))].sort().join(' ');
+    if (!key || session.hidden) return;
+    const id = `${session.repoId}:${session.projectId ?? ''}:${key}`.slice(0, 200);
+    const was = gaps.get(id) ?? { id, query, repoId: session.repoId, projectId: session.projectId, sessionIds: [] };
+    if (was.sessionIds.includes(session.id)) return;
+    const gap = { ...was, query, sessionIds: [...was.sessionIds, session.id].slice(-10) };
+    if (inbox && !gap.decisionId && gap.sessionIds.length >= GAP_SESSIONS) {
+      gap.decisionId = inbox.add({
+        kind: 'choose',
+        title: `Agents keep asking: “${query.slice(0, 80)}”`,
+        detail: `${gap.sessionIds.length} sessions searched knowledge for this and found nothing. Answer in a line or two and it becomes a note they look up next time.`,
+        sessionId: session.id,
+        options: [{ id: NOBODY, label: 'Nobody needs to know this' }],
+        evidence: [{ label: 'Asked in', value: `${gap.sessionIds.length} sessions` }],
+      }).id;
+    }
+    gaps.put(gap);
+  }
+  ctx.after(ResolveHook, decision => {
+    const gap = gaps.all().find(g => g.decisionId === decision.id);
+    const answer = decision.resolution?.trim();
+    if (!gap || !answer || answer === NOBODY || answer === 'dismiss') return;
+    notes.put(draft({ title: gap.query.slice(0, 120), body: answer, reach: 'lookup', repoId: gap.repoId, projectId: gap.projectId }));
+  });
 
   sessions.addTools(session => ({
     knowledge: { harmless: true, ...fileToolServer(join(ctx.dataDir, 'knowledge-tools', session.id), { tools: TOOLS, call: (name, args) => call(session, name, args) }) },
@@ -132,6 +177,14 @@ const setup: ServerSetup = ctx => {
       knowledge: { full: own.full.map(n => n.id), named: own.named.map(n => ({ id: n.note.id, why: n.why })), limit: own.limit },
     };
   });
+  /** Questions agents searched for and found nothing, most asked first. */
+  ctx.route('GET', '/knowledge/gaps', () =>
+    gaps
+      .all()
+      .map(g => ({ id: g.id, query: g.query, repoId: g.repoId, projectId: g.projectId, sessions: g.sessionIds.length, asked: !!g.decisionId }))
+      .sort((a, b) => b.sessions - a.sessions)
+      .slice(0, 20),
+  );
   /** What an agent's search would turn up here. */
   ctx.route('GET', '/knowledge/search', async ({ query }) =>
     search(String(query.q ?? ''), { id: 'preview', repoId: query.repoId ?? '', projectId: query.projectId || undefined }),

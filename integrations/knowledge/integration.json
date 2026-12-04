@@ -1,11 +1,14 @@
 {
   "id": "knowledge",
   "name": "Knowledge and playbooks",
-  "description": "Notes every session reads, and !playbooks you can call.",
+  "description": "Notes agents read or look up, !playbooks you call, and what agents keep asking that nobody wrote down.",
   "category": "Knowledge",
   "requires": [
     "store",
     "sessions"
+  ],
+  "optional": [
+    "needs-you"
   ],
   "portable": [
     {

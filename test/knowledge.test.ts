@@ -72,4 +72,27 @@ describe('knowledge', () => {
     expect((await p.call('GET', `/knowledge/search?q=staging&repoId=${repo.id}`))[0].title).toBe('Deploys');
     await p.kernel.stop();
   });
+
+  it('asks a person, once, what agents keep searching for and not finding, and keeps the answer', async () => {
+    const p = await product(async request => {
+      await useTool(request.tools.knowledge!, 'knowledge_search', { query: request.prompt });
+    });
+    const repo = await p.call('POST', '/repos', { path: gitRepo() });
+    const ask = async (prompt: string) => {
+      const { id } = await p.call<Session>('POST', '/sessions', { prompt, repoId: repo.id, runner: 'scripted' });
+      await until(async () => (await p.call<Session>('GET', `/sessions/${id}`)).status !== 'working');
+    };
+    await ask('Where are feature flags kept?');
+    expect(await p.call('GET', '/decisions')).toEqual([]);
+    await ask('feature flags: where kept');
+    await ask('where are the feature flags kept');
+    const [gap, ...more] = await p.call<any[]>('GET', '/decisions');
+    expect(more).toEqual([]);
+    expect(gap.title).toContain('Agents keep asking');
+    await p.call('POST', `/decisions/${gap.id}`, { resolution: 'In config/flags.yaml, one file per service.' });
+    const [note] = await p.call<Note[]>('GET', '/knowledge');
+    expect(note).toMatchObject({ body: 'In config/flags.yaml, one file per service.', reach: 'lookup', repoId: repo.id });
+    expect((await p.call('GET', `/knowledge/search?q=feature+flags&repoId=${repo.id}`))[0].noteId).toBe(note!.id);
+    await p.kernel.stop();
+  });
 });
