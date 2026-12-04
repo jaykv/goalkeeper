@@ -1,6 +1,6 @@
 # goalkeeper
 
-A self-hosted software agent workspace in the shape of Devin, where **everything is a plugin**.
+A self-hosted software agent workspace in the shape of Devin, where **everything is an integration**.
 You give a Bot a goal, not a backlog. It inspects the code, finds the biggest gap, delegates it to
 other agents, and brings you only the decisions that are yours.
 
@@ -8,10 +8,10 @@ other agents, and brings you only the decisions that are yours.
 
 ![A Bot, its chat and what it needs from you](docs/bot.png)
 
-## Run it
+## Run it on your machine
 
-Needs Node 22.19+, pnpm, git, and either the `claude` CLI (signed in) or a model key for the Mastra
-runner. Tried on macOS only.
+Needs Node 22.19+, pnpm and git, and for the agents either the `claude` CLI (signed in) or a model
+provider for the Mastra agent.
 
 ```sh
 pnpm install
@@ -19,82 +19,134 @@ pnpm build && pnpm start     # prints a link with a one-time token: open that li
 pnpm dev                     # the same, with live reload
 ```
 
-Then add a local repository under Settings → Repositories, and either ask for something on the home
-page or create a Bot.
+Add a repository under Settings → Repositories (a local path, or a git address to clone), then ask
+for something on the home page or create a Bot.
+
+## Deploy it
+
+One Node process serves the interface and the API. There is no database: state is files in one
+folder.
+
+```sh
+cp .env.example .env         # set GOALKEEPER_TOKEN, GOALKEEPER_PUBLIC_URL and a model
+docker compose up -d --build
+```
+
+It listens on `127.0.0.1:4300` of the host. Put your TLS proxy in front. `/healthz` needs no token.
+Without Docker: `pnpm install && pnpm build && pnpm start` with the same variables, on Linux
+(`bubblewrap`, `socat`, `ripgrep`) or macOS.
+
+The server refuses to listen beyond loopback without a token of 24+ characters and an `https`
+public address. There is one token and no user accounts: whoever has it can run commands on the
+host. The compose file loosens Docker's seccomp, AppArmor and system path protections, which the
+agent sandbox needs to make its own namespaces. Give it a machine of its own.
+
+For the Browser use integration in Docker, add `--build-arg BROWSER=1` (Chromium and ffmpeg). The image
+is then about 2.2 GB instead of 1.3 GB, and its Chromium is Debian's: rebuild often to patch it.
+
+A cloned repository is updated before each new session, and approving pushes the session's branch
+to its origin for review there. A local repository is merged into your checked-out branch instead.
 
 | Variable | Meaning |
 |---|---|
-| `GOALKEEPER_PORT` | Port, default 4300 (loopback only) |
+| `GOALKEEPER_TOKEN` | Access token. Generated and printed when unset (loopback only) |
+| `GOALKEEPER_PUBLIC_URL` | The address people open; required beyond loopback |
+| `GOALKEEPER_HOST`, `PORT` | Default `127.0.0.1`, `4300` |
 | `GOALKEEPER_DATA` | Data folder, default `~/.goalkeeper` |
-| `GOALKEEPER_CLAUDE_MODEL` | Model for the Claude Code runner |
-| `GOALKEEPER_MASTRA_MODEL` | `provider/model` for the Mastra runner, with that provider's API key |
+
+Each integration lists the variables it reads (see `.env.example` and Settings → Integrations). One
+that is missing a required variable stays off, and the server starts anyway.
+
+## Models
+
+Claude Code uses your Claude sign-in or key. The Mastra agent runs on any **OpenAI-compatible
+endpoint** you add under Settings → Models, or over the API:
+
+```sh
+curl -H "x-goalkeeper-token: $TOKEN" -H 'content-type: application/json' \
+  http://127.0.0.1:4300/api/providers \
+  -d '{"name":"local","baseUrl":"http://127.0.0.1:11434/v1","models":["qwen3-coder"]}'
+```
+
+Optional fields: `apiKey`, `auth` (`bearer` or `x-api-key`), `headers`, and `force` to save an
+endpoint that does not answer. Also `GET /api/providers`, `POST /api/providers/test`,
+`POST /api/providers/:name/message` and `DELETE /api/providers/:name`. Keys and header values are
+never returned, and are kept only while the address stays on the same server. Home offers the models
+when the Mastra agent is chosen; Bots and triggers use the first.
+
+`GOALKEEPER_MASTRA_MODEL=provider/model`, with that provider's key, uses Mastra's model router.
 
 ## How a Bot works
 
 1. You write its **goal**, **how you know**, what it may do and what it must **ask first**.
    Optionally a **measure**: a command of yours that prints a number.
-2. On each wake (by hand or on an interval) a read-only lead session inspects the code and plans.
+2. On each wake (by hand or on an interval) a read-only lead session inspects the code and plans,
+   optionally after independent investigators have each looked for something different.
 3. It delegates at most three tasks, each to its own session, stating what each should improve.
 4. goalkeeper runs your measure three times before and after. It is "held" only if every run after
    beats every run before. The agent that built the change has no say in this.
-5. **Needs you** gets one card per change (approve and merge), per choice, and a report.
+5. **Needs you** gets one card per change, per choice, and a report.
 6. It remembers what was approved, turned down, answered, or failed to help.
 
 ## What keeps agents in bounds
 
 - Each session works in **its own clone**. Your repository changes only when you approve or press
   Merge, and merging is refused if you have uncommitted changes.
-- The Claude Code runner uses Claude Code's OS sandbox: no network, no writes outside the clone.
-  No settings or hooks are loaded from the repository.
+- Claude Code runs in its OS sandbox, and not at all if the sandbox cannot start: no writes outside
+  the clone, no network except the hosts you list for the repository, and no reading of
+  goalkeeper's own records (provider keys, secrets). No settings or hooks come from the repository.
 - Git hooks are off and each clone's git config is restored before the server runs git in it.
-- The API listens on loopback and needs the token from the printed link, so an agent cannot approve
-  its own work.
+- The API needs the token, so an agent cannot approve its own work.
+- The agent's browser runs outside the sandbox. It reaches only this machine and the repository's
+  listed hosts, and a filter lets through browsing tools only, with no argument that names a file.
 
-**What it does not protect against:** sandboxed agents can still *read* files your user can read,
-including `~/.goalkeeper`. Secrets are stored unencrypted and handed to agents. The setup command,
-the Shell tab's prompt, and anything you merge run unsandboxed as you. Do not expose the port.
+**What it does not protect against:** a sandboxed agent can still *read* other files your user can
+read. Provider keys and secrets are stored unencrypted (mode 0600), and secrets are handed to
+agents. The Mastra agent has a weaker sandbox than Claude Code: the read denial and host list above
+are not applied to it. The setup command and anything you merge run unsandboxed.
 
-## Plugins
+## Integrations
 
-Each folder in `plugins/` is one plugin. The kernel (`packages/server/src/kernel.ts`) and the shell
-(`packages/web/src/Shell.tsx`) have no product features. Turn plugins on and off under
-Settings → Plugins; it applies at once and is refused while a session is working.
+Each folder in `integrations/` is one integration. The kernel (`packages/server/src/kernel.ts`) and
+the shell (`packages/web/src/Shell.tsx`) have no product features. Turn them on and off under
+Settings → Integrations; it applies at once and is refused while a session is working.
 
-| Plugin | Adds |
+| Integration | Adds |
 |---|---|
-| `store`, `repos` | Records on disk; repositories and session clones |
-| `sessions` | Home composer, session list, chat |
-| `session-progress`, `-shell`, `-code`, `-browser` | The tool tabs |
-| `runner-claude-code`, `runner-mastra` | What does the work |
-| `ask` | A read-only composer mode |
-| `bots`, `needs-you`, `checks` | Goals, the decision inbox, before/after measurement |
-| `review`, `github` | Agent review of a diff; open a pull request |
-| `wiki`, `knowledge`, `automations`, `secrets`, `search` | As named |
-| `plugins-manager` | Settings and this list |
+| `store`, `repos`, `sessions` | Records; repositories and clones; composer, session list, chat, restore to before a message |
+| `session-progress`, `-shell`, `-code`, `-editor`, `-browser` | The tool tabs |
+| `runner-claude-code`, `runner-mastra`, `providers` | What does the work, and on which models |
+| `browser-use` | A real browser for agents ([agent-browser](https://github.com/vercel-labs/agent-browser)), with screenshots and video. Off by default |
+| `bots`, `needs-you`, `checks`, `ask` | Goals, the decision inbox, measurement, a read-only mode |
+| `review`, `github`, `github-triggers`, `linear`, `slack` | Review; pull requests; sessions from labelled issues; notices to Slack |
+| `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
+| `integrations-manager` | Settings and this list |
 
-Writing one: [docs/plugins.md](docs/plugins.md).
+Writing one: [docs/integrations.md](docs/integrations.md).
 
 ## Compared with Devin: what is missing
 
 The layout was matched from Cognition's public pages and docs, not from a logged-in account, so
-expect differences in detail. Not built:
+expect differences in detail. It is not a 1-to-1 copy. Not built:
 
-- Cloud machines. A session is a clone on your computer, not a separate VM.
-- Computer use: an agent driving a browser or desktop, screen recordings. The Browser tab is a
-  preview you look at.
-- Slack, Teams, mobile, voice, iMessage.
-- Integrations such as Linear, Jira, and GitHub triggers or review comments.
-- A built-in editor (the Code tab is read-only), session sharing, teams, accounts, billing.
-- Agent network access: use a repository's setup command to install dependencies.
-- Replies stream a block at a time, not word by word, and the UI polls every second or two.
+- Cloud machines. A session is a clone on the one server, not a separate VM.
+- A desktop agent. The browser is there; other applications are not.
+- Slack is outgoing notices only: no chatting with it from Slack, Teams, phone or iMessage.
+- No Jira, no GitHub review comments, no webhooks: triggers poll every five minutes.
+- Session sharing, teams, accounts, billing.
+- The interface polls every second or two.
 
 ## Tested, and not
 
-`pnpm test` and `pnpm typecheck`. The tests drive the real plugins with a scripted agent, and run the
-Mastra runner against Mastra's test model. Run by hand with a real Claude Code agent: a session, a
-Bot from goal to merge, wiki generation, a review, and an automation (run on demand).
+`pnpm vet gate` runs the type check, the tests, every screen (accessibility and console errors) and
+the flows in `flows/`, against the real server with a scripted agent in place of the models.
 
-Not yet tried: the Mastra runner with a real model, opening a pull request, a timed wake or automation
-firing on its own, Linux.
+Run by hand with a real Claude Code agent (Haiku), on macOS: a session, a Bot from goal to merge,
+wiki generation, a review, an automation, and the browser with its host limit and the read denial.
+The Mastra agent was run against a local OpenAI-compatible stand-in, not a real model. In Docker:
+the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
+
+Not yet tried: any agent working inside the container, a real custom provider, opening a pull
+request, pushing an approved branch to a real remote, real Slack or Linear, a timed wake.
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

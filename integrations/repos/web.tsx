@@ -1,0 +1,73 @@
+import { Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
+import { useState } from 'react';
+import type { Repo } from './api.ts';
+import { setCurrentRepo, useCurrentRepo } from './current.ts';
+
+function Repositories() {
+  const repos = useApi<Repo[]>('/repos');
+  const [path, setPath] = useState('');
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [setupCommand, setSetupCommand] = useState('');
+  const [allowedHosts, setAllowedHosts] = useState('');
+  const add = useSend<void>(() => ['/repos', 'POST', { ...(/^(https|ssh):|^git@/.test(path) ? { url: path } : { path }), previewUrl, setupCommand, allowedHosts }]);
+  const remove = useSend<string>(id => [`/repos/${id}`, 'DELETE']);
+  return (
+    <div className="space-y-3">
+      {repos.data?.map(repo => (
+        <Card key={repo.id} className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{repo.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{repo.url ?? repo.path}</p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => remove.mutate(repo.id)}>
+            Remove
+          </Button>
+        </Card>
+      ))}
+      <Card className="space-y-2">
+        <Labeled label="A git address to clone, or the path of a repository on this machine">
+          <input className={field} value={path} onChange={e => setPath(e.target.value)} placeholder="https://github.com/you/app.git or /Users/you/code/app" />
+        </Labeled>
+        <Labeled label="Preview URL, if the app serves one (optional)">
+          <input className={field} value={previewUrl} onChange={e => setPreviewUrl(e.target.value)} placeholder="http://localhost:3000" />
+        </Labeled>
+        <Labeled label="Setup command, run in each fresh copy before the agent starts (optional)">
+          <input className={field} value={setupCommand} onChange={e => setSetupCommand(e.target.value)} placeholder="npm ci" />
+        </Labeled>
+        <Labeled label="Hosts agents may reach (optional; none by default)">
+          <input className={field} value={allowedHosts} onChange={e => setAllowedHosts(e.target.value)} placeholder="registry.npmjs.org" />
+        </Labeled>
+        <Problem error={add.error} />
+        <Button size="sm" disabled={!path.trim()} onClick={() => add.mutate(undefined, { onSuccess: () => setPath('') })}>
+          Add repository
+        </Button>
+      </Card>
+    </div>
+  );
+}
+
+/** The switcher at the foot of the list, where Devin keeps the organisation. */
+function Switcher() {
+  const repos = useApi<Repo[]>('/repos');
+  const current = useCurrentRepo();
+  if (!repos.data?.length) return null;
+  return (
+    <div className="sticky bottom-0 mt-auto bg-background pt-2">
+      <select
+        className={field}
+        aria-label="Current repository"
+        value={repos.data.some(r => r.id === current) ? current : repos.data[0]!.id}
+        onChange={e => setCurrentRepo(e.target.value)}
+      >
+        {repos.data.map(r => (
+          <option key={r.id} value={r.id}>
+            {r.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export default defineWebIntegration({ panel: [{ id: 'repo-switcher', order: 90, Component: Switcher }], settings: [{ id: 'repos', label: 'Repositories', order: 1, Component: Repositories }] });

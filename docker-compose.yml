@@ -1,0 +1,20 @@
+# docker compose up -d, with the settings in .env (copy .env.example).
+services:
+  goalkeeper:
+    build: .
+    env_file: .env
+    ports:
+      # Loopback only: put your TLS proxy in front.
+      - '127.0.0.1:4300:4300'
+    volumes:
+      - goalkeeper-data:/data
+    restart: unless-stopped
+    # The agent sandbox creates its own namespaces inside the container, which Docker's default
+    # profile forbids. This loosens the container's isolation: run it on a machine you can afford
+    # to lose, not beside other things you care about.
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+      - systempaths=unconfined
+volumes:
+  goalkeeper-data:

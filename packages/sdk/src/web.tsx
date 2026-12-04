@@ -1,4 +1,4 @@
-/** The browser half of the plugin contract: slots the shell renders and plugins fill. */
+/** The browser half of the integration contract: slots the shell renders and integrations fill. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import type { Session } from './primitives.ts';
@@ -12,7 +12,7 @@ export interface RailItem {
   placement?: 'top' | 'bottom';
 }
 
-export interface WebPlugin {
+export interface WebIntegration {
   /** Icons in the narrow rail on the far left. */
   rail?: RailItem[];
   routes?: { path: string; element: ReactNode }[];
@@ -22,15 +22,17 @@ export interface WebPlugin {
   sessionTabs?: { id: string; label: string; order: number; Component: ComponentType<{ session: Session }> }[];
   /** Buttons in a session's header. */
   sessionActions?: { id: string; Component: ComponentType<{ session: Session }> }[];
+  /** Buttons in the composer that can add to what you are typing. */
+  composerActions?: { id: string; Component: ComponentType<{ insert: (text: string) => void }> }[];
   /** Choices in the composer's mode picker. */
   composerModes?: { id: string; label: string }[];
   settings?: { id: string; label: string; order: number; Component: ComponentType }[];
 }
 
-export const defineWebPlugin = (plugin: WebPlugin) => plugin;
+export const defineWebIntegration = (integration: WebIntegration) => integration;
 
-/** Everything contributed by the plugins that are switched on. */
-export const SlotsContext = createContext<Required<WebPlugin> | null>(null);
+/** Everything contributed by the integrations that are switched on. */
+export const SlotsContext = createContext<Required<WebIntegration> | null>(null);
 export const useSlots = () => {
   const slots = useContext(SlotsContext);
   if (!slots) throw new Error('Slots are only available inside the shell');
@@ -39,23 +41,41 @@ export const useSlots = () => {
 
 const TOKEN = 'goalkeeper.token';
 
-/** The server prints a link carrying the token; keep it for this tab and drop it from the URL. */
-export function takeToken(): void {
+/** The server prints a link carrying the token; keep it in this browser and drop it from the URL. */
+export function takeToken(fallback?: string): void {
   const match = /#token=([\w-]+)/.exec(location.hash);
-  if (!match) return;
-  sessionStorage.setItem(TOKEN, match[1]!);
+  if (!match) {
+    if (fallback) localStorage.setItem(TOKEN, fallback);
+    return;
+  }
+  localStorage.setItem(TOKEN, match[1]!);
   history.replaceState(null, '', location.pathname + location.search);
+}
+
+/** A file behind the token, as a URL an <img> or <video> can show. */
+export function signIn(token: string): void {
+  localStorage.setItem(TOKEN, token.trim());
+  location.reload();
+}
+
+export class Unauthorized extends Error {}
+
+export async function fileUrl(path: string): Promise<string> {
+  const response = await fetch(`/api${path}`, { headers: { 'x-goalkeeper-token': localStorage.getItem(TOKEN) ?? '' } });
+  if (!response.ok) throw new Error(response.statusText);
+  return URL.createObjectURL(await response.blob());
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method,
-    headers: { 'x-goalkeeper-token': sessionStorage.getItem(TOKEN) ?? '', 'content-type': 'application/json' },
+    headers: { 'x-goalkeeper-token': localStorage.getItem(TOKEN) ?? '', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(response.status === 401 ? 'Open the link the server printed to sign in.' : (data.error ?? response.statusText));
+    if (response.status === 401) throw new Unauthorized('Sign in with the access token.');
+    throw new Error(data.error ?? response.statusText);
   }
   return data as T;
 }

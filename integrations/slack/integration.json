@@ -1,0 +1,1 @@
+{"id": "slack", "name": "Slack notices", "description": "Posts to a Slack channel when something needs you.", "requires": ["needs-you"], "env": [{"name": "SLACK_WEBHOOK_URL", "description": "An incoming webhook for the channel", "required": true}, {"name": "GOALKEEPER_PUBLIC_URL", "description": "Used to link back"}]}

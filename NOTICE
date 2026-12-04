@@ -2,6 +2,9 @@ goalkeeper
 
 Built on Mastra (https://github.com/mastra-ai/mastra): @mastra/core and @mastra/playground-ui,
 Apache License 2.0, used as published packages. No Mastra or Mastra Factory source is copied here.
+The integration contract and the custom provider settings follow ideas from Mastra Factory.
+
+Agents browse with agent-browser (https://github.com/vercel-labs/agent-browser), Apache License 2.0.
 
 The layout follows what Cognition has published about Devin. goalkeeper is not affiliated with,
 endorsed by, or built from any code or assets of Cognition or Mastra.

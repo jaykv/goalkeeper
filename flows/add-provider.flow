@@ -1,0 +1,8 @@
+# screens: models
+open /settings/models
+type provider-name "local"
+type provider-url "http://127.0.0.1:5499/v1"
+type provider-models "tiny"
+tap "Test & save"
+see "key"
+see "Send test message"

@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../packages/server/src/app.ts';
-import { discoverPlugins, Kernel, loadOrder, type LoadedPlugin } from '../packages/server/src/kernel.ts';
+import { discoverIntegrations, Kernel, loadOrder, type LoadedIntegration } from '../packages/server/src/kernel.ts';
 import { collect } from '../packages/web/src/slots.ts';
 import { root, tmp } from './helpers.ts';
 
-const plugin = (id: string, requires: string[] = [], extra: Partial<LoadedPlugin> = {}): LoadedPlugin => ({
+const integration = (id: string, requires: string[] = [], extra: Partial<LoadedIntegration> = {}): LoadedIntegration => ({
   manifest: { id, name: id, description: '', requires },
   dir: '',
   hasWeb: false,
@@ -13,15 +13,15 @@ const plugin = (id: string, requires: string[] = [], extra: Partial<LoadedPlugin
   ...extra,
 });
 
-describe('plugins', () => {
+describe('integrations', () => {
   it('start after what they require, and reject a missing or circular requirement', () => {
-    expect(loadOrder([plugin('a', ['b']), plugin('b')]).map(p => p.manifest.id)).toEqual(['b', 'a']);
-    expect(() => loadOrder([plugin('a', ['nope'])])).toThrow('not installed');
-    expect(() => loadOrder([plugin('a', ['b']), plugin('b', ['a'])])).toThrow('circle');
+    expect(loadOrder([integration('a', ['b']), integration('b')]).map(p => p.manifest.id)).toEqual(['b', 'a']);
+    expect(() => loadOrder([integration('a', ['nope'])])).toThrow('not installed');
+    expect(() => loadOrder([integration('a', ['b']), integration('b', ['a'])])).toThrow('circle');
   });
 
   it('take their routes, and those of dependants, with them when switched off', async () => {
-    const kernel = new Kernel([plugin('base'), plugin('child', ['base'])], tmp());
+    const kernel = new Kernel([integration('base'), integration('child', ['base'])], tmp());
     await kernel.start();
     await kernel.setEnabled('base', false);
     await expect(kernel.handle('GET', '/child', {}, undefined)).rejects.toThrow('No route');
@@ -31,16 +31,20 @@ describe('plugins', () => {
   });
 
   it('cannot be reloaded while one says it is busy', async () => {
-    const busy = plugin('busy', [], { setup: ctx => ctx.holdReload(() => 'still working') });
-    const kernel = new Kernel([busy, plugin('other')], tmp());
+    const busy = integration('busy', [], { setup: ctx => ctx.holdReload(() => 'still working') });
+    const kernel = new Kernel([busy, integration('other')], tmp());
     await kernel.start();
     await expect(kernel.setEnabled('other', false)).rejects.toThrow('still working');
   });
 
-  it('every shipped plugin starts, and essential ones stay on', async () => {
-    const kernel = new Kernel(await discoverPlugins([join(root, 'plugins')]), tmp());
+  it('every shipped integration starts, and essential ones stay on', async () => {
+    const kernel = new Kernel(await discoverIntegrations([join(root, 'integrations')]), tmp());
     await kernel.start();
-    expect(kernel.list().filter(p => !p.active)).toEqual([]);
+    // Everything starts except what is off by default, which starts once you turn it on.
+    expect(kernel.list().filter(p => !p.active).map(p => p.id).sort()).toEqual(['browser-use', 'github-triggers', 'linear', 'slack', 'voice']);
+    for (const id of ['browser-use', 'github-triggers', 'voice']) await kernel.setEnabled(id, true);
+    // What is left needs environment variables that are not set.
+    expect(kernel.list().filter(p => !p.active && !p.missing.length)).toEqual([]);
     await expect(kernel.setEnabled('repos', false)).rejects.toThrow('essential');
     await expect(kernel.setEnabled('store', false)).rejects.toThrow('essential');
     await kernel.stop();
@@ -55,7 +59,7 @@ describe('plugins', () => {
 
 describe('the API', () => {
   const call = async (headers: Record<string, string>) => {
-    const kernel = new Kernel([plugin('base')], tmp());
+    const kernel = new Kernel([integration('base')], tmp());
     await kernel.start();
     return createApp(kernel, 'secret').request('http://127.0.0.1:4300/api/base', { headers });
   };

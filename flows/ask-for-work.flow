@@ -1,0 +1,6 @@
+# screens: home, session
+open /
+type composer "Report health"
+tap send
+see "All 12 tests pass"
+see "Merge"

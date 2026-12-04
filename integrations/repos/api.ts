@@ -1,0 +1,54 @@
+import { defineService } from '@goalkeeper/sdk/server';
+
+export interface Repo {
+  id: string;
+  name: string;
+  path: string;
+  /** Set when goalkeeper cloned it: approved work is pushed there as a branch. */
+  url?: string;
+  previewUrl?: string;
+  /** A command you wrote that makes a fresh copy ready, such as installing dependencies. */
+  setupCommand?: string;
+  /** The only hosts an agent's commands may reach, such as a package registry. Empty: none. */
+  allowedHosts?: string[];
+}
+
+export interface Copy {
+  workdir: string;
+  branch: string;
+  baseSha: string;
+}
+
+export interface Repos {
+  list(): Repo[];
+  get(id: string): Repo;
+  /**
+   * A session's own clone on its own branch. Not a worktree: a worktree shares your refs, so an
+   * agent could move your branches without asking.
+   */
+  createCopy(repoId: string, sessionId: string): Copy;
+  removeCopy(workdir: string): void;
+  /** Runs the setup command in a copy no agent has touched yet. */
+  prepare(repoId: string, workdir: string): Promise<{ command: string; output: string } | undefined>;
+  /**
+   * Commits whatever is left uncommitted and points the session's branch at the result, wherever
+   * the agent had checked out. Returns whether anything differs from the starting point.
+   */
+  commitAll(workdir: string, message: string, branch: string, baseSha: string): boolean;
+  diff(workdir: string, baseSha: string): string;
+  files(workdir: string): string[];
+  head(workdir: string): string;
+  /** Puts the files back to a checkpoint, discarding everything after it. */
+  restore(workdir: string, branch: string, sha: string): void;
+  /** Throws away uncommitted changes in a copy. */
+  discard(workdir: string): void;
+  /** Brings the session's branch into your repository, without merging it. */
+  publish(repoId: string, workdir: string, branch: string): void;
+  /**
+   * What approval does. A local repository: merge into your checked-out branch. A cloned one:
+   * push the branch to its origin, for review there.
+   */
+  merge(repoId: string, workdir: string, branch: string): void;
+}
+
+export const ReposService = defineService<Repos>('repos');

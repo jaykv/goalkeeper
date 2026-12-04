@@ -1,0 +1,9 @@
+# screens: bot, needs-you
+open /bots
+tap "Spare"
+type composer "Take a look"
+tap send
+see "Approve and merge"
+tap "Approve and merge"
+gone "Approve and merge"
+see "Where should it listen?"

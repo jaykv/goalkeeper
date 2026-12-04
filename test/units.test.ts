@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parsePlan } from '../plugins/bots/plan.ts';
-import { measure, verdict } from '../plugins/checks/measure.ts';
-import { createParser } from '../plugins/runner-claude-code/parse.ts';
-import { splitPages } from '../plugins/wiki/server.ts';
+import { parsePlan } from '../integrations/bots/plan.ts';
+import { measure, verdict } from '../integrations/checks/measure.ts';
+import { createParser } from '../integrations/runner-claude-code/parse.ts';
+import { splitPages } from '../integrations/wiki/server.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmp } from './helpers.ts';

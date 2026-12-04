@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { AgentRunner, RunRequest } from '../plugins/sessions/api.ts';
-import { SessionsService } from '../plugins/sessions/api.ts';
-import { discoverPlugins, Kernel, type LoadedPlugin } from '../packages/server/src/kernel.ts';
+import type { AgentRunner, RunRequest } from '../integrations/sessions/api.ts';
+import { SessionsService } from '../integrations/sessions/api.ts';
+import { discoverIntegrations, Kernel, type LoadedIntegration } from '../packages/server/src/kernel.ts';
 
 export const root = resolve(import.meta.dirname, '..');
 export const tmp = () => mkdtempSync(join(tmpdir(), 'gk-'));
@@ -22,7 +22,7 @@ export function gitRepo(): string {
   return dir;
 }
 
-/** The real plugins, with a scripted agent in place of a model. */
+/** The real integrations, with a scripted agent in place of the model runners. */
 export async function product(script: (request: RunRequest) => void | Promise<void>) {
   const runner: AgentRunner = {
     id: 'scripted',
@@ -33,15 +33,16 @@ export async function product(script: (request: RunRequest) => void | Promise<vo
       return {};
     },
   };
-  const scripted: LoadedPlugin = {
+  const scripted: LoadedIntegration = {
     manifest: { id: 'zz-scripted', name: 'Scripted', description: 'test', requires: ['sessions'] },
     dir: '',
     hasWeb: false,
     setup: ctx => ctx.use(SessionsService).registerRunner(runner),
   };
-  const plugins = await discoverPlugins([join(root, 'plugins')]);
+  // No real runners: a test, or a flow clicking the default agent, must never start a paid model.
+  const integrations = (await discoverIntegrations([join(root, 'integrations')])).filter(i => !i.manifest.id.startsWith('runner-'));
   const data = tmp();
-  const kernel = new Kernel([...plugins, scripted], data);
+  const kernel = new Kernel([...integrations, scripted], data);
   await kernel.start();
   const call = <T = any>(method: string, path: string, body?: unknown) => {
     const url = new URL(path, 'http://x');

@@ -1,0 +1,271 @@
+import { createServer } from 'node:http';
+import { basename } from 'node:path';
+import { createApp } from '../packages/server/src/app.ts';
+import { readConfig } from '../packages/server/src/config.ts';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Decision, Session } from '@goalkeeper/sdk';
+import { parseHosts, parseRemote } from '../integrations/repos/hosts.ts';
+import { typeOf } from '../integrations/browser-use/server.ts';
+import { createParser } from '../integrations/runner-claude-code/parse.ts';
+import { claudeArgs } from '../integrations/runner-claude-code/server.ts';
+import { writeInside } from '../integrations/session-editor/write.ts';
+import { gitRepo, product, tmp, until } from './helpers.ts';
+
+type Product = Awaited<ReturnType<typeof product>>;
+const settled = (p: Product, id: string) =>
+  until(async () => {
+    const s = await p.call<Session>('GET', `/sessions/${id}`);
+    return s.status !== 'working' && s;
+  });
+
+describe('streaming', () => {
+  it('shows the reply as it is written, then keeps only the finished text', async () => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => (release = resolve));
+    const p = await product(async ({ emit }) => {
+      emit({ type: 'delta', text: 'Hel' });
+      emit({ type: 'delta', text: 'lo' });
+      await held;
+      emit({ type: 'text', text: 'Hello' });
+    });
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const { id } = await p.call<Session>('POST', '/sessions', { prompt: 'go', repoId, runner: 'scripted' });
+    await until(async () => (await p.call('GET', `/sessions/${id}`)).partial === 'Hello');
+    release();
+    await settled(p, id);
+    const done = await p.call('GET', `/sessions/${id}`);
+    expect(done.partial).toBe('');
+    expect(done.events.map((e: any) => e.type)).toEqual(['user', 'text']);
+    await p.kernel.stop();
+  });
+
+  it('reads Claude Code deltas, but not a subagent’s', () => {
+    const events: any[] = [];
+    const { line } = createParser('/w', e => events.push(e));
+    const delta = (parent: string | null) =>
+      JSON.stringify({ type: 'stream_event', parent_tool_use_id: parent, event: { delta: { type: 'text_delta', text: 'a' } } });
+    line(delta(null));
+    line(delta('sub'));
+    expect(events).toEqual([{ type: 'delta', text: 'a' }]);
+  });
+});
+
+describe('the editor', () => {
+  it('commits your edit to the session branch', async () => {
+    const repo = gitRepo();
+    const p = await product(() => {});
+    const { id: repoId } = await p.call('POST', '/repos', { path: repo });
+    const { id } = await p.call<Session>('POST', '/sessions', { prompt: 'go', repoId, runner: 'scripted' });
+    await settled(p, id);
+    await p.call('POST', `/sessions/${id}/edit`, { path: 'score', content: '8\n' });
+    expect((await p.call<Session>('GET', `/sessions/${id}`)).hasChanges).toBe(true);
+    await p.call('POST', `/sessions/${id}/merge`, {});
+    expect(readFileSync(join(repo, 'score'), 'utf8')).toBe('8\n');
+    await p.kernel.stop();
+  });
+
+  it('writes nowhere outside the copy, nor into .git', () => {
+    const work = tmp();
+    const outside = tmp();
+    mkdirSync(join(work, '.git'));
+    symlinkSync(outside, join(work, 'door'));
+    writeFileSync(join(outside, 'f'), 'safe');
+    symlinkSync(join(outside, 'f'), join(work, 'link'));
+    for (const path of ['../x', 'door/f', 'link', '.git/config', join(outside, 'f')]) {
+      expect(() => writeInside(work, path, 'bad'), path).toThrow();
+    }
+    expect(readFileSync(join(outside, 'f'), 'utf8')).toBe('safe');
+    writeInside(work, 'new.txt', 'ok');
+    expect(readFileSync(join(work, 'new.txt'), 'utf8')).toBe('ok');
+  });
+});
+
+describe('browser use', () => {
+  it('hands the agent a browser only once switched on, and never in a read-only turn', async () => {
+    const seen: string[][] = [];
+    const p = await product(({ tools }) => void seen.push(Object.keys(tools)));
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const go = async (mode: string) => {
+      const { id } = await p.call<Session>('POST', '/sessions', { prompt: 'go', repoId, runner: 'scripted', mode });
+      await settled(p, id);
+    };
+    await go('normal');
+    await p.kernel.setEnabled('browser-use', true);
+    // The scripted runner registers again on reload.
+    await go('normal');
+    await go('ask');
+    expect(seen).toEqual([[], ['browser'], []]);
+    await p.kernel.stop();
+  });
+
+  it('serves only screenshots and video, and passes the tool to Claude Code', () => {
+    expect(typeOf('page-1.png')).toBe('image/png');
+    // Playwright names its videos like this.
+    expect(typeOf('page@bd55a0475573de6a.webm')).toBe('video/webm');
+    expect(typeOf('v.webm')).toBe('video/webm');
+    expect(typeOf('browser.json')).toBeUndefined();
+    expect(typeOf('../x.png')).toBeUndefined();
+    const args = claudeArgs(false, '', undefined, { browser: { command: 'node', args: [] } });
+    expect(args[args.indexOf('--allowedTools') + 1]).toContain('mcp__browser');
+  });
+});
+
+describe('GitHub triggers', () => {
+  it('start one session per labelled issue, once, and say the text is not an instruction', async () => {
+    const bin = tmp();
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho '[{"number":7,"title":"Broken","body":"It breaks"}]'\n`);
+    chmodSync(join(bin, 'gh'), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      const prompts: string[] = [];
+      const p = await product(({ prompt }) => void prompts.push(prompt));
+      await p.kernel.setEnabled('github-triggers', true);
+      const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+      const watch = await p.call('POST', '/github-triggers', { repoId, label: 'goalkeeper', runner: 'scripted' });
+      expect(await p.call('POST', `/github-triggers/${watch.id}/check`, {})).toEqual({ started: 1 });
+      expect(await p.call('POST', `/github-triggers/${watch.id}/check`, {})).toEqual({ started: 0 });
+      await until(async () => prompts.length === 1);
+      expect(prompts[0]).toContain('written by someone else');
+      await p.kernel.stop();
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+});
+
+describe('investigators', () => {
+  it('look separately, then one lead decides with what they found', async () => {
+    const prompts: Record<string, string[]> = { investigate: [], lead: [] };
+    const p = await product(({ session, prompt, emit }) => {
+      prompts[session.mode]?.push(prompt);
+      emit({
+        type: 'text',
+        text: session.mode === 'lead' ? '```json\n{"report":"ok"}\n```' : `finding ${prompts.investigate!.length}`,
+      });
+    });
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const bot = await p.call('POST', '/bots', { name: 'B', repoId, runner: 'scripted', goal: 'g', measure: 'm', investigators: 2 });
+    await p.call('POST', `/bots/${bot.id}/wake`, {});
+    await until(async () => (await p.call<Decision[]>('GET', '/decisions')).length === 1);
+    expect(prompts.investigate).toHaveLength(2);
+    expect(prompts.investigate!.join()).not.toContain('finding');
+    expect(prompts.lead).toHaveLength(1);
+    expect(prompts.lead![0]).toContain('finding 1');
+    expect(prompts.lead![0]).toContain('finding 2');
+    await p.kernel.stop();
+  });
+});
+
+describe('checkpoints', () => {
+  it('put the files back to before a message, and tell the agent', async () => {
+    let turn = 0;
+    const prompts: string[] = [];
+    const p = await product(({ session, prompt }) => {
+      prompts.push(prompt);
+      writeFileSync(join(session.workdir, 'score'), `${++turn + 1}\n`);
+    });
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const { id } = await p.call<Session>('POST', '/sessions', { prompt: 'one', repoId, runner: 'scripted' });
+    await settled(p, id);
+    await p.call('POST', `/sessions/${id}/messages`, { text: 'two' });
+    const { workdir } = await settled(p, id);
+    const second = (await p.call('GET', `/sessions/${id}`)).events.findLastIndex((e: any) => e.type === 'user');
+    await p.call('POST', `/sessions/${id}/restore`, { eventIndex: second });
+    expect(readFileSync(join(workdir, 'score'), 'utf8')).toBe('2\n');
+    await expect(p.call('POST', `/sessions/${id}/restore`, { eventIndex: 99 })).rejects.toThrow('no checkpoint');
+    await p.call('POST', `/sessions/${id}/messages`, { text: 'three' });
+    await settled(p, id);
+    expect(prompts.at(-1)).toContain('restored');
+    await p.kernel.stop();
+  });
+});
+
+describe('the network allowlist', () => {
+  it('takes host names only, and reaches the sandbox settings', () => {
+    expect(parseHosts('registry.npmjs.org, *.example.com')).toEqual(['registry.npmjs.org', '*.example.com']);
+    for (const bad of ['*', 'https://x.com', 'x.com/path', 'localhost:4300', '*.com']) expect(() => parseHosts(bad), bad).toThrow();
+    const args = claudeArgs(false, '', undefined, {}, { allowedHosts: ['a.io'], localServer: false });
+    expect(JSON.parse(args[args.indexOf('--settings') + 1]!).sandbox.network).toEqual({ allowedDomains: ['a.io'], allowLocalBinding: false });
+  });
+});
+
+describe('deployment', () => {
+  it('refuses to listen beyond this machine without a real token and an https address', () => {
+    const env = (extra: object) => ({ GOALKEEPER_HOST: '0.0.0.0', ...extra });
+    expect(() => readConfig(env({}))).toThrow('GOALKEEPER_TOKEN');
+    expect(() => readConfig(env({ GOALKEEPER_TOKEN: 'short' }))).toThrow('GOALKEEPER_TOKEN');
+    const token = 'x'.repeat(32);
+    expect(() => readConfig(env({ GOALKEEPER_TOKEN: token }))).toThrow('PUBLIC_URL');
+    expect(() => readConfig(env({ GOALKEEPER_TOKEN: token, GOALKEEPER_PUBLIC_URL: 'http://g.example.com' }))).toThrow('https');
+    expect(readConfig(env({ GOALKEEPER_TOKEN: token, GOALKEEPER_PUBLIC_URL: 'https://g.example.com' })).publicUrl?.host).toBe('g.example.com');
+    expect(readConfig({}).host).toBe('127.0.0.1');
+  });
+
+  it('answers health checks openly and its public host only with the token', async () => {
+    const p = await product(() => {});
+    const app = createApp(p.kernel, 'secret', 'g.example.com');
+    expect((await app.request('http://g.example.com/healthz')).status).toBe(200);
+    expect((await app.request('http://g.example.com/api/repos', { headers: { host: 'g.example.com' } })).status).toBe(401);
+    expect((await app.request('http://g.example.com/api/repos', { headers: { host: 'g.example.com', 'x-goalkeeper-token': 'secret' } })).status).toBe(200);
+    await p.kernel.stop();
+  });
+
+  it('takes only git addresses that cannot run anything or carry a password', () => {
+    expect(parseRemote('https://github.com/a/app.git')).toBe('app');
+    expect(parseRemote('git@github.com:a/app.git')).toBe('app');
+    for (const bad of ['ext::sh -c id', '--upload-pack=x', 'file:///etc', 'https://u:p@host/a.git', '/etc']) expect(() => parseRemote(bad), bad).toThrow();
+  });
+});
+
+describe('an integration without its environment', () => {
+  it('stays off, says what it needs, and the server runs', async () => {
+    const p = await product(() => {});
+    expect(p.kernel.list().find(i => i.id === 'slack')).toMatchObject({ active: false, missing: ['SLACK_WEBHOOK_URL'] });
+    await p.kernel.stop();
+  });
+
+  it('Slack is told when something needs you, with markup escaped', async () => {
+    const bodies: string[] = [];
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', c => (body += c));
+      req.on('end', () => (bodies.push(JSON.parse(body).text), res.end('ok')));
+    }).listen(0);
+    process.env.SLACK_WEBHOOK_URL = `http://127.0.0.1:${(server.address() as any).port}`;
+    try {
+      const p = await product(({ emit }) => emit({ type: 'text', text: '```json\n{"report":"r","decisions":[{"title":"<!channel>?","options":[{"label":"a"},{"label":"b"}]}]}\n```' }));
+      const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+      const bot = await p.call('POST', '/bots', { name: 'B', repoId, runner: 'scripted', goal: 'g', measure: 'm' });
+      await p.call('POST', `/bots/${bot.id}/wake`, {});
+      await until(async () => bodies.length >= 2);
+      expect(bodies.join()).toContain('&lt;!channel&gt;');
+      await p.kernel.stop();
+    } finally {
+      delete process.env.SLACK_WEBHOOK_URL;
+      server.close();
+    }
+  });
+
+  it('Linear starts one session per labelled issue', async () => {
+    const server = createServer((_req, res) =>
+      res.end(JSON.stringify({ data: { issues: { nodes: [{ identifier: 'ENG-1', title: 'Broken', description: 'x' }] } } })),
+    ).listen(0);
+    const repo = gitRepo();
+    Object.assign(process.env, { LINEAR_RUNNER: 'scripted', LINEAR_API_KEY: 'k', LINEAR_REPOSITORY: basename(repo), LINEAR_API_URL: `http://127.0.0.1:${(server.address() as any).port}` });
+    try {
+      const prompts: string[] = [];
+      const p = await product(({ prompt }) => void prompts.push(prompt));
+      await p.call('POST', '/repos', { path: repo });
+      expect(await p.call('POST', '/linear/check', {})).toEqual({ started: 1 });
+      expect(await p.call('POST', '/linear/check', {})).toEqual({ started: 0 });
+      await until(async () => prompts.length === 1);
+      await p.kernel.stop();
+    } finally {
+      for (const key of ['LINEAR_RUNNER', 'LINEAR_API_KEY', 'LINEAR_REPOSITORY', 'LINEAR_API_URL']) delete process.env[key];
+      server.close();
+    }
+  });
+});

@@ -1,0 +1,1 @@
+{"id": "session-editor", "name": "Editor", "description": "Edit files in a session and keep your changes on its branch.", "requires": ["sessions", "repos"]}

@@ -1,0 +1,1 @@
+{"id": "browser-use", "name": "Browser use", "description": "Gives agents a real browser (agent-browser) with screenshots and video. It reaches this machine and the hosts the repository allows.", "requires": ["sessions", "repos"], "defaultOff": true}

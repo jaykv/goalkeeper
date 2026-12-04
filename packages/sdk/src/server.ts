@@ -1,13 +1,24 @@
-/** The server half of the plugin contract. */
+/** The server half of the integration contract. */
 
-export interface PluginManifest {
+export interface EnvVar {
+  name: string;
+  description: string;
+  /** Without it the integration stays off and the server boots without it. */
+  required?: boolean;
+}
+
+export interface IntegrationManifest {
+  /** The environment variables it reads. It can read no others through its context. */
+  env?: EnvVar[];
   id: string;
   name: string;
   description: string;
-  /** Ids of plugins this one cannot run without. */
+  /** Ids of integrations this one cannot run without. */
   requires?: string[];
   /** Cannot be switched off, because nothing else would work. */
   essential?: boolean;
+  /** Starts switched off, because it widens what agents can do. */
+  defaultOff?: boolean;
 }
 
 export interface RouteRequest {
@@ -18,7 +29,7 @@ export interface RouteRequest {
 
 export type RouteHandler = (request: RouteRequest) => unknown;
 
-/** A typed name for something one plugin offers to others. */
+/** A typed name for something one integration offers to others. */
 export interface ServiceKey<T> {
   id: string;
   /** Type carrier only. */
@@ -27,19 +38,29 @@ export interface ServiceKey<T> {
 
 export const defineService = <T>(id: string): ServiceKey<T> => ({ id });
 
-export interface PluginContext {
-  manifest: PluginManifest;
+export interface IntegrationContext {
+  manifest: IntegrationManifest;
   dataDir: string;
+  /** One of the variables the manifest declares. */
+  env(name: string): string | undefined;
   route(method: 'GET' | 'POST' | 'DELETE', path: string, handler: RouteHandler): void;
   provide<T>(key: ServiceKey<T>, value: T): void;
   use<T>(key: ServiceKey<T>): T;
-  /** Return why plugins cannot be reloaded right now, or undefined when they can. */
+  /** Return why integrations cannot be reloaded right now, or undefined when they can. */
   holdReload(reason: () => string | undefined): void;
-  /** Run when the plugin is switched off or the server stops. */
+  /** Run when the integration is switched off or the server stops. */
   onDispose(dispose: () => void | Promise<void>): void;
 }
 
-export type ServerSetup = (ctx: PluginContext) => void | Promise<void>;
+export type ServerSetup = (ctx: IntegrationContext) => void | Promise<void>;
+
+/** Return from a route to send a file's bytes rather than JSON. */
+export class FileReply {
+  constructor(
+    readonly path: string,
+    readonly type: string,
+  ) {}
+}
 
 /** Throw from a route to answer with a status other than 500. */
 export class HttpError extends Error {

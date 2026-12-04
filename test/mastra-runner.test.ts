@@ -1,7 +1,7 @@
 /** The Mastra runner against Mastra's own test model: real agent, workspace and sandbox. */
 import { MastraLanguageModelV2Mock, simulateReadableStream } from '@mastra/core/test-utils/llm-mock';
 import { describe, expect, it } from 'vitest';
-import { runMastra } from '../plugins/runner-mastra/server.ts';
+import { runMastra } from '../integrations/runner-mastra/server.ts';
 import { tmp } from './helpers.ts';
 
 const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
@@ -36,11 +36,15 @@ describe('the Mastra runner', () => {
         history: [],
         readOnly: false,
         env: {},
+        tools: {},
+        network: { allowedHosts: [], localServer: false },
         signal: new AbortController().signal,
         emit: event => events.push(event),
       },
       model,
     );
+    expect(events.filter(e => e.type === 'delta').map(e => e.text)).toEqual(['All ', 'done.']);
+    events.splice(0, events.length, ...events.filter(e => e.type !== 'delta'));
     expect(events).toEqual([
       expect.objectContaining({ type: 'step', verb: 'execute_command', target: 'echo from-sandbox' }),
       { type: 'text', text: 'All done.' },

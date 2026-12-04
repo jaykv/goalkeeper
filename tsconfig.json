@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["packages/*/src", "plugins", "scripts", "test"]
+  "include": ["packages/*/src", "integrations", "scripts", "test", "packages/web/vite.config.ts"]
 }

@@ -1,1 +1,0 @@
-{ "id": "runner-claude-code", "name": "Claude Code runner", "description": "Runs sessions with the Claude Code CLI you are signed in to, sandboxed.", "requires": ["sessions"] }

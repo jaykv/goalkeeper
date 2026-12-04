@@ -1,4 +1,4 @@
-/** The product's primitives. Plugins implement them; the kernel knows none of them. */
+/** The product's primitives. Integrations implement them; the kernel knows none of them. */
 
 export type SessionStatus = 'working' | 'waiting' | 'complete' | 'failed';
 
@@ -19,6 +19,10 @@ export interface Session {
   baseSha: string;
   /** The branch differs from where it started, so there is something to review or merge. */
   hasChanges?: boolean;
+  /** Something the agent must be told with its next message. */
+  notice?: string;
+  /** For runners that offer a choice of model. */
+  model?: string;
   botId?: string;
   parentId?: string;
   /** The runner's own conversation id, so a follow-up keeps its context. */
@@ -26,7 +30,8 @@ export interface Session {
 }
 
 export type SessionEvent =
-  | { type: 'user'; text: string; at: number }
+  /** `checkpoint` is the commit the files were at before this message. */
+  | { type: 'user'; text: string; at: number; checkpoint?: string }
   | { type: 'text'; text: string; at: number }
   | { type: 'step'; verb: string; target: string; output?: string; at: number }
   | { type: 'error'; text: string; at: number };
@@ -44,6 +49,8 @@ export interface Bot {
   metric?: { command: string; direction: 'up' | 'down' };
   may: string;
   askFirst: string;
+  /** Agents that look at the code separately before the lead decides; 0 for none. */
+  investigators?: number;
   /** Minutes between wake-ups; 0 means only when asked. */
   intervalMinutes: number;
   /** What it tried and what was turned down, so it does not repeat itself. */
@@ -65,7 +72,7 @@ export interface Decision {
   sessionId?: string;
   options?: { id: string; label: string; recommended?: boolean }[];
   evidence: { label: string; value: string }[];
-  /** What happens on approval, run by whichever plugin registered the type. */
+  /** What happens on approval, run by whichever integration registered the type. */
   action?: { type: string; payload: Record<string, string> };
   status: 'open' | 'resolved';
   resolution?: string;

@@ -1,33 +1,33 @@
-/** Loads plugins and wires them together. It has no product features of its own. */
+/** Loads integrations and wires them together. It has no product features of its own. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   HttpError,
-  type PluginContext,
-  type PluginManifest,
+  type IntegrationContext,
+  type IntegrationManifest,
   type RouteHandler,
   type ServerSetup,
   type ServiceKey,
 } from '@goalkeeper/sdk/server';
 
-export interface LoadedPlugin {
-  manifest: PluginManifest;
+export interface LoadedIntegration {
+  manifest: IntegrationManifest;
   dir: string;
   setup?: ServerSetup;
   hasWeb: boolean;
 }
 
-export async function discoverPlugins(roots: string[]): Promise<LoadedPlugin[]> {
-  const found: LoadedPlugin[] = [];
+export async function discoverIntegrations(roots: string[]): Promise<LoadedIntegration[]> {
+  const found: LoadedIntegration[] = [];
   for (const root of roots) {
     if (!existsSync(root)) continue;
     for (const entry of readdirSync(root, { withFileTypes: true })) {
       const dir = join(root, entry.name);
-      const manifestPath = join(dir, 'plugin.json');
+      const manifestPath = join(dir, 'integration.json');
       if (!entry.isDirectory() || !existsSync(manifestPath)) continue;
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PluginManifest;
-      if (found.some(p => p.manifest.id === manifest.id)) throw new Error(`Two plugins are named "${manifest.id}"`);
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IntegrationManifest;
+      if (found.some(p => p.manifest.id === manifest.id)) throw new Error(`Two integrations are named "${manifest.id}"`);
       const server = join(dir, 'server.ts');
       found.push({
         manifest,
@@ -40,23 +40,27 @@ export async function discoverPlugins(roots: string[]): Promise<LoadedPlugin[]> 
   return found;
 }
 
-/** Dependencies first. Throws on a missing plugin or a cycle. */
-export function loadOrder(plugins: LoadedPlugin[]): LoadedPlugin[] {
-  const byId = new Map(plugins.map(p => [p.manifest.id, p]));
+/** Dependencies first. Throws on a missing integration or a cycle. */
+export function loadOrder(integrations: LoadedIntegration[]): LoadedIntegration[] {
+  const byId = new Map(integrations.map(p => [p.manifest.id, p]));
   const done = new Set<string>();
-  const order: LoadedPlugin[] = [];
+  const order: LoadedIntegration[] = [];
   const visit = (id: string, path: string[]) => {
     if (done.has(id)) return;
-    if (path.includes(id)) throw new Error(`Plugins depend on each other in a circle: ${[...path, id].join(' → ')}`);
-    const plugin = byId.get(id);
-    if (!plugin) throw new Error(`Plugin "${path.at(-1)}" requires "${id}", which is not installed`);
-    for (const dependency of plugin.manifest.requires ?? []) visit(dependency, [...path, id]);
+    if (path.includes(id)) throw new Error(`Integrations depend on each other in a circle: ${[...path, id].join(' → ')}`);
+    const integration = byId.get(id);
+    if (!integration) throw new Error(`Integration "${path.at(-1)}" requires "${id}", which is not installed`);
+    for (const dependency of integration.manifest.requires ?? []) visit(dependency, [...path, id]);
     done.add(id);
-    order.push(plugin);
+    order.push(integration);
   };
   for (const id of [...byId.keys()].sort()) visit(id, []);
   return order;
 }
+
+/** Required variables that are not set. */
+export const missingEnv = (manifest: IntegrationManifest) =>
+  (manifest.env ?? []).filter(v => v.required && !process.env[v.name]).map(v => v.name);
 
 interface Route {
   method: string;
@@ -73,23 +77,28 @@ export class Kernel {
   private readonly statePath: string;
 
   constructor(
-    private readonly plugins: LoadedPlugin[],
+    private readonly integrations: LoadedIntegration[],
     private readonly dataDir: string,
   ) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-    this.statePath = join(dataDir, 'disabled-plugins.json');
+    this.statePath = join(dataDir, 'integration-choices.json');
   }
 
-  private disabled(): Set<string> {
-    return new Set(existsSync(this.statePath) ? JSON.parse(readFileSync(this.statePath, 'utf8')) : []);
+  /** Your choices, kept apart from each integration's own default. */
+  private choices(): Record<string, boolean> {
+    return existsSync(this.statePath) ? JSON.parse(readFileSync(this.statePath, 'utf8')) : {};
+  }
+
+  private isEnabled(manifest: IntegrationManifest, choices = this.choices()): boolean {
+    return choices[manifest.id] ?? !manifest.defaultOff;
   }
 
   async start(): Promise<void> {
-    const disabled = this.disabled();
-    for (const plugin of loadOrder(this.plugins)) {
-      const { id, requires = [] } = plugin.manifest;
-      if (disabled.has(id) || requires.some(dependency => !this.active.has(dependency))) continue;
-      await plugin.setup?.(this.context(plugin));
+    const choices = this.choices();
+    for (const integration of loadOrder(this.integrations)) {
+      const { id, requires = [] } = integration.manifest;
+      if (!this.isEnabled(integration.manifest, choices) || missingEnv(integration.manifest).length || requires.some(dependency => !this.active.has(dependency))) continue;
+      await integration.setup?.(this.context(integration));
       this.active.add(id);
     }
   }
@@ -104,40 +113,39 @@ export class Kernel {
   }
 
   list() {
-    const disabled = this.disabled();
-    return this.plugins.map(({ manifest, hasWeb, setup }) => ({
+    const choices = this.choices();
+    return this.integrations.map(({ manifest, hasWeb, setup }) => ({
       ...manifest,
       requires: manifest.requires ?? [],
       essential: manifest.essential ?? false,
-      enabled: !disabled.has(manifest.id),
+      enabled: this.isEnabled(manifest, choices),
       active: this.active.has(manifest.id),
+      env: manifest.env ?? [],
+      missing: missingEnv(manifest),
       hasWeb,
       hasServer: !!setup,
     }));
   }
 
   async setEnabled(id: string, enabled: boolean): Promise<void> {
-    const plugin = this.plugins.find(p => p.manifest.id === id);
-    if (!plugin) throw new HttpError(404, `No plugin "${id}"`);
-    if (!enabled && plugin.manifest.essential) throw new HttpError(409, `"${id}" is essential and stays on`);
-    const disabled = this.disabled();
-    if (enabled) disabled.delete(id);
-    else disabled.add(id);
+    const integration = this.integrations.find(p => p.manifest.id === id);
+    if (!integration) throw new HttpError(404, `No integration "${id}"`);
+    if (!enabled && integration.manifest.essential) throw new HttpError(409, `"${id}" is essential and stays on`);
     // Anything essential that would stop with it makes the change impossible.
     const stopped = this.dependentsOf(id);
-    const blocked = !enabled && this.plugins.find(p => p.manifest.essential && stopped.has(p.manifest.id));
+    const blocked = !enabled && this.integrations.find(p => p.manifest.essential && stopped.has(p.manifest.id));
     if (blocked) throw new HttpError(409, `"${blocked.manifest.id}" needs "${id}"`);
     const held = this.holds.map(reason => reason()).find(Boolean);
     if (held) throw new HttpError(409, held);
     await this.stop();
-    writeFileSync(this.statePath, JSON.stringify([...disabled]));
+    writeFileSync(this.statePath, JSON.stringify({ ...this.choices(), [id]: enabled }));
     await this.start();
   }
 
   private dependentsOf(id: string): Set<string> {
     const result = new Set<string>();
-    for (const plugin of loadOrder(this.plugins)) {
-      if ((plugin.manifest.requires ?? []).some(r => r === id || result.has(r))) result.add(plugin.manifest.id);
+    for (const integration of loadOrder(this.integrations)) {
+      if ((integration.manifest.requires ?? []).some(r => r === id || result.has(r))) result.add(integration.manifest.id);
     }
     return result;
   }
@@ -157,11 +165,15 @@ export class Kernel {
     throw new HttpError(404, `No route for ${method} ${path}`);
   }
 
-  private context(plugin: LoadedPlugin): PluginContext {
-    const { manifest } = plugin;
+  private context(integration: LoadedIntegration): IntegrationContext {
+    const { manifest } = integration;
     return {
       manifest,
       dataDir: this.dataDir,
+      env: name => {
+        if (!manifest.env?.some(v => v.name === name)) throw new Error(`"${manifest.id}" reads ${name} without declaring it`);
+        return process.env[name] || undefined;
+      },
       route: (method, path, handler) => {
         this.routes.push({ method, pattern: path.split('/').filter(Boolean), handler });
       },
@@ -171,7 +183,7 @@ export class Kernel {
       },
       use: <T>(key: ServiceKey<T>) => {
         if (!this.services.has(key.id)) {
-          throw new Error(`"${manifest.id}" uses "${key.id}"; list the plugin that provides it under "requires"`);
+          throw new Error(`"${manifest.id}" uses "${key.id}"; list the integration that provides it under "requires"`);
         }
         return this.services.get(key.id) as T;
       },

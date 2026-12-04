@@ -1,25 +1,33 @@
-/** The frame: icon rail, list column, main area. Everything inside comes from plugins. */
-import { SlotsContext, useApi, type WebPlugin } from '@goalkeeper/sdk/web';
+/** The frame: icon rail, list column, main area. Everything inside comes from integrations. */
+import { SlotsContext, Unauthorized, useApi, type WebIntegration } from '@goalkeeper/sdk/web';
 import { PanelLeft } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { NavLink, Route, Routes } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { SignIn } from './SignIn.tsx';
 import { collect } from './slots.ts';
 
-const modules = import.meta.glob<{ default: WebPlugin }>('../../../plugins/*/web.tsx', { eager: true });
+const modules = import.meta.glob<{ default: WebIntegration }>('../../../integrations/*/web.tsx', { eager: true });
 const byId = Object.fromEntries(Object.entries(modules).map(([path, m]) => [path.split('/').at(-2)!, m.default]));
 
-interface PluginInfo {
+interface IntegrationInfo {
   id: string;
   active: boolean;
 }
 
 export function Shell() {
-  const info = useApi<PluginInfo[]>('/plugins', { interval: 5000 });
-  const [collapsed, setCollapsed] = useState(false);
+  const info = useApi<IntegrationInfo[]>('/integrations', { interval: 5000 });
+  // Open beside the page on a wide screen; over it, and closed to begin with, on a narrow one.
+  const narrow = () => matchMedia('(max-width: 767px)').matches;
+  const [open, setOpen] = useState(() => !narrow());
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (narrow()) setOpen(false);
+  }, [pathname]);
   const active = (info.data ?? []).filter(p => p.active).map(p => p.id);
   const key = active.join(',');
   const slots = useMemo(() => collect(key ? key.split(',') : [], byId), [key]);
 
+  if (info.error instanceof Unauthorized) return <SignIn />;
   if (info.error) return <p className="p-8 text-sm text-muted-foreground">{info.error.message}</p>;
   if (!info.data) return null;
 
@@ -27,7 +35,8 @@ export function Shell() {
     <NavLink
       key={item.id}
       to={item.to}
-      end={item.to === '/'}
+      // Where one rail address sits under another, only the nearer one lights up.
+      end={item.to === '/' || slots.rail.some(other => other.to !== item.to && other.to.startsWith(`${item.to}/`) && pathname.startsWith(other.to))}
       title={item.label}
       aria-label={item.label}
       className={({ isActive }) =>
@@ -47,15 +56,15 @@ export function Shell() {
           {slots.rail.filter(i => i.placement === 'bottom').map(icon)}
           <button
             className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-card"
-            onClick={() => setCollapsed(!collapsed)}
+            onClick={() => setOpen(!open)}
             aria-label="Toggle the list"
           >
             <PanelLeft size={17} />
           </button>
         </nav>
-        <div className="flex min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">
-          {!collapsed && (
-            <aside className="hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-border p-2 md:flex">
+        <div className="relative flex min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">
+          {open && (
+            <aside className="absolute inset-y-0 left-0 z-20 flex w-64 shrink-0 flex-col overflow-y-auto border-r border-border bg-background p-2 md:static">
               {slots.panel.map(({ id, Component }) => (
                 <Component key={id} />
               ))}
@@ -66,7 +75,7 @@ export function Shell() {
               {slots.routes.map(route => (
                 <Route key={route.path} path={route.path} element={route.element} />
               ))}
-              <Route path="*" element={<p className="p-8 text-sm text-muted-foreground">Nothing here. A plugin may be off.</p>} />
+              <Route path="*" element={<p className="p-8 text-sm text-muted-foreground">Nothing here. An integration may be off.</p>} />
             </Routes>
           </main>
         </div>

@@ -1,0 +1,1 @@
+{"id": "runner-mastra", "name": "Mastra runner", "description": "A Mastra agent on a model from the environment or from a provider you add.", "requires": ["sessions", "providers"], "env": [{"name": "GOALKEEPER_MASTRA_MODEL", "description": "provider/model, for example anthropic/claude-sonnet-5-5"}]}

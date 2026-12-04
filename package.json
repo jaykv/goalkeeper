@@ -9,36 +9,46 @@
   "scripts": {
     "dev": "tsx scripts/dev.ts",
     "build": "vite build --config packages/web/vite.config.ts",
-    "start": "tsx packages/server/src/main.ts",
+    "start": "node --import tsx packages/server/src/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "vet": "vet"
   },
   "dependencies": {
     "@goalkeeper/sdk": "workspace:*",
     "@hono/node-server": "^2.1.11",
-    "@mastra/client-js": "^1.63.0",
     "@mastra/core": "1.87.0",
-    "@mastra/playground-ui": "72.0.0",
-    "@mastra/react": "1.17.0",
-    "@tanstack/react-query": "^5.108.4",
-    "class-variance-authority": "^0.7.1",
+    "@mastra/mcp": "2.12.0",
+    "agent-browser": "0.45.0",
     "hono": "^4.13.23",
+    "tsx": "^4.23.15",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@mastra/playground-ui": "72.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.108.4",
+    "@types/node": "22",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@uiw/react-codemirror": "^4.25.14",
+    "@vitejs/plugin-react": "^6.3.1",
+    "class-variance-authority": "^0.7.1",
     "lucide-react": "^1.87.0",
     "react": "^19.2",
     "react-dom": "^19.2",
     "react-router": "^7",
-    "zod": "^4"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "22",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4",
-    "tsx": "^4.23.15",
     "typescript": "^5",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.6.5",
+  "workspaces": [
+    "packages/*"
+  ],
+  "optionalDependencies": {
+    "@mach5apps/vet": "github:mach5apps/vet#main"
   }
 }

@@ -1,11 +1,13 @@
-/** Small pieces plugins share, on top of Mastra's components. */
+/** Small pieces integrations share, on top of Mastra's components. */
 import { Button } from '@mastra/playground-ui/components/Button';
 import type { ReactNode } from 'react';
 
 export const Page = ({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) => (
   <>
-    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
-      <h1 className="flex min-w-0 items-center gap-2 truncate text-sm font-medium">{title}</h1>
+    <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-border px-4 py-1">
+      <h1 className="flex min-w-0 items-center gap-2 truncate text-sm font-medium" data-testid="page-title">
+        {title}
+      </h1>
       <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </header>
     <div className="min-h-0 flex-1 overflow-auto p-4">{children}</div>
@@ -22,7 +24,7 @@ export const Empty = ({ children }: { children: ReactNode }) => (
 
 export const Problem = ({ error }: { error: Error | null | undefined }) =>
   error ? (
-    <p role="alert" className="text-sm text-red-500">
+    <p role="alert" className="text-sm text-red-700 dark:text-red-400">
       {error.message}
     </p>
   ) : null;

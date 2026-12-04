@@ -1,0 +1,72 @@
+/**
+ * What `vet` drives: the real server and integrations with a scripted agent in place of a model,
+ * a seeded repository and Bot, and the Vite dev server in front. Nothing here ships.
+ */
+import { writeFileSync } from 'node:fs';
+import { createServer as createHttp } from 'node:http';
+import { join, resolve } from 'node:path';
+import { serve } from '@hono/node-server';
+import { createServer } from 'vite';
+import { createApp } from '../../packages/server/src/app.ts';
+import { gitRepo, product, until } from '../helpers.ts';
+
+// What the "add a provider" flow connects to.
+createHttp((_req, res) => res.end(JSON.stringify({ data: [{ id: 'tiny' }] }))).listen(5499, '127.0.0.1').unref();
+
+const port = Number(process.argv[2] ?? 5399);
+const token = 'vet-harness';
+let change = 0;
+
+const { kernel, call } = await product(({ session, emit }) => {
+  if (session.mode === 'lead') {
+    emit({
+      type: 'text',
+      text: `The health check is missing.\n\`\`\`json\n${JSON.stringify({
+        report: 'There is no health check, so a broken deploy goes unnoticed.',
+        delegate: [{ title: 'Add a health check', task: 'Add one', expectation: 'The service reports its health' }],
+        decisions: [
+          {
+            title: 'Where should it listen?',
+            detail: 'This decides what the load balancer calls.',
+            options: [{ label: 'On /healthz', recommended: true }, { label: 'On /status' }],
+          },
+        ],
+      })}\n\`\`\``,
+    });
+  } else {
+    if (session.mode === 'normal') {
+      emit({ type: 'step', verb: 'Ran', target: 'npm test', output: '12 passed' });
+      writeFileSync(join(session.workdir, 'health'), `ok ${++change}\n`);
+      emit({ type: 'step', verb: 'Wrote', target: 'health' });
+    }
+    emit({ type: 'text', text: 'Added the health check. All 12 tests pass.' });
+  }
+});
+
+// The integrations that are off by default are on here, so their screens are checked too.
+for (const id of ['browser-use', 'github-triggers', 'voice']) await kernel.setEnabled(id, true);
+
+// Two repositories, so a flow that merges cannot change what the screens show.
+const wake = async (name: string, goal: string) => {
+  const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+  const bot = await call('POST', '/bots', { name, repoId, runner: 'scripted', goal, measure: 'Every request is answered' });
+  await call('POST', `/bots/${bot.id}/wake`, {});
+};
+await wake('Uptime Bot', 'The service stays up');
+await until(async () => (await call<unknown[]>('GET', '/decisions')).length === 3);
+const { id: spare } = await call('POST', '/repos', { path: gitRepo() });
+await call('POST', '/bots', { name: 'Flow Bot', repoId: spare, runner: 'scripted', goal: 'Spare', measure: 'none' });
+
+const api = serve({ fetch: createApp(kernel, token).fetch, port: 0, hostname: '127.0.0.1' }, async info => {
+  process.env.VITE_GOALKEEPER_DEV_TOKEN = token;
+  const vite = await createServer({
+    configFile: resolve(import.meta.dirname, '../../packages/web/vite.config.ts'),
+    server: { port, host: 'localhost', proxy: { '/api': { target: `http://127.0.0.1:${info.port}`, changeOrigin: true } } },
+  });
+  await vite.listen();
+  console.log(`vet harness on ${port}`);
+});
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => (api.close(), void kernel.stop().then(() => process.exit(0))));
+}
