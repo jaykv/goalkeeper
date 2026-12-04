@@ -1,0 +1,14 @@
+{
+  "id": "jira",
+  "name": "Jira issues",
+  "description": "Starts a session for each Jira Cloud issue given a label. Checked every five minutes.",
+  "requires": ["store", "repos", "sessions"],
+  "env": [
+    { "name": "JIRA_URL", "description": "https://your-site.atlassian.net", "required": true },
+    { "name": "JIRA_EMAIL", "description": "The account the token belongs to", "required": true },
+    { "name": "JIRA_API_TOKEN", "description": "An API token", "required": true, "secret": true },
+    { "name": "JIRA_REPOSITORY", "description": "Name of the repository to work in", "required": true },
+    { "name": "JIRA_LABEL", "description": "Label to watch, default goalkeeper" },
+    { "name": "JIRA_RUNNER", "description": "Which agent does the work; default the first available" }
+  ]
+}

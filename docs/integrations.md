@@ -16,13 +16,19 @@ Folders are discovered; there is no list to edit. Restart the server after addin
 { "id": "hello", "name": "Hello", "description": "Counts sessions.", "requires": ["sessions"] }
 ```
 
-Optional: `essential` (cannot be turned off), `defaultOff`, and `env`, the variables it reads:
+Optional: `essential` (cannot be turned off), `defaultOff`, and `env`, its settings:
 
 ```json
 "env": [{ "name": "HELLO_TOKEN", "description": "...", "required": true }]
 ```
 
-Without a `required` variable the integration stays off and the server starts without it.
+Every entry gets a field under Settings → Integrations → Configure, with no interface to write. A
+value saved there wins over the environment variable of the same name; saving reloads, and a value
+the integration cannot start with is refused. Add `"type": "number" | "boolean" | "json"` for the
+right field, and `"secret": true` for anything private: it is never shown again, and is removed from
+the environment that agents and their commands inherit.
+
+Without a `required` setting the integration stays off and the server starts without it.
 
 `server.ts`:
 
@@ -63,7 +69,8 @@ export default defineWebIntegration({
 | `ctx.provide(key, value)` / `ctx.use(key)` | Offer or use a service. List the provider in `requires`. |
 | `ctx.onDispose(fn)` | Stop timers and processes. |
 | `ctx.holdReload(fn)` | Return a reason to refuse an integration reload just now. |
-| `ctx.env(name)` | A variable the manifest declares; any other name throws. |
+| `ctx.env(name)` | A setting the manifest declares, saved or from the environment; any other name throws. |
+| `ctx.inbound(path, handler)` | An address at `/in/<path>` with no goalkeeper token. **The handler must authenticate every request.** |
 | `ctx.dataDir` | Where to keep files. |
 
 A route may return `new FileReply(path, type)` to send a file.

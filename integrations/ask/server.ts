@@ -6,6 +6,7 @@ const setup: ServerSetup = ctx =>
     id: 'ask',
     label: 'Ask',
     readOnly: true,
+    pickable: true,
     instructions: 'Answer the question about this codebase. Cite files and lines. Do not change anything.',
   });
 export default setup;

@@ -15,6 +15,6 @@ export default defineConfig({
     port: 5300,
     strictPort: true,
     fs: { allow: [resolve(root, '../..')] },
-    proxy: { '/api': { target: `http://127.0.0.1:${process.env.GOALKEEPER_PORT ?? 4300}`, changeOrigin: true } },
+    proxy: { '/in': { target: `http://127.0.0.1:${process.env.GOALKEEPER_PORT ?? 4300}`, changeOrigin: true }, '/api': { target: `http://127.0.0.1:${process.env.GOALKEEPER_PORT ?? 4300}`, changeOrigin: true } },
   },
 });

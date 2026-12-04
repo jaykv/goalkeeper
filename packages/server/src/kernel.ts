@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { ApiHook } from '@goalkeeper/sdk/events';
 import {
   HttpError,
+  type InboundReply,
+  type InboundRequest,
   type IntegrationContext,
   type IntegrationManifest,
   type RouteHandler,
@@ -60,10 +62,6 @@ export function loadOrder(integrations: LoadedIntegration[]): LoadedIntegration[
   return order;
 }
 
-/** Required variables that are not set. */
-export const missingEnv = (manifest: IntegrationManifest) =>
-  (manifest.env ?? []).filter(v => v.required && !process.env[v.name]).map(v => v.name);
-
 interface Route {
   method: string;
   pattern: string[];
@@ -77,6 +75,9 @@ export class Kernel {
   private active = new Set<string>();
   private readonly hooks = new HookRegistry();
   private holds: (() => string | undefined)[] = [];
+  private inbounds = new Map<string, (request: InboundRequest) => InboundReply | Promise<InboundReply>>();
+  /** Secrets taken out of the environment, so that agents and their commands never inherit them. */
+  private readonly held = new Map<string, string>();
   private readonly statePath: string;
 
   constructor(
@@ -85,11 +86,87 @@ export class Kernel {
   ) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     this.statePath = join(dataDir, 'integration-choices.json');
+    for (const { manifest } of integrations) {
+      for (const variable of manifest.env ?? []) {
+        const value = process.env[variable.name];
+        if (!variable.secret || !value) continue;
+        this.held.set(variable.name, value);
+        delete process.env[variable.name];
+      }
+    }
   }
 
   /** Your choices, kept apart from each integration's own default. */
   private choices(): Record<string, boolean> {
     return existsSync(this.statePath) ? JSON.parse(readFileSync(this.statePath, 'utf8')) : {};
+  }
+
+  /** Settings saved from the interface, with the server's other records, which agents cannot read. */
+  private saved(): Record<string, Record<string, string>> {
+    const path = join(this.dataDir, 'data', 'integration-settings.json');
+    return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+  }
+
+  private writeSaved(settings: Record<string, Record<string, string>>) {
+    mkdirSync(join(this.dataDir, 'data'), { recursive: true, mode: 0o700 });
+    writeFileSync(join(this.dataDir, 'data', 'integration-settings.json'), JSON.stringify(settings), { mode: 0o600 });
+  }
+
+  private environment(name: string) {
+    return this.held.get(name) ?? (process.env[name] || undefined);
+  }
+
+  /** Required settings that nothing provides. */
+  private missing(manifest: IntegrationManifest, saved = this.saved()) {
+    return (manifest.env ?? []).filter(v => v.required && !saved[manifest.id]?.[v.name] && !this.environment(v.name)).map(v => v.name);
+  }
+
+  /** Saves settings and reloads. A value the integration cannot start with is not kept. */
+  async configure(id: string, values: Record<string, unknown>): Promise<void> {
+    const integration = this.integrations.find(p => p.manifest.id === id);
+    if (!integration) throw new HttpError(404, `No integration "${id}"`);
+    const before = this.saved();
+    const mine = { ...before[id] };
+    for (const [name, value] of Object.entries(values)) {
+      const variable = integration.manifest.env?.find(v => v.name === name);
+      if (!variable) throw new HttpError(400, `"${id}" has no setting "${name}"`);
+      const text = value === null || value === undefined ? '' : String(value).trim();
+      if (!text) {
+        delete mine[name];
+        continue;
+      }
+      if (variable.type === 'number' && !Number.isFinite(Number(text))) throw new HttpError(400, `${name} must be a number`);
+      if (variable.type === 'json') {
+        try {
+          JSON.parse(text);
+        } catch {
+          throw new HttpError(400, `${name} must be JSON`);
+        }
+      }
+      mine[name] = text;
+    }
+    this.refuseIfHeld();
+    await this.stop();
+    this.writeSaved({ ...before, [id]: mine });
+    try {
+      await this.start();
+    } catch (error) {
+      await this.stop();
+      this.writeSaved(before);
+      await this.start();
+      throw new HttpError(400, error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  private refuseIfHeld() {
+    const held = this.holds.map(reason => reason()).find(Boolean);
+    if (held) throw new HttpError(409, held);
+  }
+
+  async receive(path: string, request: InboundRequest): Promise<InboundReply> {
+    const handler = this.inbounds.get(path);
+    if (!handler) throw new HttpError(404, 'Nothing here');
+    return handler(request);
   }
 
   private isEnabled(manifest: IntegrationManifest, choices = this.choices()): boolean {
@@ -100,7 +177,7 @@ export class Kernel {
     const choices = this.choices();
     for (const integration of loadOrder(this.integrations)) {
       const { id, requires = [] } = integration.manifest;
-      if (!this.isEnabled(integration.manifest, choices) || missingEnv(integration.manifest).length || requires.some(dependency => !this.active.has(dependency))) continue;
+      if (!this.isEnabled(integration.manifest, choices) || this.missing(integration.manifest).length || requires.some(dependency => !this.active.has(dependency))) continue;
       await integration.setup?.(this.context(integration));
       this.active.add(id);
     }
@@ -112,20 +189,30 @@ export class Kernel {
     this.routes = [];
     this.services.clear();
     this.holds = [];
+    this.inbounds.clear();
     this.hooks.clear();
     this.active.clear();
   }
 
   list() {
     const choices = this.choices();
+    const saved = this.saved();
     return this.integrations.map(({ manifest, hasWeb, setup }) => ({
       ...manifest,
       requires: manifest.requires ?? [],
       essential: manifest.essential ?? false,
       enabled: this.isEnabled(manifest, choices),
       active: this.active.has(manifest.id),
-      env: manifest.env ?? [],
-      missing: missingEnv(manifest),
+      env: (manifest.env ?? []).map(v => {
+        const own = saved[manifest.id]?.[v.name];
+        const value = own ?? this.environment(v.name);
+        return {
+          ...v,
+          set: own ? ('saved' as const) : value ? ('environment' as const) : undefined,
+          value: v.secret ? undefined : value,
+        };
+      }),
+      missing: this.missing(manifest, saved),
       hasWeb,
       hasServer: !!setup,
       hooks: this.hooks.of(manifest.id),
@@ -141,8 +228,7 @@ export class Kernel {
     const stopped = this.dependentsOf(id);
     const blocked = !enabled && this.integrations.find(p => p.manifest.essential && stopped.has(p.manifest.id));
     if (blocked) throw new HttpError(409, `"${blocked.manifest.id}" needs "${id}"`);
-    const held = this.holds.map(reason => reason()).find(Boolean);
-    if (held) throw new HttpError(409, held);
+    this.refuseIfHeld();
     await this.stop();
     writeFileSync(this.statePath, JSON.stringify({ ...this.choices(), [id]: enabled }));
     await this.start();
@@ -183,10 +269,15 @@ export class Kernel {
       dataDir: this.dataDir,
       env: name => {
         if (!manifest.env?.some(v => v.name === name)) throw new Error(`"${manifest.id}" reads ${name} without declaring it`);
-        return process.env[name] || undefined;
+        return this.saved()[manifest.id]?.[name] ?? this.environment(name);
       },
       route: (method, path, handler) => {
         this.routes.push({ method, pattern: path.split('/').filter(Boolean), handler });
+      },
+      inbound: (path, handler) => {
+        const key = path.replace(/^\//, '');
+        if (this.inbounds.has(key)) throw new Error(`/in/${key} is already taken`);
+        this.inbounds.set(key, handler);
       },
       provide: <T>(key: ServiceKey<T>, value: T) => {
         if (this.services.has(key.id)) throw new Error(`"${key.id}" is already provided`);

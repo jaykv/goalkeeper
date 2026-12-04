@@ -1,0 +1,6 @@
+# screens: integrations, configure
+open /settings/integrations
+tap "Configure Watchdog"
+type GOALKEEPER_RUN_MINUTES "45"
+tap "Save and reload"
+see "Saved here."

@@ -4,7 +4,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
-import { discoverIntegrations, Kernel, missingEnv } from './kernel.ts';
+import { discoverIntegrations, Kernel } from './kernel.ts';
 
 const root = resolve(import.meta.dirname, '../../..');
 const config = readConfig(process.env);
@@ -26,9 +26,8 @@ serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () => {
   const ui = process.env.GOALKEEPER_UI_URL ?? config.publicUrl?.origin ?? `http://127.0.0.1:${config.port}`;
   // A token you set is yours to keep; only a generated one is printed.
   console.log(config.tokenGiven ? `goalkeeper is running at ${ui}. Sign in with GOALKEEPER_TOKEN.` : `goalkeeper is running. Open ${ui}/#token=${config.token}`);
-  for (const { manifest } of integrations) {
-    const missing = missingEnv(manifest);
-    if (missing.length) console.log(`  ${manifest.name}: not configured (${missing.join(', ')})`);
+  for (const { name, missing } of kernel.list()) {
+    if (missing.length) console.log(`  ${name}: not configured (${missing.join(', ')})`);
   }
 });
 

@@ -36,6 +36,7 @@ export default defineConfig({
     channel: screen('/board/deploys', 'integrations/board/web.tsx', 'tap "Reply"', 'see "Thread in #deploys"'),
     dreams: screen('/dreams', 'integrations/dreams/web.tsx', 'see "No measure is set"'),
     memory: screen('/dreams', 'integrations/dreams/web.tsx', 'tap "memory"', 'see "The suite has 12 tests"'),
+    configure: screen('/settings/integrations', 'integrations/integrations-manager/web.tsx', 'tap "Configure OpenTelemetry"', 'see "Save and reload"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',

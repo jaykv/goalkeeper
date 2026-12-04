@@ -25,7 +25,7 @@ const setup: ServerSetup = ctx => {
       model: body.model || undefined,
       person: true,
       // Only the modes a person can pick; bots and reviews set their own.
-      mode: ['normal', 'ask'].includes(body.mode) ? body.mode : undefined,
+      mode: sessions.modes().find(m => m.id === body.mode && m.pickable)?.id,
     }),
   );
   ctx.route('POST', '/sessions/:id/messages', ({ params, body }) => sessions.send(params.id!, requireString(body, 'text'), true));

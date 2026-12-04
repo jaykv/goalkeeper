@@ -1,0 +1,7 @@
+{
+  "id": "mcp-servers",
+  "name": "MCP tools for agents",
+  "description": "Gives your agents the tools of MCP servers you list. They run outside the sandbox, with whatever access they have.",
+  "requires": ["sessions"],
+  "env": [{ "name": "GOALKEEPER_MCP_SERVERS", "description": "{\"name\": {\"command\": \"npx\", \"args\": [\"...\"], \"env\": {}}}", "required": true, "secret": true, "type": "json" }]
+}

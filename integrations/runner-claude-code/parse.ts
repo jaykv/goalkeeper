@@ -1,3 +1,4 @@
+import type { Usage } from '@goalkeeper/sdk';
 import type { RunnerEvent } from '../sessions/api.ts';
 
 const VERBS: Record<string, [string, string]> = {
@@ -12,7 +13,7 @@ const VERBS: Record<string, [string, string]> = {
 /** Turns Claude Code's stream-json lines into session events. */
 export function createParser(workdir: string, emit: (event: RunnerEvent) => void) {
   const pending = new Map<string, { verb: string; target: string }>();
-  const state: { resumeId?: string; error?: string; done?: boolean } = {};
+  const state: { resumeId?: string; error?: string; done?: boolean; usage?: Usage } = {};
   const line = (raw: string) => {
     let message: any;
     try {
@@ -22,7 +23,14 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
     }
     if (message.session_id) state.resumeId = message.session_id;
     if (message.type === 'system' && message.subtype === 'compact_boundary') emit({ type: 'compacted' });
-    if (message.type === 'result') state.done = true;
+    if (message.type === 'result') {
+      state.done = true;
+      const used = message.usage;
+      if (used) {
+        const input = (used.input_tokens ?? 0) + (used.cache_read_input_tokens ?? 0) + (used.cache_creation_input_tokens ?? 0);
+        state.usage = { inputTokens: input, outputTokens: used.output_tokens, costUsd: message.total_cost_usd };
+      }
+    }
     if (message.type === 'result' && message.is_error) state.error = message.result || message.subtype;
     const delta = message.type === 'stream_event' && !message.parent_tool_use_id ? message.event?.delta : undefined;
     if (delta?.type === 'text_delta') emit({ type: 'delta', text: delta.text });

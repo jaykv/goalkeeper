@@ -1,4 +1,4 @@
-import type { Session, SessionEvent } from '@goalkeeper/sdk';
+import type { Session, SessionEvent, Usage } from '@goalkeeper/sdk';
 import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
@@ -42,6 +42,7 @@ export interface RunRequest {
 export interface ToolServer {
   command: string;
   args: string[];
+  env?: Record<string, string>;
   /** The tool is no use unless the agent can serve its app on localhost. */
   needsLocalServer?: boolean;
   /** Called when the turn ends, however it ends. */
@@ -56,7 +57,7 @@ export interface AgentRunner {
   unavailable(): string | undefined;
   /** Models a session may choose from, the default first. */
   models?(): { id: string; label: string }[];
-  run(request: RunRequest): Promise<{ resumeId?: string }>;
+  run(request: RunRequest): Promise<{ resumeId?: string; usage?: Usage }>;
 }
 
 export interface SessionMode {
@@ -64,6 +65,8 @@ export interface SessionMode {
   label: string;
   readOnly: boolean;
   instructions: string;
+  /** A person can choose it when starting a session; others are set by integrations. */
+  pickable?: boolean;
 }
 
 export interface NewSession {
@@ -94,6 +97,7 @@ export interface Sessions {
   settled(id: string): Promise<Session>;
   registerRunner(runner: AgentRunner): void;
   runners(): AgentRunner[];
+  modes(): SessionMode[];
   registerMode(mode: SessionMode): void;
   /** Text added to every session's instructions. */
   addContext(provider: (session: Session) => string): void;

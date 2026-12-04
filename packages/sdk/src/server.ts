@@ -6,6 +6,23 @@ export interface EnvVar {
   description: string;
   /** Without it the integration stays off and the server boots without it. */
   required?: boolean;
+  /** Never shown again once set, and kept out of the environment child processes inherit. */
+  secret?: boolean;
+  /** How Settings edits it; text unless said. */
+  type?: 'text' | 'number' | 'boolean' | 'json';
+}
+
+/** A call from outside, under /in/. It carries no goalkeeper token: the handler must check who it is. */
+export interface InboundRequest {
+  method: string;
+  headers: Record<string, string>;
+  /** The bytes as sent, for checking signatures. */
+  raw: string;
+}
+
+export interface InboundReply {
+  status?: number;
+  body?: unknown;
 }
 
 export interface IntegrationManifest {
@@ -42,9 +59,11 @@ export const defineService = <T>(id: string): ServiceKey<T> => ({ id });
 export interface IntegrationContext {
   manifest: IntegrationManifest;
   dataDir: string;
-  /** One of the variables the manifest declares. */
+  /** One of the variables the manifest declares: as saved in Settings, else from the environment. */
   env(name: string): string | undefined;
   route(method: 'GET' | 'POST' | 'DELETE', path: string, handler: RouteHandler): void;
+  /** An address outside the token, at /in/<path>. The handler authenticates every request itself. */
+  inbound(path: string, handler: (request: InboundRequest) => InboundReply | Promise<InboundReply>): void;
   provide<T>(key: ServiceKey<T>, value: T): void;
   use<T>(key: ServiceKey<T>): T;
   /** Return why integrations cannot be reloaded right now, or undefined when they can. */

@@ -41,7 +41,7 @@ describe('integrations', () => {
     const kernel = new Kernel(await discoverIntegrations([join(root, 'integrations')]), tmp());
     await kernel.start();
     // Everything starts except what is off by default, which starts once you turn it on.
-    expect(kernel.list().filter(p => !p.active).map(p => p.id).sort()).toEqual(['browser-use', 'github-triggers', 'linear', 'second-opinion', 'slack', 'voice']);
+    expect(kernel.list().filter(p => !p.active).map(p => p.id).sort()).toEqual(['browser-use', 'command-hooks', 'github-triggers', 'jira', 'linear', 'mcp-server', 'mcp-servers', 'opentelemetry', 'second-opinion', 'slack', 'voice']);
     for (const id of ['browser-use', 'github-triggers', 'second-opinion', 'voice']) await kernel.setEnabled(id, true);
     // What is left needs environment variables that are not set.
     expect(kernel.list().filter(p => !p.active && !p.missing.length)).toEqual([]);

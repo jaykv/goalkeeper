@@ -1,1 +1,35 @@
-{"id": "linear", "name": "Linear issues", "description": "Starts a session for each Linear issue given a label.", "requires": ["store", "repos", "sessions"], "env": [{"name": "LINEAR_API_KEY", "description": "A personal API key", "required": true}, {"name": "LINEAR_LABEL", "description": "Label to watch, default goalkeeper"}, {"name": "LINEAR_REPOSITORY", "description": "Name of the repository to work in", "required": true}, {"name": "LINEAR_RUNNER", "description": "Which agent does the work; default the first available"}, {"name": "LINEAR_API_URL", "description": "Override the API address"}]}
+{
+  "id": "linear",
+  "name": "Linear issues",
+  "description": "Starts a session for each Linear issue given a label.",
+  "requires": [
+    "store",
+    "repos",
+    "sessions"
+  ],
+  "env": [
+    {
+      "name": "LINEAR_API_KEY",
+      "description": "A personal API key",
+      "required": true,
+      "secret": true
+    },
+    {
+      "name": "LINEAR_LABEL",
+      "description": "Label to watch, default goalkeeper"
+    },
+    {
+      "name": "LINEAR_REPOSITORY",
+      "description": "Name of the repository to work in",
+      "required": true
+    },
+    {
+      "name": "LINEAR_RUNNER",
+      "description": "Which agent does the work; default the first available"
+    },
+    {
+      "name": "LINEAR_API_URL",
+      "description": "Override the API address"
+    }
+  ]
+}

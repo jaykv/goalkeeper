@@ -54,8 +54,9 @@ to its origin for review there. A local repository is merged into your checked-o
 | `GOALKEEPER_HOST`, `PORT` | Default `127.0.0.1`, `4300` |
 | `GOALKEEPER_DATA` | Data folder, default `~/.goalkeeper` |
 
-Each integration lists the variables it reads (see `.env.example` and Settings → Integrations). One
-that is missing a required variable stays off, and the server starts anyway.
+Each integration's settings can be set under **Settings → Integrations → Configure**, or as
+environment variables of the same name. One that is missing a required setting stays off, and the
+server starts anyway. Saved settings are kept unencrypted in the data folder, which agents are denied.
 
 ## Models
 
@@ -75,6 +76,20 @@ never returned, and are kept only while the address stays on the same server. Ho
 when the Mastra agent is chosen; Bots and triggers use the first.
 
 `GOALKEEPER_MASTRA_MODEL=provider/model`, with that provider's key, uses Mastra's model router.
+
+## Plan first, MCP, telemetry, hooks
+
+- **Plan first:** pick it under the composer. The agent changes nothing; its plan waits in Needs you,
+  and approving builds exactly that text in a new session.
+- **MCP server:** set `GOALKEEPER_MCP_TOKEN`, then point a client at `/in/mcp`:
+  `claude mcp add --transport http goalkeeper http://127.0.0.1:4300/in/mcp --header "Authorization: Bearer $TOKEN"`.
+  It can start, follow and message sessions and read what needs you. It cannot approve, merge or push.
+  Messages it sends are treated as unattended, not as yours.
+- **MCP tools for agents:** list servers in `GOALKEEPER_MCP_SERVERS`. They run outside the sandbox.
+- **OpenTelemetry:** set `OTEL_EXPORTER_OTLP_ENDPOINT` for a trace per turn (tool steps, token use,
+  how long decisions waited). Titles, commands and paths are sent only with `OTEL_INCLUDE_CONTENT`.
+- **Command hooks:** shell commands before and after tool calls, in Claude Code's convention. Use
+  absolute paths. They run on the server, unsandboxed.
 
 ## The board
 
@@ -156,6 +171,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `review`, `github`, `github-triggers`, `linear`, `slack` | Review; pull requests; sessions from labelled issues; notices to Slack |
 | `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
 | `dreams` | Journals, checked notes, insights and proposed skills |
+| `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
@@ -171,7 +187,7 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - Cloud machines. A session is a clone on the one server, not a separate VM.
 - A desktop agent. The browser is there; other applications are not.
 - Slack is outgoing notices only: no chatting with it from Slack, Teams, phone or iMessage.
-- No Jira, no GitHub review comments, no webhooks: triggers poll every five minutes.
+- No GitHub review comments and no webhooks: triggers (GitHub, Linear, Jira) poll every five minutes.
 - Session sharing, teams, accounts, billing.
 - The interface polls every second or two.
 - Hooks are server-side. The interface has slots to add to, but no way to wrap or replace what is there.
@@ -188,6 +204,7 @@ The Mastra agent was run against a local OpenAI-compatible stand-in, not a real 
 the image builds, starts, signs in, clones a public repository and sandboxes a measure command.
 
 Not yet tried: any agent working inside the container, a real custom provider, opening a pull
-request, pushing an approved branch to a real remote, real Slack or Linear, a timed wake.
+request, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
+collector, MCP tools listed for a real agent, command hooks with a real agent, a timed wake.
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

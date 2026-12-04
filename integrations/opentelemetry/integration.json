@@ -1,0 +1,12 @@
+{
+  "id": "opentelemetry",
+  "name": "OpenTelemetry",
+  "description": "Sends a trace of each agent turn, with its tool steps and token use, to your collector over OTLP/HTTP.",
+  "requires": ["sessions"],
+  "env": [
+    { "name": "OTEL_EXPORTER_OTLP_ENDPOINT", "description": "Collector address, for example http://127.0.0.1:4318", "required": true },
+    { "name": "OTEL_EXPORTER_OTLP_HEADERS", "description": "name=value pairs separated by commas, for a collector that wants a key", "secret": true },
+    { "name": "OTEL_SERVICE_NAME", "description": "Default goalkeeper" },
+    { "name": "OTEL_INCLUDE_CONTENT", "description": "Also send titles, commands and file paths. Off by default", "type": "boolean" }
+  ]
+}

@@ -35,7 +35,7 @@ const mastraHooks = (mods: ToolHooks) => ({
   },
 });
 
-export async function runMastra(request: RunRequest, model: any): Promise<{}> {
+export async function runMastra(request: RunRequest, model: any): Promise<{ usage?: { inputTokens?: number; outputTokens?: number } }> {
   const { session, readOnly, emit, signal } = request;
   const workspace = new Workspace({
     id: `session-${session.id}`,
@@ -50,7 +50,7 @@ export async function runMastra(request: RunRequest, model: any): Promise<{}> {
   const mcp = Object.keys(request.tools).length
     ? new MCPClient({
         id: `session-${session.id}`,
-        servers: Object.fromEntries(Object.entries(request.tools).map(([name, { command, args }]) => [name, { command, args }])),
+        servers: Object.fromEntries(Object.entries(request.tools).map(([name, { command, args, env }]) => [name, { command, args, env }])),
       })
     : undefined;
   try {
@@ -97,7 +97,8 @@ export async function runMastra(request: RunRequest, model: any): Promise<{}> {
       if (chunk.type === 'error') throw chunk.payload.error instanceof Error ? chunk.payload.error : new Error(String(chunk.payload.error));
     }
     flush();
-    return {};
+    const used = await stream.totalUsage.catch(() => undefined);
+    return { usage: used && { inputTokens: used.inputTokens, outputTokens: used.outputTokens } };
   } finally {
     await mcp?.disconnect();
     await workspace.destroy();

@@ -138,7 +138,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       // Read-only is enforced here too: whatever a command wrote in such a turn is thrown away.
       if (mode.readOnly) repos.discard(session.workdir);
       const changed = !mode.readOnly && repos.commitAll(session.workdir, session.title, session.branch, session.baseSha);
-      update(id, { status: 'complete', notice: undefined, hasChanges: changed || (mode.readOnly && session.hasChanges), activity: changed ? 'Changes committed' : 'Done', resumeId: result.resumeId ?? session.resumeId });
+      update(id, { status: 'complete', notice: undefined, hasChanges: changed || (mode.readOnly && session.hasChanges), activity: changed ? 'Changes committed' : 'Done', resumeId: result.resumeId ?? session.resumeId, usage: result.usage });
     } catch (error) {
       const text = abort.signal.aborted ? 'Stopped' : error instanceof Error ? error.message : String(error);
       append(id, { type: 'error', text, at: Date.now() });
@@ -218,6 +218,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     registerRunner: runner => void runners.set(runner.id, runner),
     runners: () => [...runners.values()],
     registerMode: mode => void modes.set(mode.id, mode),
+    modes: () => [...modes.values()],
     addContext: provider => void contexts.push(provider),
     addEnv: provider => void envs.push(provider),
     addTools: provider => void tools.push(provider),

@@ -71,7 +71,7 @@ function repoGuide(workdir: string): string {
 
 /** Only what Claude Code's own MCP configuration understands. */
 const mcpServers = (tools: Record<string, ToolServer>) =>
-  Object.fromEntries(Object.entries(tools).map(([name, { command, args }]) => [name, { command, args }]));
+  Object.fromEntries(Object.entries(tools).map(([name, { command, args, env }]) => [name, { command, args, env }]));
 
 const LINGER_MS = 5000;
 
@@ -123,7 +123,7 @@ const runner = (private_: string[], exchange: string): AgentRunner => ({
       child.on('close', code => {
         clearTimeout(linger);
         mods?.close();
-        if ((code === 0 || parser.state.done) && !parser.state.error) resolve({ resumeId: parser.state.resumeId });
+        if ((code === 0 || parser.state.done) && !parser.state.error) resolve({ resumeId: parser.state.resumeId, usage: parser.state.usage });
         else reject(new Error(parser.state.error || stderr.trim() || `claude exited with ${code}`));
       });
       child.stdin.end(prompt);

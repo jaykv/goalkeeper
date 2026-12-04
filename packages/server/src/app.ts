@@ -16,6 +16,23 @@ export function createApp(kernel: Kernel, token: string, publicHost?: string) {
     c.header('referrer-policy', 'no-referrer');
   });
   app.get('/healthz', c => c.json({ ok: true }));
+  /** Calls from other programs. No token here: each handler checks its own. */
+  app.all('/in/*', async c => {
+    const host = c.req.header('host') ?? new URL(c.req.url).host;
+    if (!isLoopback(host) && host !== publicHost) return c.json({ error: 'forbidden' }, 403);
+    try {
+      if (Number(c.req.header('content-length') ?? 0) > 1_000_000) throw new HttpError(413, 'Too large');
+      const raw = await c.req.text();
+      if (raw.length > 1_000_000) throw new HttpError(413, 'Too large');
+      const reply = await kernel.receive(new URL(c.req.url).pathname.slice('/in/'.length), { method: c.req.method, headers: c.req.header(), raw });
+      const status = (reply.status ?? 200) as any;
+      return reply.body === undefined ? c.body(null, status) : c.json(reply.body as any, status);
+    } catch (error) {
+      const status = error instanceof HttpError ? error.status : 500;
+      if (status === 500) console.error(error);
+      return c.json({ error: status === 500 ? 'failed' : (error as Error).message }, status as any);
+    }
+  });
   app.use('/api/*', async (c, next) => {
     // A page on another site can reach this server; the Host check stops DNS rebinding and the
     // token stops everything else, agents running on this machine included.
@@ -34,6 +51,11 @@ export function createApp(kernel: Kernel, token: string, publicHost?: string) {
       const toggle = /^\/integrations\/([\w-]+)$/.exec(path);
       if (toggle && method === 'POST') {
         await kernel.setEnabled(toggle[1]!, body?.enabled === true);
+        return c.json(kernel.list());
+      }
+      const configure = /^\/integrations\/([\w-]+)\/settings$/.exec(path);
+      if (configure && method === 'POST') {
+        await kernel.configure(configure[1]!, body?.values ?? {});
         return c.json(kernel.list());
       }
       const reply = await kernel.handle(method, path, Object.fromEntries(url.searchParams), body);

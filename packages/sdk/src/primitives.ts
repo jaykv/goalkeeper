@@ -25,8 +25,16 @@ export interface Session {
   model?: string;
   botId?: string;
   parentId?: string;
+  /** What the last turn used, where the runner says. */
+  usage?: Usage;
   /** The runner's own conversation id, so a follow-up keeps its context. */
   resumeId?: string;
+}
+
+export interface Usage {
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
 }
 
 export type SessionEvent =
