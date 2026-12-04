@@ -178,8 +178,10 @@ function Lately({ state }: { state: State }) {
                   {rest ? `Resting until ${clock(h.coolUntil!)}` : 'Taking turns'}
                 </span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-muted" title={`${share}% of tries worked`}>
-                <div className="h-full bg-foreground/60" style={{ width: `${share}%` }} />
+              <div className="flex h-1.5 gap-[2px] overflow-hidden rounded-full bg-muted" role="img" aria-label={`${share}% of tries worked`} title={`${share}% of tries worked`}>
+                {/* Worked in the chart blue, failed in red, with a gap between them. */}
+                {h.ok > 0 && <div className="h-full bg-[#257de0] dark:bg-[#338ced]" style={{ width: `${share}%` }} />}
+                {h.failed > 0 && <div className="h-full flex-1 bg-[#dc3c3d]" />}
               </div>
               <p className="text-xs text-muted-foreground tabular-nums">{h.ok} worked · {h.failed} failed{h.lastAt ? ` · ${ago(h.lastAt)}` : ''}</p>
               {h.lastError && <p className="line-clamp-2 text-xs text-muted-foreground">{h.lastError}</p>}
