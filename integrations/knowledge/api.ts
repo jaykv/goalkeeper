@@ -1,10 +1,15 @@
 import type { Session } from '@goalkeeper/sdk';
 import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
+import type { Note } from './brief.ts';
+
+export type { Note } from './brief.ts';
 
 export interface Knowledge {
   /** Adds or replaces the playbook called `!name`. */
   setPlaybook(name: string, body: string, repoId?: string): void;
+  /** Every note and playbook, for anyone indexing them. Hear changes on `store.write` to the `knowledge` collection. */
+  notes(): Note[];
 }
 
 export const KnowledgeService = defineService<Knowledge>('knowledge');
@@ -20,6 +25,8 @@ export interface Hit {
   score: number;
   /** A note's id, when the hit is one. */
   noteId?: string;
+  /** How it was found, when a search source knows: by its words, by what it means, or both. */
+  match?: 'words' | 'meaning' | 'both';
 }
 
 /**

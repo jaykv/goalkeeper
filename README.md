@@ -277,6 +277,13 @@ work, in one place: principles, your notes and playbooks, and what dreams learne
   you once. Your answer becomes a note they look up next time.
 - Search is ranked (BM25) over your notes, with no index or service to run. Another search source,
   such as a vector store or a docs site, joins through the `knowledge.search` hook.
+- **Knowledge search by meaning** (off until you give it an embeddings endpoint) also finds notes that
+  say the same thing in other words: "ship to prod" finds the note on deploys. Notes are embedded
+  through any OpenAI-compatible endpoint (OpenAI, or Ollama on your machine) and indexed in process
+  with [Orama](https://github.com/oramasearch/orama), so there is still nothing else to run. Each
+  note's word score and meaning score are mixed by one setting, from words only to meaning only;
+  **Try a search** says which way each note was found. If the endpoint is down, search falls back to
+  words. Your notes are sent to that endpoint.
 
 ## Dreams
 
@@ -388,7 +395,7 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - A token saved for gh, glab, Gitea or Bitbucket is used for that host's API or tool only; `git push` uses the server's own git credentials.
 - Session sharing, teams, accounts, billing.
 - The interface polls every second or two.
-- Knowledge search is by words, not meaning: no embeddings are built in. A vector store would be an integration on the `knowledge.search` hook; none is written yet.
+- Search by meaning covers notes and playbooks, not Wiki pages, and needs an embeddings endpoint: no model runs inside goalkeeper.
 - Hooks are server-side. The interface has slots to add to, but no way to wrap or replace what is there.
 
 ## Tested, and not
@@ -409,6 +416,6 @@ event and webhook triggers.
 
 Not yet tried: a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
-collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, command hooks with a real agent, a timed wake.
+collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake.
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

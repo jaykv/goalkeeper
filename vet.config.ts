@@ -30,6 +30,7 @@ export default defineConfig({
     repositories: screen('/settings/repos', 'integrations/repos/web.tsx', 'see "Add repository"'),
     knowledge: screen('/knowledge', 'integrations/knowledge/web.tsx', 'see "Learned memory"', 'see "Not used yet"'),
     briefing: screen('/knowledge', 'integrations/knowledge/web.tsx', 'tap "What agents read"', 'see "Knowledge"', 'see "tokens"'),
+    'knowledge-search': screen('/knowledge', 'integrations/knowledge/web.tsx', 'tap "Try a search"', 'see "Searching by words"'),
     secrets: screen('/settings/secrets', 'integrations/secrets/web.tsx', 'see "Save"'),
     integrations: screen('/settings/integrations', 'integrations/integrations-manager/web.tsx', 'see "Slack notices"'),
     editor: screen('/', 'integrations/session-editor/web.tsx', 'tap "Add a health check"', 'tap "Editor"', 'see "Save"'),

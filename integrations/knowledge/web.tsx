@@ -208,6 +208,29 @@ function Briefed({ briefing, principles }: { briefing?: Briefing; principles?: n
   );
 }
 
+const MATCH = { words: 'by words', meaning: 'by meaning', both: 'by words and meaning' } as const;
+
+/** Whether search by meaning is on, and how far it has got; nothing while it is off. */
+function Meaning() {
+  const integrations = useApi<{ id: string; active: boolean }[]>('/integrations', { interval: 30000 });
+  const on = !!integrations.data?.some(i => i.id === 'knowledge-vectors' && i.active);
+  const status = useApi<{ model: string; weight: number; notes: number; indexed: number; error?: string }>('/knowledge-vectors', { interval: 10000, enabled: on });
+  if (!on || !status.data) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="knowledge-meaning">
+        Searching by words. Turn on <Link className="underline" to="/settings/integrations">Knowledge search by meaning</Link> to also find notes that say the same thing in other words.
+      </p>
+    );
+  }
+  const s = status.data;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="knowledge-meaning">
+      Searching by words and by meaning ({s.model}, {Math.round(s.weight * 100)}% meaning). {s.indexed} of {s.notes} notes indexed.
+      {s.error && <span className="text-destructive"> Last problem: {s.error}</span>}
+    </p>
+  );
+}
+
 function TrySearch({ scope }: { scope: string }) {
   const [q, setQ] = useState('');
   const [asked, setAsked] = useState('');
@@ -225,12 +248,13 @@ function TrySearch({ scope }: { scope: string }) {
           <Search size={14} /> Search
         </Button>
       </form>
+      <Meaning />
       {asked && hits.data?.length === 0 && <Empty>Nothing found. If agents keep asking this, write it down as a note.</Empty>}
       {hits.data?.map((h, i) => (
         <Card key={`${h.source}-${h.title}-${i}`} className="space-y-1 p-3">
           <p className="flex items-baseline justify-between gap-2 text-sm font-medium">
             {h.url ? <a className="underline" href={h.url} target="_blank" rel="noreferrer">{h.title}</a> : h.title}
-            <span className="text-xs font-normal text-muted-foreground">{h.source} · {h.score.toFixed(1)}</span>
+            <span className="text-xs font-normal text-muted-foreground">{h.source}{h.match && h.match !== 'words' ? ` · ${MATCH[h.match]}` : ''} · {h.score.toFixed(1)}</span>
           </p>
           <p className="whitespace-pre-wrap text-xs text-muted-foreground">{h.text}</p>
         </Card>

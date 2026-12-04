@@ -71,7 +71,7 @@ const setup: ServerSetup = ctx => {
 
   async function search(query: string, session: Scope): Promise<Hit[]> {
     const own = rank(here(session), query).map(
-      (r): Hit => ({ title: r.doc.kind === 'playbook' ? `!${r.doc.title}` : r.doc.title, text: r.excerpt, source: 'Knowledge', score: r.score, noteId: r.doc.id }),
+      (r): Hit => ({ title: r.doc.kind === 'playbook' ? `!${r.doc.title}` : r.doc.title, text: r.excerpt, source: 'Knowledge', score: r.score, noteId: r.doc.id, match: 'words' }),
     );
     const { hits } = await ctx.hooks.filter(KnowledgeSearchHook, { query, session, hits: own });
     return [...hits].sort((a, b) => b.score - a.score).slice(0, 8);
@@ -131,6 +131,7 @@ const setup: ServerSetup = ctx => {
       const now = Date.now();
       notes.put({ id: existing?.id ?? randomUUID(), kind: 'playbook', title, body, repoId, origin: 'dream', createdAt: existing?.createdAt ?? now, updatedAt: now });
     },
+    notes: () => notes.all(),
   });
 
   function draft(body: any, was?: Note): Note {

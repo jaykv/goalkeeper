@@ -1,0 +1,14 @@
+{
+  "id": "knowledge-vectors",
+  "name": "Knowledge search by meaning",
+  "description": "Finds notes by what they mean, not only the words they share with the question: \"ship to prod\" finds the note on deploys. Embeds notes through any OpenAI-compatible endpoint (OpenAI, Ollama, LM Studio) and keeps the index in process with Orama; nothing else to run.",
+  "category": "Knowledge",
+  "requires": ["knowledge", "store"],
+  "env": [
+    { "name": "KNOWLEDGE_EMBEDDINGS_URL", "description": "The embeddings API root, such as https://api.openai.com/v1, or http://localhost:11434/v1 for Ollama on this machine", "required": true },
+    { "name": "KNOWLEDGE_EMBEDDINGS_MODEL", "description": "The embedding model, such as text-embedding-3-small or nomic-embed-text", "required": true },
+    { "name": "KNOWLEDGE_EMBEDDINGS_KEY", "description": "The API key, if the endpoint needs one. Your notes are sent to this endpoint", "secret": true },
+    { "name": "KNOWLEDGE_MEANING_WEIGHT", "description": "How much meaning counts against matching words, from 0 (words only) to 1 (meaning only). Default 0.5", "type": "number" },
+    { "name": "KNOWLEDGE_MIN_SIMILARITY", "description": "How close in meaning a note must be to count, from 0 to 1. Default 0.35; raise it if unrelated notes turn up", "type": "number" }
+  ]
+}

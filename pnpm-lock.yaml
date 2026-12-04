@@ -29,6 +29,9 @@ importers:
       '@mastra/mcp':
         specifier: 2.12.0
         version: 2.12.0(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tsx@4.23.15)(zod@4.6.7)
+      '@orama/orama':
+        specifier: ^3.1.18
+        version: 3.1.18
       agent-browser:
         specifier: 0.45.0
         version: 0.45.0
@@ -751,6 +754,10 @@ packages:
 
   '@nangohq/types@0.71.9':
     resolution: {integrity: sha512-fYqlWEvxjyQdtichCjGTxmLoNumGXQb403A8XVSzljuP+aNLMii0es/ggqR7mC8q7igWKw/GVdL2luKR4TdMDg==}
+
+  '@orama/orama@3.1.18':
+    resolution: {integrity: sha512-a61ljmRVVyG5MC/698C8/FfFDw5a8LOIvyOLW5fztgUXqUpc1jOfQzOitSCbge657OgXXThmY3Tk8fpiDb4UcA==}
+    engines: {node: '>= 20.0.0'}
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -3902,7 +3909,7 @@ snapshots:
 
   '@mcp-ui/client@7.1.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@modelcontextprotocol/ext-apps': 1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)
+      '@modelcontextprotocol/ext-apps': 1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@3.25.76))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)
       '@modelcontextprotocol/sdk': 1.32.2(zod@3.25.76)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -3925,7 +3932,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/ext-apps@1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)':
+  '@modelcontextprotocol/ext-apps@1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@3.25.76))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@3.25.76)
       '@standard-schema/spec': 1.1.0
@@ -3993,6 +4000,8 @@ snapshots:
     transitivePeerDependencies:
       - debug
       - supports-color
+
+  '@orama/orama@3.1.18': {}
 
   '@oxc-project/types@0.160.0': {}
 
