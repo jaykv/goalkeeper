@@ -133,6 +133,14 @@ the light or dark choice kept by the browser, and anything signed in outside goa
 `claude` or `gh` CLI. An integration declares what of its records travels with `portable` in its
 `integration.json`.
 
+## Themes and layouts
+
+**Themes and layouts** in the rail: colours for light and dark, type, corners, spacing and page
+width; where the icon rail, list column and helper sit; which icons and session tools show and in
+what order; what opens first. Start from a preset, save your own, copy it as text. Themes are data
+checked against a fixed shape (no CSS is accepted), travel with universes, and `?safe` in the
+address draws the standard look. Not yet: rearranging within a page, or adding new panes.
+
 ## Artifacts and panels
 
 - **Artifacts:** agents publish reports and pages (markdown or HTML) that you read in the app and
@@ -274,6 +282,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `artifacts` | Documents agents publish for people |
 | `generative-ui` | Live panels in the chat |
 | `universes` | Switch, move and share whole setups |
+| `themes` | Colours, type, spacing and where things sit |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |

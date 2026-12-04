@@ -1,8 +1,9 @@
 /** The frame: icon rail, list column, main area. Everything inside comes from integrations. */
 import { SlotsContext, Unauthorized, useApi, type WebIntegration } from '@goalkeeper/sdk/web';
+import { arrange, useLayout } from '@goalkeeper/sdk/layout';
 import { PanelLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router';
+import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { SignIn } from './SignIn.tsx';
 import { collect } from './slots.ts';
 
@@ -25,7 +26,27 @@ export function Shell() {
   }, [pathname]);
   const active = (info.data ?? []).filter(p => p.active).map(p => p.id);
   const key = active.join(',');
-  const slots = useMemo(() => collect(key ? key.split(',') : [], byId), [key]);
+  const collected = useMemo(() => collect(key ? key.split(',') : [], byId), [key]);
+  const layout = useLayout();
+  const slots = useMemo(
+    () => ({
+      ...collected,
+      // The way back to these choices can never be hidden.
+      rail: arrange(collected.rail, 'rail', layout, ['themes', 'settings', 'universes']),
+      panel: arrange(collected.panel, 'panel', layout),
+      sessionTabs: arrange(collected.sessionTabs, 'tabs', layout),
+      settings: arrange(collected.settings, 'settings', layout),
+    }),
+    [collected, layout],
+  );
+  const navigate = useNavigate();
+  // Only on arrival at the front door, once the choice is known.
+  const [arrived, setArrived] = useState(() => location.pathname !== '/');
+  useEffect(() => {
+    if (arrived || layout.start === '/') return;
+    setArrived(true);
+    navigate(layout.start, { replace: true });
+  }, [layout.start]);
 
   if (info.error instanceof Unauthorized) return <SignIn />;
   if (info.error) return <p className="p-8 text-sm text-muted-foreground">{info.error.message}</p>;
@@ -40,31 +61,39 @@ export function Shell() {
       title={item.label}
       aria-label={item.label}
       className={({ isActive }) =>
-        `grid size-8 place-items-center rounded-lg ${isActive ? 'bg-card text-foreground' : 'text-muted-foreground hover:bg-card'}`
+        `grid size-8 shrink-0 place-items-center rounded-lg ${isActive ? 'bg-card text-foreground' : 'text-muted-foreground hover:bg-card'}`
       }
     >
       <item.icon size={17} />
     </NavLink>
   );
 
+  const flat = layout.rail === 'top' || layout.rail === 'bottom';
   return (
     <SlotsContext.Provider value={slots}>
-      <div className="flex h-full gap-1 p-1.5">
-        <nav className="flex w-10 shrink-0 flex-col items-center gap-1 py-1">
+      <div className={`flex h-full gap-1 p-1.5 ${flat ? 'flex-col' : ''}`}>
+        <nav
+          className={`flex shrink-0 items-center gap-1 ${flat ? 'h-10 flex-row overflow-x-auto px-1' : 'w-10 flex-col py-1'} ${layout.rail === 'right' || layout.rail === 'bottom' ? 'order-last' : ''}`}
+        >
           {slots.rail.filter(i => i.placement !== 'bottom').map(icon)}
           <div className="flex-1" />
           {slots.rail.filter(i => i.placement === 'bottom').map(icon)}
-          <button
-            className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-card"
-            onClick={() => setOpen(!open)}
-            aria-label="Toggle the list"
-          >
-            <PanelLeft size={17} />
-          </button>
+          {layout.panel !== 'hidden' && (
+            <button
+              className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card"
+              onClick={() => setOpen(!open)}
+              aria-label="Toggle the list"
+            >
+              <PanelLeft size={17} />
+            </button>
+          )}
         </nav>
-        <div className="relative flex min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">
-          {open && (
-            <aside className="absolute inset-y-0 left-0 z-20 flex w-64 shrink-0 flex-col overflow-y-auto border-r border-border bg-background p-2 md:static">
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">
+          {open && layout.panel !== 'hidden' && (
+            <aside
+              className={`absolute inset-y-0 z-20 flex shrink-0 flex-col overflow-y-auto border-border bg-background p-2 md:static ${layout.panel === 'right' ? 'right-0 order-last border-l' : 'left-0 border-r'}`}
+              style={{ width: layout.panelWidth }}
+            >
               {slots.panel.map(({ id, Component }) => (
                 <Component key={id} />
               ))}
@@ -80,6 +109,9 @@ export function Shell() {
           </main>
         </div>
       </div>
+      {slots.overlays.map(({ id, Component }) => (
+        <Component key={id} />
+      ))}
     </SlotsContext.Provider>
   );
 }

@@ -1,0 +1,8 @@
+# screens: themes
+open /themes
+tap "Terminal"
+# The editor has to be showing that one before it is saved.
+see "Spacing: 0.85"
+tap theme-save
+see "My terminal"
+tap "Standard"

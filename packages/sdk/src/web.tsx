@@ -26,6 +26,8 @@ export interface WebIntegration {
   composerActions?: { id: string; Component: ComponentType<{ insert: (text: string) => void }> }[];
   /** Drawn at the end of a session's conversation. */
   chatBlocks?: { id: string; Component: ComponentType<{ sessionId: string }> }[];
+  /** Always present, over everything: for what belongs to no one page. */
+  overlays?: { id: string; Component: ComponentType }[];
   /** Choices in the composer's mode picker. */
   composerModes?: { id: string; label: string }[];
   settings?: { id: string; label: string; order: number; Component: ComponentType }[];

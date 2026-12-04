@@ -9,6 +9,7 @@
     "./web": "./src/web.tsx",
     "./ui": "./src/ui.tsx",
     "./hooks": "./src/hooks.ts",
-    "./events": "./src/events.ts"
+    "./events": "./src/events.ts",
+    "./layout": "./src/layout.ts"
   }
 }

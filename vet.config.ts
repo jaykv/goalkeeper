@@ -45,6 +45,7 @@ export default defineConfig({
     panel: screen('/', 'integrations/generative-ui/web.tsx', 'tap "Add a health check"', 'see "Run again"'),
     universes: screen('/universes', 'integrations/universes/web.tsx', 'see "Bring in a universe"'),
     share: screen('/universes', 'integrations/universes/web.tsx', 'tap "Share or move"', 'see "Principles and rules"'),
+    themes: screen('/themes', 'integrations/themes/web.tsx', 'see "Page width"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',
