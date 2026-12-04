@@ -32,8 +32,13 @@ export function wrapped(agent: AcpAgent, privatePaths: string[], platform = proc
   return ['/usr/bin/sandbox-exec', ['-p', profile, agent.command, ...agent.args]];
 }
 
-const mcpServers = (tools: Record<string, ToolServer>) =>
-  Object.entries(tools).map(([name, { command, args, env }]) => ({ name, command, args, env: Object.entries(env ?? {}).map(([name, value]) => ({ name, value })) }));
+const pairs = (record: Record<string, string> = {}) => Object.entries(record).map(([name, value]) => ({ name, value }));
+
+/** Remote servers only go to an agent that says it can reach them. */
+const mcpServers = (tools: Record<string, ToolServer>, http: boolean) =>
+  Object.entries(tools).flatMap(([name, { command, args, env, url, headers }]): object[] =>
+    url ? (http ? [{ type: 'http', name, url, headers: pairs(headers) }] : []) : [{ name, command, args, env: pairs(env) }],
+  );
 
 const CHANGES = ['edit', 'delete', 'move'];
 
@@ -96,8 +101,8 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
     await Promise.race([
       gone,
       app.connectWith(stream, async cx => {
-        await cx.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} });
-        const { sessionId } = await cx.request<{ sessionId: string }>('session/new', { cwd: session.workdir, mcpServers: mcpServers(request.tools) });
+        const { agentCapabilities } = await cx.request<{ agentCapabilities?: { mcpCapabilities?: { http?: boolean } } }>('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} });
+        const { sessionId } = await cx.request<{ sessionId: string }>('session/new', { cwd: session.workdir, mcpServers: mcpServers(request.tools, !!agentCapabilities?.mcpCapabilities?.http) });
         const earlier = transcript(request.history);
         // The protocol has no separate place for instructions, so they lead the prompt.
         const prompt = [request.instructions, earlier && `Earlier in this session:\n${earlier}`, request.prompt].filter(Boolean).join('\n\n---\n\n');

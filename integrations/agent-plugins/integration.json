@@ -1,0 +1,1 @@
+{ "id": "agent-plugins", "name": "Agent plugins", "description": "Install plugins in the agent-plugins.org format: skills and MCP servers for your agents.", "requires": ["store", "sessions"] }

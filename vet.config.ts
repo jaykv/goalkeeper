@@ -40,6 +40,7 @@ export default defineConfig({
     projects: screen('/projects', 'integrations/projects/web.tsx', 'see "Create project"'),
     provenance: screen('/provenance', 'integrations/provenance/web.tsx', 'see "Intact:"'),
     principles: screen('/principles', 'integrations/principles/web.tsx', 'see "Agents cannot change these"'),
+    plugins: screen('/settings/plugins', 'integrations/agent-plugins/web.tsx', 'see "agent-plugins.org format"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',

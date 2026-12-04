@@ -28,7 +28,8 @@ export function claudeArgs(
   readOnly: boolean,
   instructions: string,
   resumeId?: string,
-  servers: Record<string, ToolServer> = {},
+  /** Already in Claude Code's own shape. */
+  servers: Record<string, object> = {},
   network: RunRequest['network'] = { allowedHosts: [], localServer: false },
   private_: string[] = [],
   hooks?: object,
@@ -70,7 +71,9 @@ function repoGuide(workdir: string): string {
 
 /** Only what Claude Code's own MCP configuration understands. */
 const mcpServers = (tools: Record<string, ToolServer>) =>
-  Object.fromEntries(Object.entries(tools).map(([name, { command, args, env }]) => [name, { command, args, env }]));
+  Object.fromEntries(
+    Object.entries(tools).map(([name, { command, args, env, url, headers }]) => [name, url ? { type: 'http', url, headers } : { command, args, env }]),
+  );
 
 const LINGER_MS = 5000;
 

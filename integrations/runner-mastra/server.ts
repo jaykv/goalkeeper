@@ -39,7 +39,13 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
   const mcp = Object.keys(request.tools).length
     ? new MCPClient({
         id: `session-${session.id}`,
-        servers: Object.fromEntries(Object.entries(request.tools).map(([name, { command, args, env }]) => [name, { command, args, env }])),
+        servers: Object.fromEntries(
+          Object.entries(request.tools).map(([name, { command, args, env, url, headers }]) => [
+            name,
+            // A redirect would take the plugin's headers somewhere else.
+            url ? { url: new URL(url), requestInit: { headers, redirect: 'error' as const } } : { command, args, env },
+          ]),
+        ),
       })
     : undefined;
   try {

@@ -97,6 +97,16 @@ redirects are not followed. You can instead hand a value to agents, who can then
 trusting the allowed host: one that echoes a credential in another encoding would leak it. The tool
 is given only to turns that may change things.
 
+## Agent plugins
+
+**Settings → Agent plugins** installs [agent-plugins.org](https://agent-plugins.org) 1.0.0 plugins
+from a folder or an https git address: skills (listed in each agent's briefing, or called with
+`!name`) and MCP servers over stdio or streamable HTTP (`sse` is not supported). A plugin arrives
+switched off, showing what it would run. **Its servers are programs running outside the sandbox:
+install only what you trust.** Like other tools, they reach only turns that may change things. The
+loader was written against the specification and tested with plugins made for the tests, not with a
+conformance suite.
+
 ## Principles and governance
 
 **Principles** in the rail holds what your organization believes and is aiming for. It is put at the
@@ -226,6 +236,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
 | `provenance` | The tamper-evident record above |
 | `principles` | Organization principles, goals and enforced rules |
+| `agent-plugins` | agent-plugins.org skills and MCP servers |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |

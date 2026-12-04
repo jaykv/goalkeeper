@@ -43,6 +43,9 @@ export interface ToolServer {
   command: string;
   args: string[];
   env?: Record<string, string>;
+  /** A server reached over streamable HTTP instead; `command` is then empty. */
+  url?: string;
+  headers?: Record<string, string>;
   /** The tool is no use unless the agent can serve its app on localhost. */
   needsLocalServer?: boolean;
   /** Called when the turn ends, however it ends. */
