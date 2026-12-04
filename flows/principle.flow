@@ -1,0 +1,5 @@
+# screens: principles
+open /principles
+type principle-text "Never lose customer data"
+tap principle-add
+see "organization"

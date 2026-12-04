@@ -97,6 +97,18 @@ redirects are not followed. You can instead hand a value to agents, who can then
 trusting the allowed host: one that echoes a credential in another encoding would leak it. The tool
 is given only to turns that may change things.
 
+## Principles and governance
+
+**Principles** in the rail holds what your organization believes and is aiming for. It is put at the
+top of every agent's briefing; a project can add its own. Two kinds are enforced, not just asked:
+
+- **Forbid:** a regular expression over each tool call. A guardrail: a command can be spelled in
+  ways a pattern misses, so the sandbox remains the boundary.
+- **Protect:** paths that must not change. Checked on the branch itself when you approve, so spelling
+  does not get around it. To merge anyway, remove the rule.
+
+Agents have no way to edit these, and every change to them is in the provenance record.
+
 ## Provenance
 
 On by default. Every session, who asked for it, the exact briefing each agent got, every tool call
@@ -213,6 +225,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `dreams` | Journals, checked notes, insights and proposed skills |
 | `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
 | `provenance` | The tamper-evident record above |
+| `principles` | Organization principles, goals and enforced rules |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |

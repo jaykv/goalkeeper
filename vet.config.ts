@@ -39,6 +39,7 @@ export default defineConfig({
     configure: screen('/settings/integrations', 'integrations/integrations-manager/web.tsx', 'tap "Configure OpenTelemetry"', 'see "Save and reload"'),
     projects: screen('/projects', 'integrations/projects/web.tsx', 'see "Create project"'),
     provenance: screen('/provenance', 'integrations/provenance/web.tsx', 'see "Intact:"'),
+    principles: screen('/principles', 'integrations/principles/web.tsx', 'see "Agents cannot change these"'),
     help: screen('/help', 'integrations/help/web.tsx', 'see "Give a Bot a goal"'),
   },
   flows: 'flows',
