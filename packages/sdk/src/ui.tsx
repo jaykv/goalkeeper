@@ -1,6 +1,8 @@
 /** Small pieces integrations share, on top of Mastra's components. */
 import { Button } from '@mastra/playground-ui/components/Button';
-import type { ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Check, Eye, EyeOff, LayoutList } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { arrange, changeLayout, layoutsKept, useLayout } from './layout.ts';
 
 export const Page = ({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) => (
   <>
@@ -55,3 +57,75 @@ export const ago = (at: number) => {
 };
 
 export { Button };
+
+export interface Section {
+  id: string;
+  /** What it is called while arranging. */
+  label: string;
+  node: ReactNode;
+}
+
+/**
+ * A page's sections, in the order the person chose and without the ones they hid. "Arrange" lets
+ * them move and hide sections in place; the choice is kept with their theme.
+ */
+export function Sections({ page, sections, className = 'space-y-4' }: { page: string; sections: Section[]; className?: string }) {
+  const layout = useLayout();
+  const [arranging, setArranging] = useState(false);
+  const area = `page:${page}`;
+  const hidden = layout.hidden[area] ?? [];
+  const shown = arrange(sections, area, layout);
+  const all = arranging ? arrange(sections, area, { ...layout, hidden: { ...layout.hidden, [area]: [] } }) : shown;
+  const save = (order: string[], hide: string[]) =>
+    void changeLayout({ ...layout, order: { ...layout.order, [area]: order }, hidden: { ...layout.hidden, [area]: hide } });
+  const move = (id: string, by: number) => {
+    const ids = all.map(s => s.id);
+    const at = ids.indexOf(id);
+    const to = Math.max(0, Math.min(ids.length - 1, at + by));
+    ids.splice(to, 0, ...ids.splice(at, 1));
+    save(ids, hidden);
+  };
+  const toggle = (id: string) => save(all.map(s => s.id), hidden.includes(id) ? hidden.filter(h => h !== id) : [...hidden, id]);
+  return (
+    <div className={className}>
+      <div className="flex justify-end gap-2 text-xs">
+        {arranging && (
+          <span className="mr-auto self-center text-muted-foreground">
+            Move sections or hide them.{' '}
+            {layoutsKept() ? 'Kept with your theme.' : 'Turn on Themes to keep this after a reload.'}
+          </span>
+        )}
+        {!arranging && hidden.length > 0 && <span className="self-center text-muted-foreground">{hidden.length} hidden</span>}
+        <button
+          className={`flex items-center gap-1 rounded-md px-2 py-1 transition-colors ${arranging ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-card hover:text-foreground'}`}
+          onClick={() => setArranging(!arranging)}
+          aria-pressed={arranging}
+          data-testid={`arrange-${page}`}
+        >
+          {arranging ? <Check size={13} /> : <LayoutList size={13} />} {arranging ? 'Done' : 'Arrange'}
+        </button>
+      </div>
+      {all.map((s, i) =>
+        arranging ? (
+          <div key={s.id} className={`rounded-xl border border-dashed border-border p-2 ${hidden.includes(s.id) ? 'opacity-50' : ''}`}>
+            <div className="mb-2 flex items-center gap-1 text-xs">
+              <span className="flex-1 font-medium">{s.label}</span>
+              <button className="rounded p-1 hover:bg-muted disabled:opacity-30" disabled={i === 0} onClick={() => move(s.id, -1)} aria-label={`Move ${s.label} up`}>
+                <ArrowUp size={14} />
+              </button>
+              <button className="rounded p-1 hover:bg-muted disabled:opacity-30" disabled={i === all.length - 1} onClick={() => move(s.id, 1)} aria-label={`Move ${s.label} down`}>
+                <ArrowDown size={14} />
+              </button>
+              <button className="rounded p-1 hover:bg-muted" onClick={() => toggle(s.id)} aria-label={`${hidden.includes(s.id) ? 'Show' : 'Hide'} ${s.label}`}>
+                {hidden.includes(s.id) ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+            {!hidden.includes(s.id) && <div className="pointer-events-none select-none">{s.node}</div>}
+          </div>
+        ) : (
+          <div key={s.id}>{s.node}</div>
+        ),
+      )}
+    </div>
+  );
+}

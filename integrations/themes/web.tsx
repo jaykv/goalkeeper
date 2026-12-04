@@ -1,6 +1,6 @@
 import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { DEFAULT_LAYOUT, setLayout, type Layout } from '@goalkeeper/sdk/layout';
+import { api, defineWebIntegration, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
+import { DEFAULT_LAYOUT, keepLayoutsWith, setLayout, type Layout } from '@goalkeeper/sdk/layout';
 import { Palette } from 'lucide-react';
 import { useTheme } from '@mastra/playground-ui/components/ThemeProvider';
 import { useEffect, useRef, useState } from 'react';
@@ -28,6 +28,25 @@ function Apply() {
     setLayout(active.layout as Layout);
     return () => (style.remove(), setLayout(DEFAULT_LAYOUT));
   }, [JSON.stringify(active)]);
+  // A page arranged in place is kept in the theme in use; arranging a built-in one makes it yours.
+  const own = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!themes.data || safeMode()) return;
+    const current = themes.data.all.find(t => t.id === themes.data!.active.id) ?? { ...themes.data.active, builtin: true };
+    if (!current.builtin) own.current = current.id;
+    keepLayoutsWith(async layout => {
+      const saved = await api<Theme>('/themes', 'POST', {
+        ...current,
+        builtin: undefined,
+        id: own.current,
+        name: own.current ? current.name : `My ${current.name.toLowerCase()}`,
+        layout,
+      });
+      own.current = saved.id;
+      void themes.refetch();
+    });
+    return () => keepLayoutsWith(undefined);
+  }, [JSON.stringify(themes.data?.active)]);
   return null;
 }
 

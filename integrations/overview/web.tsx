@@ -4,7 +4,7 @@
  */
 import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
 import type { Run, Workflow } from '../workflows/api.ts';
-import { ago, Card, Page } from '@goalkeeper/sdk/ui';
+import { ago, Card, Page, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
 import { ArrowRight, CircleCheck, CircleDot, Inbox, LayoutDashboard, LoaderCircle, Moon, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -427,39 +427,64 @@ function Overview() {
   return (
     <Page title="Overview">
       <style>{VIZ}</style>
-      <div className="mx-auto max-w-5xl space-y-4" data-testid="overview">
-        <Hero open={open} />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Working now" value={working} note={working ? 'sessions running' : 'nothing running'} />
-          <Stat
-            label="Ended this week"
-            value={thisWeek}
-            note={lastWeek || thisWeek ? `${thisWeek >= lastWeek ? '+' : '−'}${Math.abs(thisWeek - lastWeek)} on the week before` : 'no sessions yet'}
-          />
-          <Stat label="Changes that held" value={measured.length ? `${held}/${measured.length}` : '—'} note={measured.length ? 'beat the measure every run' : 'set a measure on a Bot'} to="/bots" />
-          <Stat
-            label="You take to decide"
-            value={wait !== undefined ? duration(wait) : '—'}
-            note={wait !== undefined ? `median of ${waits.length} this week` : 'nothing decided this week'}
-            to="/needs-you"
-          />
-        </div>
-        {(cost > 0 || tokens > 0) && <Spend sessions={sessions} />}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <Activity sessions={sessions} />
-          <Recent decisions={decisions} sessions={sessions} />
-        </div>
-        {workflows.length > 0 && <Workflows workflows={workflows} runs={runsQ.data ?? []} />}
-        {bots.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="text-sm font-medium">Bots</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {bots.map(b => (
-                <BotCard key={b.id} bot={b} checks={checks} />
-              ))}
-            </div>
-          </section>
-        )}
+      <div className="mx-auto max-w-5xl" data-testid="overview">
+        <Sections
+          page="overview"
+          sections={[
+            { id: 'needs-you', label: 'What needs you', node: <Hero open={open} /> },
+            {
+              id: 'numbers',
+              label: 'Numbers',
+              node: (
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <Stat label="Working now" value={working} note={working ? 'sessions running' : 'nothing running'} />
+                  <Stat
+                    label="Ended this week"
+                    value={thisWeek}
+                    note={lastWeek || thisWeek ? `${thisWeek >= lastWeek ? '+' : '−'}${Math.abs(thisWeek - lastWeek)} on the week before` : 'no sessions yet'}
+                  />
+                  <Stat label="Changes that held" value={measured.length ? `${held}/${measured.length}` : '—'} note={measured.length ? 'beat the measure every run' : 'set a measure on a Bot'} to="/bots" />
+                  <Stat
+                    label="You take to decide"
+                    value={wait !== undefined ? duration(wait) : '—'}
+                    note={wait !== undefined ? `median of ${waits.length} this week` : 'nothing decided this week'}
+                    to="/needs-you"
+                  />
+                </div>
+              ),
+            },
+            ...(cost > 0 || tokens > 0 ? [{ id: 'spend', label: 'Spend', node: <Spend sessions={sessions} /> }] : []),
+            {
+              id: 'activity',
+              label: 'Sessions and what happened lately',
+              node: (
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                  <Activity sessions={sessions} />
+                  <Recent decisions={decisions} sessions={sessions} />
+                </div>
+              ),
+            },
+            ...(workflows.length ? [{ id: 'workflows', label: 'Workflows', node: <Workflows workflows={workflows} runs={runsQ.data ?? []} /> }] : []),
+            ...(bots.length
+              ? [
+                  {
+                    id: 'bots',
+                    label: 'Bots',
+                    node: (
+                      <section className="space-y-2">
+                        <h2 className="text-sm font-medium">Bots</h2>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {bots.map(b => (
+                            <BotCard key={b.id} bot={b} checks={checks} />
+                          ))}
+                        </div>
+                      </section>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
     </Page>
   );

@@ -170,7 +170,8 @@ to read. Not yet tried with a real model.
 width; where the icon rail, list column and helper sit; which icons and session tools show and in
 what order; what opens first. Start from a preset, save your own, copy it as text. Themes are data
 checked against a fixed shape (no CSS is accepted), travel with universes, and `?safe` in the
-address draws the standard look. Not yet: rearranging within a page, or adding new panes.
+address draws the standard look. A page can offer its sections to arrange: **Arrange** on Overview moves and hides them in place, kept
+with your theme (`layout.order` and `layout.hidden` under `page:<id>`). Not yet: adding new panes.
 
 ## Artifacts and panels
 

@@ -15,7 +15,12 @@ export const FONTS = {
 // Only plain colour notations: a value goes into a style sheet, where url() would fetch.
 const colour = z.string().regex(/^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab)\([\d.%\s,/+-]+\))$/, 'is not a colour such as #1a1a1a or oklch(0.7 0.1 200)');
 const palette = z.partialRecord(z.enum(TOKENS), colour).default({});
-const ids = z.partialRecord(z.enum(['rail', 'panel', 'tabs', 'settings']), z.array(z.string().max(60)).max(80)).default({});
+// The shell's areas, and "page:<id>" for the sections a page offers to arrange.
+const area = z.string().regex(/^(rail|panel|tabs|settings|page:[a-z0-9-]{1,40})$/);
+const ids = z
+  .record(area, z.array(z.string().max(60)).max(80))
+  .refine(r => Object.keys(r).length <= 40, 'too many areas')
+  .default({});
 
 export const themeSchema = z.object({
   name: z.string().trim().min(1).max(60),

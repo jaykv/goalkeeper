@@ -29,3 +29,12 @@ describe('themes and layouts', () => {
     expect(arrange(items, 'rail', layout, ['themes']).map(i => i.id)).toEqual(['c', 'b', 'themes']);
   });
 });
+
+describe('arranging a page', () => {
+  it('keeps the order and hidden sections of a page, and refuses areas that are not one', () => {
+    const layout = { order: { 'page:overview': ['numbers', 'needs-you'] }, hidden: { 'page:overview': ['activity'] } };
+    expect(themeSchema.parse({ name: 'mine', layout }).layout).toMatchObject(layout);
+    expect(themeSchema.safeParse({ name: 'mine', layout: { hidden: { 'page:Over View': ['x'] } } }).success).toBe(false);
+    expect(themeSchema.safeParse({ name: 'mine', layout: { hidden: { anything: ['x'] } } }).success).toBe(false);
+  });
+});
