@@ -150,7 +150,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
           <div ref={end} />
         </div>
       </div>
-      <div className="mx-auto w-full max-w-2xl p-3">
+      <div className="gk-corner-aware mx-auto w-full max-w-2xl p-3">
         <Composer
           placeholder={placeholder}
           busy={working}

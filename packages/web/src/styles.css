@@ -57,3 +57,10 @@ input:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Where a bar reaches the bottom corner on a narrower window, it leaves the helper its place. */
+@media (max-width: 1100px) {
+  .gk-corner-aware {
+    padding-right: var(--corner-space, 0.75rem);
+  }
+}

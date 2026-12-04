@@ -122,13 +122,13 @@ function SessionPage() {
       actions={
         <>
           {session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
-          <div role="tablist" className="flex gap-1">
+          <div role="tablist" className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
             {sessionTabs.map(t => (
               <button
                 key={t.id}
                 role="tab"
                 aria-selected={tab === t.id}
-                className={`rounded-md px-2 py-1 text-xs ${tab === t.id ? 'bg-muted' : 'text-muted-foreground'}`}
+                className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors ${tab === t.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                 onClick={() => setTab(tab === t.id ? '' : t.id)}
               >
                 {t.label}
