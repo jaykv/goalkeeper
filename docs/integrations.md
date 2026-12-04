@@ -171,7 +171,7 @@ See `packages/sdk/src/web.tsx`. An integration that throws shows an error in its
 | An agent backend, with its models | `sessions.registerRunner` |
 | MCP tools for agents, closed when the turn ends | `sessions.addTools` |
 | A mode such as Ask | `sessions.registerMode` |
-| A code host such as Bitbucket or Gitea | `codeHosts.register` (below) |
+| A code host such as Azure DevOps | `codeHosts.register` (below) |
 | Context, environment or prompt rewriting | `sessions.addContext(provider, label)`, `addEnv`, `addExpander`. The label names it on the Knowledge page |
 | A search source for agents (vector store, docs site) | the `knowledge.search` hook in `integrations/knowledge/api.ts` |
 | Anything before or after an event | a hook (above) |
@@ -181,23 +181,32 @@ Integrations are trusted code: they run in the server process with your privileg
 
 ## Code hosts
 
-GitHub and GitLab are integrations like any other: each registers a `CodeHost` with `code-hosts`,
-which owns everything they have in common. The Open PR / Open MR button, the Code hosts settings page,
-the choice of host per repository and issue triggers all work for any host registered here.
+GitHub, GitLab, Gitea and Bitbucket are integrations like any other: each registers a `CodeHost` with
+`code-hosts`, which owns everything they have in common. The Open PR / Open MR button, the Code hosts
+settings page, the choice of host per repository and issue triggers all work for any host registered here.
+
+A host can drive a command line tool (`code-hosts/cli.ts`, as `github` and `gitlab` do with gh and glab)
+or call its API with a saved token (`code-hosts/http.ts`, as `gitea` and `bitbucket` do). A token host
+returns `via: 'token'` from `status()`, and Settings tells people to save a token rather than install a tool.
 
 ```ts
 import { CodeHostsService } from '../code-hosts/api.ts';
-import { authStatus, lastUrl, mustRun } from '../code-hosts/cli.ts';
+import { callApi, originOf } from '../code-hosts/http.ts';
 
 const setup: ServerSetup = ctx => {
+  const auth = () => `Bearer ${ctx.env('EXAMPLE_TOKEN')}`;
+  const repo = (cwd: string) => `https://code.example.com/api/repos/${originOf(cwd).path.slice(-2).join('/')}`;
   ctx.onDispose(ctx.use(CodeHostsService).register({
-    id: 'gitea',
-    name: 'Gitea',
+    id: 'example',
+    name: 'Example',
     change: { noun: 'pull request', short: 'PR', ref: '#' },
-    serves: host => host === 'gitea.example.com',
-    status: async () => ({ cli: 'tea', signIn: 'tea login add', install: 'https://gitea.com/gitea/tea', ...(await authStatus('tea', ['whoami'])) }),
-    openChange: async (cwd, { branch, title, body }) => ({ url: lastUrl(await mustRun('tea', ['pr', 'create', '--head', branch, '--title', title, '--description', body], { cwd }))! }),
-    issues: async (cwd, { label }) => JSON.parse(await mustRun('tea', ['issues', '--labels', label, '--output', 'json'], { cwd })),
+    serves: host => host === 'code.example.com',
+    status: async () => ({ cli: 'EXAMPLE_TOKEN', via: 'token', installed: true, signedIn: !!ctx.env('EXAMPLE_TOKEN'), signIn: 'Save a token as EXAMPLE_TOKEN', install: '' }),
+    openChange: async (cwd, { branch, title, body }) => {
+      const made = await callApi<{ number: number; url: string }>('Example', `${repo(cwd)}/pulls`, { method: 'POST', auth: auth(), body: { head: branch, title, body } });
+      return { url: made.url, number: made.number };
+    },
+    issues: async (cwd, { label, limit }) => callApi('Example', `${repo(cwd)}/issues?label=${label}&limit=${limit}`, { auth: auth() }),
   }));
 };
 ```

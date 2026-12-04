@@ -348,7 +348,7 @@ Settings → Integrations; it applies at once and is refused while a session is 
 | `browser-use` | A real browser for agents ([agent-browser](https://github.com/vercel-labs/agent-browser)), with screenshots and video. Off by default |
 | `bots`, `needs-you`, `checks`, `ask` | Goals, the decision inbox, measurement, a read-only mode |
 | `board`, `board-bots` | Channels and threads for you and your agents; Bots report there |
-| `code-hosts`, `github`, `gitlab` | Where code is reviewed: GitHub (gh) and GitLab (glab) are peers, each its own integration; Open PR or Open MR from a session; another host is one folder |
+| `code-hosts`, `github`, `gitlab`, `gitea`, `bitbucket` | Where code is reviewed: GitHub (gh), GitLab (glab), Gitea/Forgejo/Codeberg and Bitbucket Cloud (their APIs, with a token) are peers, each its own integration; Open PR or Open MR from a session; another host is one folder |
 | `review`, `issue-triggers`, `linear`, `slack` | Review; sessions from labelled issues on any code host; Linear; notices to Slack |
 | `wiki`, `knowledge`, `automations`, `secrets`, `search`, `voice`, `help` | As named. `voice` is off by default |
 | `dreams` | Journals, checked notes, insights and proposed skills |
@@ -380,8 +380,8 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - A desktop agent. The browser is there; other applications are not.
 - Slack is outgoing notices only: no chatting with it from Slack, Teams, phone or iMessage.
 - No review comments from GitHub or GitLab and no webhooks: triggers (GitHub, GitLab, Linear, Jira) poll every five minutes.
-- Code hosts other than GitHub and GitLab (Bitbucket, Gitea, Azure DevOps) are not written yet.
-- A token saved for gh or glab is handed to those tools only; `git push` uses the server's own git credentials.
+- Code hosts other than GitHub, GitLab, Gitea/Forgejo and Bitbucket Cloud (Azure DevOps, Bitbucket Data Center) are not written yet. Bitbucket issue triggers match a component, since Bitbucket issues have no labels.
+- A token saved for gh, glab, Gitea or Bitbucket is used for that host's API or tool only; `git push` uses the server's own git credentials.
 - Session sharing, teams, accounts, billing.
 - The interface polls every second or two.
 - Knowledge search is by words, not meaning: no embeddings are built in. A vector store would be an integration on the `knowledge.search` hook; none is written yet.
