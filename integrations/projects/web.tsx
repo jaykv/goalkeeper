@@ -58,6 +58,11 @@ function ProjectForm({ project, repos, done }: { project?: Project; repos: Repo[
       </Labeled>
       <fieldset className="space-y-1 text-sm">
         <legend className="text-xs text-muted-foreground">Repositories</legend>
+        {repos.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            None yet. <Link to="/settings/repos" className="underline underline-offset-2 hover:text-foreground">Add a repository</Link>, then pick it here.
+          </p>
+        )}
         {repos.map((r, i) => (
           <label key={r.id} className="flex items-center gap-2">
             <input

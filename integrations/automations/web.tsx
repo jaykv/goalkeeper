@@ -33,7 +33,7 @@ function Automations() {
           An automation starts a session with the same prompt on a timer. For several steps, checks or your approval along the way, use a{' '}
           <Link to="/workflows" className="underline underline-offset-2 hover:text-foreground">workflow</Link>.
         </p>
-        {list.data?.length === 0 && <Empty icon={<Clock size={18} />}>No automations yet. Add one below.</Empty>}
+        {list.data?.length === 0 && repos.data?.length !== 0 && <Empty icon={<Clock size={18} />}>No automations yet. Add one below.</Empty>}
         {list.data?.map(a => (
           <Card key={a.id} className="flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -46,6 +46,9 @@ function Automations() {
             </div>
           </Card>
         ))}
+        {repos.data?.length === 0 ? (
+          <Empty action={<Button size="sm" variant="primary" render={<Link to="/settings/repos" />}>Add a repository</Button>}>An automation works in a repository. Add one first.</Empty>
+        ) : (
         <Card className="space-y-2">
           <h2 className="text-sm font-medium">New automation</h2>
           <Labeled label="Name"><input className={field} placeholder="Nightly dependency check" value={name} onChange={e => setName(e.target.value)} /></Labeled>
@@ -63,6 +66,7 @@ function Automations() {
           <Problem error={add.error ?? run.error} />
           <Button variant="primary" size="sm" disabled={!name.trim() || !prompt.trim() || !repoId || add.isPending} onClick={() => add.mutate(undefined, { onSuccess: () => (setName(''), setPrompt('')) })}>Add automation</Button>
         </Card>
+        )}
       </div>
     </Page>
   );

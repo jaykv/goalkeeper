@@ -4,7 +4,7 @@
  */
 import { every, waitingNow, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
 import type { Run, Workflow } from '../workflows/api.ts';
-import { ago, Card, Page, Sections } from '@goalkeeper/sdk/ui';
+import { ago, Card, Empty, Page, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
 import { ArrowRight, CircleCheck, CircleDot, Inbox, LayoutDashboard, LoaderCircle, Moon, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -459,7 +459,20 @@ function Overview() {
             {
               id: 'activity',
               label: 'Sessions and what happened lately',
-              node: (
+              node: !sessionsQ.data ? null : sessions.length === 0 ? (
+                <Empty
+                  icon={<LayoutDashboard size={20} />}
+                  action={
+                    <span className="flex flex-wrap justify-center gap-3 text-sm">
+                      <Link to="/" className="underline underline-offset-2">Start a session</Link>
+                      <Link to="/bots/new" className="underline underline-offset-2">Give a Bot a goal</Link>
+                      <Link to="/workflows" className="underline underline-offset-2">Start from a workflow</Link>
+                    </span>
+                  }
+                >
+                  Nothing has run yet. Once agents work, this page fills with what they did, what held, what it cost and what waits for you.
+                </Empty>
+              ) : (
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <Activity sessions={sessions} />
                   <Recent decisions={decisions} sessions={sessions} />

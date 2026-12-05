@@ -53,7 +53,11 @@ function AllBots() {
   const bots = { data: found.data && inProject(found.data) };
   return (
     <Page title="Bots" actions={<Button variant="primary" size="sm" render={<Link to="/bots/new" />}>New Bot</Button>}>
-      {bots.data?.length === 0 && <Empty>Give a Bot a goal, not a backlog.</Empty>}
+      {bots.data?.length === 0 && (
+        <Empty icon={<BotIcon size={20} />} action={<Button size="sm" variant="primary" render={<Link to="/bots/new" />}><Plus size={14} /> New Bot</Button>}>
+          Give a Bot a goal, not a backlog. It owns an outcome, such as "the service stays up", wakes on its own to work toward it, and asks you only when it must.
+        </Empty>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {bots.data?.map(bot => (
           <Link key={bot.id} to={`/bots/${bot.id}`}>

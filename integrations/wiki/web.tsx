@@ -19,7 +19,7 @@ function WikiPage() {
     <Page
       title="Wiki"
       actions={
-        <>
+        repos.data?.length === 0 ? undefined : <>
           <select className={field} value={repoId} onChange={e => (setPicked(e.target.value), setPage(0))} aria-label="Repository">
             {repos.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
@@ -43,6 +43,8 @@ function WikiPage() {
             <MarkdownRenderer>{current.body}</MarkdownRenderer>
           </article>
         </div>
+      ) : repos.data?.length === 0 ? (
+        <Empty action={<Button size="sm" variant="primary" render={<Link to="/settings/repos" />}>Add a repository</Button>}>The wiki is written from a repository's code. Add one first.</Empty>
       ) : (
         <Empty>No wiki yet. Generating one starts a session that reads the repository.</Empty>
       )}
