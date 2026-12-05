@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { RunGraph } from './graph.tsx';
-import { RunTimeline } from './timeline.tsx';
+import { RunTimeline, StepMedians } from './timeline.tsx';
 import { needsInput } from './input.ts';
 import type { Condition, Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow, WorkflowAction } from './api.ts';
 import type { Composing } from './compose.ts';
@@ -422,6 +422,7 @@ function WorkflowPage() {
         <aside className="space-y-2">
           <h2 className="text-sm font-medium">Runs</h2>
           {(runs.data?.length ?? 0) > 1 && <RunChart runs={runs.data!} picked={run?.id} pick={setPicked} />}
+          {runs.data && <StepMedians runs={runs.data} steps={w.steps} />}
           {runs.data?.length === 0 && <p className="text-sm text-muted-foreground">Not run yet.</p>}
           <ul className="space-y-1">
             {runs.data?.map(r => (

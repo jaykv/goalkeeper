@@ -99,3 +99,42 @@ export function RunTimeline({ run }: { run: Run }) {
     </section>
   );
 }
+
+/**
+ * Across recent runs, how long each step usually takes: the median per step, with the slowest marked
+ * as where runs spend their time. Steps that wait on you are told apart from steps that work.
+ */
+export function StepMedians({ runs, steps }: { runs: Run[]; steps: Run['workflow']['steps'] }) {
+  const ended = runs.filter(r => r.endedAt).slice(0, 20);
+  const rows = steps
+    .map(s => {
+      const times = ended
+        .map(r => r.steps[s.id])
+        .filter(st => st?.endedAt && st.status !== 'skipped')
+        .map(st => st!.endedAt! - st!.startedAt)
+        .sort((a, b) => a - b);
+      return { step: s, n: times.length, median: times.length ? times[Math.floor(times.length / 2)]! : 0, you: s.kind === 'approval' };
+    })
+    .filter(r => r.n > 0);
+  if (ended.length < 2 || !rows.length) return null;
+  const top = Math.max(...rows.map(r => r.median), 1);
+  const slowest = rows.reduce((a, b) => (b.median > a.median ? b : a));
+  return (
+    <div className="space-y-1.5 pt-1" data-testid="step-medians" role="img" aria-label={`Typical time per step over ${ended.length} runs; slowest is ${slowest.step.title}`}>
+      <p className="text-xs text-muted-foreground">Typical step, last {ended.length} runs</p>
+      {rows.map(r => (
+        <div key={r.step.id} className="group relative grid grid-cols-[minmax(0,6.5rem)_1fr_auto] items-center gap-2 text-xs">
+          <span className="truncate text-muted-foreground" title={r.step.title}>{r.step.title || r.step.id}</span>
+          <span className="h-2.5 rounded-r-[4px] bg-muted/50">
+            <i className={`block h-full rounded-r-[4px] ${r.you ? 'bg-amber-500' : 'bg-sky-500'} ${r === slowest ? '' : 'opacity-60 group-hover:opacity-100'}`} style={{ width: `${Math.max(3, (r.median / top) * 100)}%` }} />
+          </span>
+          <span className="w-12 text-right tabular-nums">{took(r.median)}</span>
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Most time: <span className="text-foreground">{slowest.step.title || slowest.step.id}</span>
+        {slowest.you ? ', waiting on you' : ''}
+      </p>
+    </div>
+  );
+}
