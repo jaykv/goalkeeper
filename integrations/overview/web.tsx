@@ -441,7 +441,7 @@ function Overview() {
                   <Stat
                     label="Ended this week"
                     value={thisWeek}
-                    note={lastWeek || thisWeek ? `${thisWeek >= lastWeek ? '+' : '−'}${Math.abs(thisWeek - lastWeek)} on the week before` : 'no sessions yet'}
+                    note={!lastWeek && !thisWeek ? 'no sessions yet' : !lastWeek ? 'none the week before' : thisWeek === lastWeek ? 'as many as the week before' : `${Math.abs(thisWeek - lastWeek)} ${thisWeek > lastWeek ? 'more' : 'fewer'} than the week before`}
                   />
                   <Stat label="Changes that held" value={measured.length ? `${held}/${measured.length}` : '—'} note={measured.length ? 'beat the measure every run' : 'set a measure on a Bot'} to="/bots" />
                   <Stat
