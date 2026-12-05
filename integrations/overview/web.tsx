@@ -522,6 +522,11 @@ function Overview() {
   const held = measured.filter(c => c.verdict === 'held').length;
   const waits = decisions.filter(d => d.resolvedAt && d.resolvedAt >= week).map(d => d.resolvedAt! - d.createdAt);
   const wait = median(waits);
+  // How long workflow runs this week sat paused on you (approvals and questions), so the cost of waiting is visible.
+  const heldUp = (runsQ.data ?? [])
+    .filter(r => r.startedAt >= week)
+    .flatMap(r => r.workflow.steps.map(s => ({ s, st: r.steps[s.id] })).filter(({ s, st }) => st && (st.status === 'waiting' || s.kind === 'approval')))
+    .reduce((n, { st }) => n + ((st!.endedAt ?? now) - st!.startedAt), 0);
   const cost = sessions.filter(s => s.updatedAt >= week).reduce((n, s) => n + (s.usage?.costUsd ?? 0), 0);
   const tokens = sessions.filter(s => s.updatedAt >= week).reduce((n, s) => n + (s.usage?.inputTokens ?? 0) + (s.usage?.outputTokens ?? 0), 0);
 
@@ -555,7 +560,7 @@ function Overview() {
                   <Stat
                     label="You take to decide"
                     value={wait !== undefined ? duration(wait) : '—'}
-                    note={wait !== undefined ? `median of ${waits.length} this week` : 'nothing decided this week'}
+                    note={<>{wait !== undefined ? `median of ${waits.length} this week` : 'nothing decided this week'}{heldUp >= 60_000 && <span className="block">runs paused on you {duration(heldUp)} in all</span>}</>}
                     to="/needs-you"
                   />
                 </div>

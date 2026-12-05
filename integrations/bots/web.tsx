@@ -330,6 +330,7 @@ function BotPage() {
                 ? [
                     {
                       id: 'sessions',
+                      later: true,
                       label: 'Its sessions',
                       node: (
                         <Card className="space-y-1">
@@ -366,6 +367,7 @@ function BotPage() {
                 ? [
                     {
                       id: 'memory',
+                      later: true,
                       label: 'Memory',
                       node: (
                         <details className="text-xs">
