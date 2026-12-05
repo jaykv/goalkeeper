@@ -126,6 +126,19 @@ describe('hosts reached by their API', () => {
     await p.kernel.stop();
   });
 
+  it('never sends the Gitea token to a server it was not made for', async () => {
+    // Anyone can name a clone's origin gitea.<anything>; the token stays with GITEA_HOST.
+    const p = await product(({ session }) => writeFileSync(join(session.workdir, 'fix'), 'done\n'));
+    const { repo } = withOrigin('https://gitea.attacker.invalid/a/app.git');
+    const { id: repoId } = await p.call('POST', '/repos', { path: repo });
+    const { id } = await p.call<Session>('POST', '/sessions', { prompt: 'Fix it', repoId, runner: 'scripted' });
+    await settled(p, id);
+    expect((await p.call('GET', `/sessions/${id}/change-request`)).host.id).toBe('gitea');
+    await expect(p.call('POST', `/sessions/${id}/change-request`, {})).rejects.toThrow('not sent to gitea.attacker.invalid');
+    expect(seen.filter(s => s.auth)).toEqual([]);
+    await p.kernel.stop();
+  });
+
   it('opens a Bitbucket pull request from the session branch', async () => {
     const p = await product(({ session }) => writeFileSync(join(session.workdir, 'fix'), 'done\n'));
     const { repo } = withOrigin('git@bitbucket.org:a/app.git');

@@ -25,12 +25,20 @@ const setup: ServerSetup = ctx => {
   };
   const mustAuth = () => auth() ?? (() => { throw new HttpError(409, 'Gitea needs a token: save GITEA_TOKEN under Settings → Integrations'); })();
 
-  /** The API root and owner/repo of the clone at `cwd`. */
+  /**
+   * The token belongs to one server, so it goes only to the servers named in GITEA_HOST, or to
+   * Codeberg when none is. A repository's origin is anyone's to write: one at gitea.example.net
+   * must not be handed a token made for another server.
+   */
+  const trusted = (host: string) => (own.size ? own.has(host) : host === KNOWN[0]);
+
+  /** The API root and owner/repo of the clone at `cwd`, and the token if it may go there. */
   const where = (cwd: string) => {
     const origin = originOf(cwd);
-    const web = own.get(origin.host) ?? origin.web;
+    // An address nobody named is spoken to over HTTPS, whatever the remote says.
+    const web = own.get(origin.host) ?? origin.web.replace(/^http:\/\//, 'https://');
     const [owner, repo] = origin.path.slice(-2).map(encodeURIComponent);
-    return { api: `${web}/api/v1`, repo: `${owner}/${repo}` };
+    return { api: `${web}/api/v1`, repo: `${owner}/${repo}`, host: origin.host, auth: trusted(origin.host) ? auth() : undefined };
   };
 
   const unregister = ctx.use(CodeHostsService).register({
@@ -51,8 +59,9 @@ const setup: ServerSetup = ctx => {
       }
     },
     async openChange(cwd, { branch, title, body }) {
-      const { api, repo } = where(cwd);
-      const authorization = mustAuth();
+      const { api, repo, host, auth: authorization } = where(cwd);
+      mustAuth();
+      if (!authorization) throw new HttpError(409, `Your Gitea token is not sent to ${host}: add ${host} to GITEA_HOST under Settings → Integrations if the token is for that server`);
       const info = await callApi<{ default_branch?: string }>('Gitea', `${api}/repos/${repo}`, { auth: authorization });
       try {
         const made = await callApi<{ number: number; html_url: string }>('Gitea', `${api}/repos/${repo}/pulls`, {
@@ -71,9 +80,9 @@ const setup: ServerSetup = ctx => {
       }
     },
     async issues(cwd, { label, limit }) {
-      const { api, repo } = where(cwd);
+      const { api, repo, auth: authorization } = where(cwd);
       const query = new URLSearchParams({ state: 'open', type: 'issues', labels: label, limit: String(limit) });
-      const found = await callApi<GiteaIssue[]>('Gitea', `${api}/repos/${repo}/issues?${query}`, { auth: auth() });
+      const found = await callApi<GiteaIssue[]>('Gitea', `${api}/repos/${repo}/issues?${query}`, { auth: authorization });
       return found.map(i => ({ number: i.number, title: i.title, body: i.body ?? '', url: i.html_url }));
     },
   });
