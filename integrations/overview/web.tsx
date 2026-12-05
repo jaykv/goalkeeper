@@ -11,6 +11,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Away, SeenKeeper } from './Away.tsx';
 import { Now } from './Now.tsx';
+import { Trends } from './Trends.tsx';
 
 const DAY = 86_400_000;
 const DAYS = 14;
@@ -38,8 +39,8 @@ const compact = (n: number) => new Intl.NumberFormat(undefined, { notation: 'com
 
 // The chart roles, light and dark stepped separately (validated reference palette).
 const VIZ = `
-.gk-viz { --s1: #257de0; --crit: #dc3c3d; --good: #0aac23; --grid: #e7e7e7; --axis: #c2c2c2; --surface: var(--card); }
-html.dark .gk-viz { --s1: #338ced; --crit: #dc3c3d; --good: #0aac23; --grid: #303030; --axis: #474747; }
+.gk-viz { --s1: #257de0; --s2: #f47230; --crit: #dc3c3d; --good: #0aac23; --grid: #e7e7e7; --axis: #c2c2c2; --surface: var(--card); }
+html.dark .gk-viz { --s1: #338ced; --s2: #e76624; --crit: #dc3c3d; --good: #0aac23; --grid: #303030; --axis: #474747; }
 `;
 
 function Stat({ label, value, note, to }: { label: string; value: ReactNode; note?: ReactNode; to?: string }) {
@@ -558,6 +559,7 @@ function Overview() {
                 </div>
               ),
             },
+            { id: 'trends', label: 'You and your agents', node: <Trends sessions={sessions} decisions={decisions} checks={checks} bots={bots} /> },
             ...(cost > 0 || tokens > 0 ? [{ id: 'spend', label: 'Spend', node: <Spend sessions={sessions} /> }] : []),
             {
               id: 'activity',
