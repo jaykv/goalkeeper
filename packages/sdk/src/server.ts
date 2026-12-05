@@ -141,6 +141,12 @@ export interface IntegrationContext {
   dataDir: string;
   /** One of the variables the manifest declares: as saved in Settings, else from the environment. */
   env(name: string): string | undefined;
+  /**
+   * Every integration's secret settings that hold a value, as saved or from the environment, for a
+   * protective mod that keeps them out of what people and agents read. Settings change only with a
+   * reload, so what this returns at setup stays true.
+   */
+  secretSettings(): { name: string; value: string }[];
   vault: Vault;
   /** Folders no agent may read: the server's records and its key. */
   privatePaths: string[];

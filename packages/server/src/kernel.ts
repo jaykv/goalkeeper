@@ -346,6 +346,17 @@ export class Kernel {
         if (!manifest.env?.some(v => v.name === name)) throw new Error(`"${manifest.id}" reads ${name} without declaring it`);
         return this.saved()[manifest.id]?.[name] ?? this.environment(name);
       },
+      secretSettings: () => {
+        const saved = this.saved();
+        const found = new Map<string, string>();
+        for (const { manifest: m } of this.integrations) {
+          for (const v of m.env ?? []) {
+            const value = v.secret ? (saved[m.id]?.[v.name] ?? this.environment(v.name)) : undefined;
+            if (value) found.set(`${m.id}:${v.name}`, value);
+          }
+        }
+        return [...found].map(([key, value]) => ({ name: key.slice(key.indexOf(':') + 1), value }));
+      },
       route: (method, path, handler) => {
         this.routes.push({ method, pattern: path.split('/').filter(Boolean), handler });
       },

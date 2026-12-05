@@ -10,9 +10,10 @@ const SHORTEST = 8;
 
 const setup: ServerSetup = ctx => {
   const secrets = ctx.use(SecretsService);
+  // Integrations' own credentials (a code host's token, an embeddings key): they change only with a reload.
+  const settings = ctx.secretSettings();
   const clean = (text: string) =>
-    secrets
-      .values()
+    [...secrets.values(), ...settings]
       .filter(s => s.value.length >= SHORTEST)
       .reduce((out, s) => out.split(s.value).join(`[${s.name}]`), text);
   /** Every string in a value, however deeply it sits. */

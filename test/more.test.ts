@@ -267,6 +267,42 @@ describe('browser notifications', () => {
   });
 });
 
+describe('phone notifications', () => {
+  it('sends ntfy what needs you with secrets, its own token included, already blanked out', async () => {
+    const bodies: string[] = [];
+    const server = createServer((req, res) => {
+      let raw = '';
+      req.on('data', c => (raw += c));
+      req.on('end', () => {
+        bodies.push(raw);
+        res.end('{}');
+      });
+    });
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+    Object.assign(process.env, { NTFY_TOPIC: 'a-long-unguessable-topic-0123', NTFY_TOKEN: 'tk_ntfy_0123456789', NTFY_SERVER: `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}` });
+    const p = await product(() => {});
+    try {
+      await p.kernel.setEnabled('ntfy', true);
+      const value = 'sk-live-0123456789abcdef';
+      await p.call('POST', '/secrets', { name: 'API_KEY', value, expose: true });
+      const box: import('../integrations/needs-you/api.ts').Inbox = (p.kernel as any).services.get('needs-you');
+      box.add({ kind: 'approve', title: `Use ${value}?`, detail: `The agent wants to send ${value} upstream, then tk_ntfy_0123456789 too` });
+      await until(async () => bodies.length > 0);
+      expect(bodies[0]).toContain('[API_KEY]');
+      expect(bodies.join('')).not.toContain(value);
+      // An integration's own credential is blanked too, not only the secrets saved for agents.
+      expect(bodies[0]).toContain('[NTFY_TOKEN]');
+      expect(bodies.join('')).not.toContain('tk_ntfy_0123456789');
+    } finally {
+      await p.kernel.stop();
+      server.close();
+      delete process.env.NTFY_TOPIC;
+      delete process.env.NTFY_SERVER;
+      delete process.env.NTFY_TOKEN;
+    }
+  });
+});
+
 describe('snooze', () => {
   it('takes a decision out of the queue until a time, and brings it back early', async () => {
     const { call, kernel } = await product(() => {});
