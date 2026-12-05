@@ -160,14 +160,22 @@ export function PresetPicker() {
   const [picked, setPicked] = useState<string>();
   const [repoId, setRepoId] = useState("");
   const [runner, setRunner] = useState("");
-  const [test, setTest] = useState("npm test");
+  // Empty until the person types: then the guess read from the repository shows instead.
+  const [typed, setTest] = useState<string>();
+  const chosenRepo = repoId || repos.data?.[0]?.id;
+  const guessed = useApi<{ guess: { command: string; from: string } | null }>(
+    `/presets/test-command?repoId=${chosenRepo}`,
+    { interval: false, enabled: !!chosenRepo },
+  );
+  const guess = guessed.data?.guess;
+  const test = typed ?? guess?.command ?? "npm test";
   const [layout, setLayout] = useState(true);
   const [replace, setReplace] = useState(true);
   const apply = useSend<string, Applied>((id) => [
     `/presets/${id}/apply`,
     "POST",
     {
-      repoId: repoId || repos.data?.[0]?.id,
+      repoId: chosenRepo,
       runner: runner || undefined,
       test,
       layout,
@@ -308,7 +316,15 @@ export function PresetPicker() {
                   className={field}
                   value={test}
                   onChange={(e) => setTest(e.target.value)}
+                  aria-describedby="preset-test-from"
                 />
+                <span id="preset-test-from" className="text-xs text-muted-foreground">
+                  {typed !== undefined
+                    ? "Yours"
+                    : guess
+                      ? `Read from ${guess.from}`
+                      : "A guess: nothing in the repository says how to run its tests"}
+                </span>
               </Labeled>
             </div>
             <label className="flex items-center gap-2 text-sm">

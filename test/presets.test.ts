@@ -5,6 +5,9 @@ import {
   TEST,
   fill,
 } from "../integrations/presets/presets.ts";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { guessTestCommand } from "../integrations/presets/test-command.ts";
 import { checkWorkflow } from "../integrations/workflows/define.ts";
 import type { Inbox } from "../integrations/needs-you/api.ts";
 import { gitRepo, product, until } from "./helpers.ts";
@@ -116,6 +119,34 @@ describe("role presets", () => {
           runner: "missing",
         }),
       ).rejects.toThrow('No agent "missing"');
+    } finally {
+      await kernel.stop();
+    }
+  });
+
+  it("fills the test command from the repository, and runs its guess when none is given", async () => {
+    const dir = gitRepo();
+    const at = (files: Record<string, string>) => {
+      const d = gitRepo();
+      for (const [f, body] of Object.entries(files)) writeFileSync(join(d, f), body);
+      return guessTestCommand(d)?.command;
+    };
+    expect(guessTestCommand(dir)).toBeUndefined();
+    expect(at({ "package.json": '{"scripts":{"test":"vitest"}}', "pnpm-lock.yaml": "" })).toBe("pnpm test");
+    // npm init's placeholder fails on purpose: it is no test command.
+    expect(at({ "package.json": '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1"}}' })).toBeUndefined();
+    expect(at({ "go.mod": "module x" })).toBe("go test ./...");
+    expect(at({ "Cargo.toml": "" })).toBe("cargo test");
+    expect(at({ Makefile: "build:\n\ttrue\ntest:\n\ttrue\n" })).toBe("make test");
+
+    const { kernel, call } = await product(() => {});
+    try {
+      writeFileSync(join(dir, "go.mod"), "module x");
+      const repo = await call("POST", "/repos", { path: dir });
+      expect(await call("GET", `/presets/test-command?repoId=${repo.id}`)).toEqual({ guess: { command: "go test ./...", from: "go.mod" } });
+      await call("POST", "/presets/solo/apply", { repoId: repo.id, runner: "scripted" });
+      const workflows = await call<{ steps: { kind: string; command?: string }[] }[]>("GET", "/workflows");
+      expect(workflows.flatMap((w) => w.steps).find((s) => s.kind === "check")?.command).toBe("go test ./...");
     } finally {
       await kernel.stop();
     }

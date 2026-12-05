@@ -13,6 +13,7 @@ import { WorkflowsService } from "../workflows/api.ts";
 import { checkWorkflow } from "../workflows/define.ts";
 import { randomUUID } from "node:crypto";
 import type { Applied } from "./api.ts";
+import { guessTestCommand } from "./test-command.ts";
 import { fill, OVERVIEW_AREA, overviewLayout, PRESETS } from "./presets.ts";
 
 const setup: ServerSetup = (ctx) => {
@@ -45,10 +46,18 @@ const setup: ServerSetup = (ctx) => {
     applied: applied.get("current") ?? null,
   }));
 
+  // What to fill the test command with: read from the repository, so the guess fits its language.
+  ctx.route("GET", "/presets/test-command", ({ query }) => ({
+    guess: guessTestCommand(repos.get(String(query.repoId ?? "")).path) ?? null,
+  }));
+
   ctx.route("POST", "/presets/:id/apply", ({ params, body }) => {
     const preset = get(params.id!);
     const repoId = repos.get(requireString(body, "repoId")).id;
-    const test = String(body.test ?? "").trim() || "npm test";
+    const test =
+      String(body.test ?? "").trim() ||
+      guessTestCommand(repos.get(repoId).path)?.command ||
+      "npm test";
     if (test.length > 300)
       throw new HttpError(400, "The test command is too long");
     const ready = sessions.runners().filter((r) => !r.unavailable());
