@@ -4,8 +4,8 @@ import { ago, Button, Card, Empty, field, Problem } from '@goalkeeper/sdk/ui';
 import { useSend } from '@goalkeeper/sdk/web';
 import { MarkdownRenderer } from '@mastra/playground-ui/components/MarkdownRenderer';
 import { AlarmClock, ChevronDown, ChevronUp } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 
 /** The next `hour` o'clock, at least `days` days on. */
 const at = (days: number, hour: number) => {
@@ -20,7 +20,9 @@ const LATER = [
   { label: 'Next week', at: () => at(((8 - new Date().getDay()) % 7) || 7, 9) },
 ];
 
-export function DecisionCard({ decision }: { decision: Decision }) {
+/** `keys`: where one card has the page to itself, s opens snoozing and o opens its session. */
+export function DecisionCard({ decision, keys = false }: { decision: Decision; keys?: boolean }) {
+  const navigate = useNavigate();
   const preferred = decision.options?.find(o => o.recommended)?.id ?? decision.options?.[0]?.id ?? '';
   const [choice, setChoice] = useState(preferred);
   const [other, setOther] = useState('');
@@ -28,6 +30,18 @@ export function DecisionCard({ decision }: { decision: Decision }) {
   const answer = choice === '' ? other.trim() : choice;
   const snooze = useSend<number>(until => [`/decisions/${decision.id}/snooze`, 'POST', { until }]);
   const [later, setLater] = useState(false);
+  useEffect(() => {
+    if (!keys) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return;
+      if (e.key === 's') (e.preventDefault(), setLater(l => !l));
+      else if (e.key === 'o' && decision.sessionId) (e.preventDefault(), navigate(`/sessions/${decision.sessionId}`));
+      else if (later && ['1', '2', '3'].includes(e.key)) (e.preventDefault(), snooze.mutate(LATER[Number(e.key) - 1]!.at()));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [keys, decision.id, later]);
   return (
     <div className="space-y-3">
       <div>
@@ -52,6 +66,9 @@ export function DecisionCard({ decision }: { decision: Decision }) {
           Open the session
         </Link>
       )}
+      {decision.sessionId && keys && (
+        <kbd className="ml-1.5 hidden font-mono text-[10px] text-muted-foreground md:inline">o</kbd>
+      )}
       {decision.kind === 'choose' && (
         <fieldset className="space-y-1 text-sm">
           {decision.options?.map(option => (
@@ -71,16 +88,17 @@ export function DecisionCard({ decision }: { decision: Decision }) {
       {later && (
         <div className="flex flex-wrap items-center justify-end gap-1 text-xs" role="group" aria-label="Snooze until">
           <span className="text-muted-foreground">Bring it back</span>
-          {LATER.map(l => (
+          {LATER.map((l, i) => (
             <button key={l.label} className="rounded-full border border-border px-2 py-1 hover:bg-muted" onClick={() => snooze.mutate(l.at())}>
               {l.label}
+              {keys && <kbd className="ml-1.5 hidden font-mono text-[10px] text-muted-foreground md:inline">{i + 1}</kbd>}
             </button>
           ))}
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" className="mr-auto" aria-expanded={later} onClick={() => setLater(!later)} data-testid="snooze">
-          <AlarmClock size={14} /> Later
+          <AlarmClock size={14} /> Later{keys && <kbd className="ml-1 hidden font-mono text-[10px] text-muted-foreground md:inline">s</kbd>}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => resolve.mutate('dismiss')}>
           Dismiss

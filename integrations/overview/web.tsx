@@ -418,6 +418,7 @@ function Repos({ repos, sessions, checks }: { repos: { id: string; name: string 
         failed: recent.filter(s => s.status === 'failed').length,
         held: checks.filter(c => ids.has(c.sessionId) && c.verdict === 'held' && c.createdAt >= week).length,
         last: Math.max(0, ...mine.map(s => s.updatedAt)),
+        latest: [...mine].sort((a, b) => b.updatedAt - a.updatedAt)[0],
       };
     })
     .filter(r => r.last)
@@ -472,7 +473,15 @@ function Repos({ repos, sessions, checks }: { repos: { id: string; name: string 
                 <td className="py-1.5 text-right tabular-nums">{r.sessions}</td>
                 <td className={`py-1.5 text-right tabular-nums ${r.failed ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>{r.failed}</td>
                 <td className="py-1.5 text-right tabular-nums text-muted-foreground">{r.held}</td>
-                <td className="whitespace-nowrap py-1.5 text-right text-xs text-muted-foreground">{ago(r.last)}</td>
+                <td className="whitespace-nowrap py-1.5 text-right text-xs text-muted-foreground">
+                  {r.latest ? (
+                    <Link to={`/sessions/${r.latest.id}`} className="hover:text-foreground hover:underline" title={`Open "${r.latest.title}"`}>
+                      {ago(r.last)}
+                    </Link>
+                  ) : (
+                    ago(r.last)
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

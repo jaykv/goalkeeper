@@ -18,6 +18,8 @@ const ideas: { title: string; text: string; to?: string; link?: string }[] = [
 const keys: [string, string][] = [
   [`${mac ? '⌘' : 'Ctrl'} K`, 'Go anywhere, or start something'],
   ['j / k', 'Move through Needs you'],
+  ['s, then 1 2 3', 'Snooze the open item in Needs you'],
+  ['o', 'Open the session behind it'],
   ['Enter', 'Send a message'],
   ['Shift Enter', 'New line in a message'],
   ['!name', 'Start a message with a saved playbook'],
