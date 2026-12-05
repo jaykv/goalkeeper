@@ -293,6 +293,38 @@ function Pipeline({ steps, run }: { steps: Step[]; run?: Run }) {
   );
 }
 
+const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : ms < 3_600_000 ? `${Math.round(ms / 60_000)} min` : `${(ms / 3_600_000).toFixed(1)} h`);
+
+/** Recent runs, oldest first: how long each took, coloured by how it ended. Click one to open it. */
+function RunChart({ runs, picked, pick }: { runs: Run[]; picked?: string; pick: (id: string) => void }) {
+  const ordered = [...runs].reverse();
+  const length = (r: Run) => (r.endedAt ?? Date.now()) - r.startedAt;
+  const longest = Math.max(...ordered.map(length), 1);
+  const done = ordered.filter(r => r.status === 'done').length;
+  return (
+    <div className="space-y-1">
+      <div className="flex h-16 items-end gap-[2px] border-b border-border" role="img" aria-label={`Last ${ordered.length} runs: ${done} done. Longest took ${took(longest)}.`}>
+        {ordered.map(r => (
+          <button
+            key={r.id}
+            onClick={() => pick(r.id)}
+            className="group relative flex h-full max-w-6 flex-1 items-end"
+            aria-label={`${RUN_WORD[r.status]}, took ${took(length(r))}, ${ago(r.startedAt)}`}
+          >
+            <i className={`block w-full rounded-t-[4px] ${RUN_TONE[r.status]} ${r.id === picked ? '' : 'opacity-70 group-hover:opacity-100'}`} style={{ height: `${Math.max(8, (length(r) / longest) * 100)}%` }} />
+            <span className="pointer-events-none absolute bottom-full right-0 z-10 mb-1 hidden w-max rounded-md border border-border bg-background px-2 py-1 text-xs shadow-md group-hover:block">
+              {RUN_WORD[r.status]} · took {took(length(r))} · {ago(r.startedAt)}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {done} of {ordered.length} done · longest {took(longest)}
+      </p>
+    </div>
+  );
+}
+
 function WorkflowPage() {
   const { id } = useParams();
   const wf = useApi<Listed>(`/workflows/${id}`);
@@ -360,6 +392,7 @@ function WorkflowPage() {
         </div>
         <aside className="space-y-2">
           <h2 className="text-sm font-medium">Runs</h2>
+          {(runs.data?.length ?? 0) > 1 && <RunChart runs={runs.data!} picked={run?.id} pick={setPicked} />}
           {runs.data?.length === 0 && <p className="text-sm text-muted-foreground">Not run yet.</p>}
           <ul className="space-y-1">
             {runs.data?.map(r => (
