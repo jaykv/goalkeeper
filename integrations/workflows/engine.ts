@@ -493,6 +493,12 @@ export function createWorkflows(d: Deps): Workflows & {
     const wf = r.workflow;
     const failedAt = Object.entries(r.steps).find(([, s]) => s.status === 'failed')?.[0];
     if (status === 'failed' || status === 'interrupted') {
+      // One card per workflow: a failure you have not read yet is replaced, and the new one counts it.
+      const unread = d.inbox
+        .list()
+        .filter(x => x.status === 'open' && x.kind === 'read' && x.title.startsWith(`${wf.name} stopped`) && x.evidence.some(e => e.label === 'Workflow' && e.value === wf.name));
+      const before = unread.reduce((n, x) => n + Number(x.evidence.find(e => e.label === 'Failures since you looked')?.value ?? 1), 0);
+      for (const x of unread) void d.inbox.resolve(x.id, 'ack').catch(() => {});
       d.inbox.add({
         kind: 'read',
         title: `${wf.name} stopped${failedAt ? ` at "${flatTitle(r, failedAt)}"` : ''}`,
@@ -501,6 +507,7 @@ export function createWorkflows(d: Deps): Workflows & {
         evidence: [
           { label: 'Workflow', value: wf.name },
           { label: 'Started', value: r.cause },
+          ...(before ? [{ label: 'Failures since you looked', value: String(before + 1) }] : []),
         ],
       });
       return;

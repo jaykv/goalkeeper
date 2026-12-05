@@ -158,6 +158,20 @@ describe('workflows', () => {
     await kernel.stop();
   });
 
+  it('keeps one failure card per workflow, counting the failures you have not looked at', async () => {
+    const { call, kernel } = await product(({ emit }) => emit({ type: 'text', text: 'ok' }));
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const wf = await call('POST', '/workflows', { name: 'Flaky', repoId, steps: [{ id: 'c', kind: 'check', title: 'Fails', command: 'exit 1' }] });
+    const other = await call('POST', '/workflows', { name: 'Other', repoId, steps: [{ id: 'c', kind: 'check', title: 'Fails', command: 'exit 1' }] });
+    const cards = async () => (await call<Decision[]>('GET', '/decisions')).filter(d => d.status === 'open');
+    for (const w of [wf, wf, other, wf]) await ended(call, (await call<Run>('POST', `/workflows/${w.id}/run`, {})).id, 'failed');
+    const open = await until(async () => { const c = await cards(); return c.length === 2 && c; });
+    const flaky = open.find(d => d.title.startsWith('Flaky'))!;
+    expect(flaky.evidence.find(e => e.label === 'Failures since you looked')?.value).toBe('3');
+    expect(open.find(d => d.title.startsWith('Other'))!.evidence.some(e => e.label === 'Failures since you looked')).toBe(false);
+    await kernel.stop();
+  });
+
   it('quotes the end of a failing check from a line start, never mid-word', () => {
     const out = `${'x'.repeat(30)}/copies/abc/package.json\nnpm error enoent\nnpm error log`;
     expect(lastLines(out, 40)).toBe('…\nnpm error enoent\nnpm error log');
