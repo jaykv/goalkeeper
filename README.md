@@ -399,7 +399,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
-| `overview` | Your agents at a glance: what needs you, what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
+| `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
 | `web-push` | Browser notifications when something needs you, even with the tab closed; turned on per browser under Settings → Notifications |
 | `command-palette` | Ctrl+K (⌘K) to go to any page, Bot, session or decision, start work, or switch light and dark |

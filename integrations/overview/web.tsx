@@ -10,6 +10,7 @@ import { ArrowRight, CircleCheck, CircleDot, Inbox, LayoutDashboard, LoaderCircl
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Away, SeenKeeper } from './Away.tsx';
+import { Now } from './Now.tsx';
 
 const DAY = 86_400_000;
 const DAYS = 14;
@@ -529,6 +530,7 @@ function Overview() {
           page="overview"
           sections={[
             { id: 'needs-you', label: 'What needs you', node: <Hero open={open} /> },
+            { id: 'now', label: 'Agents now', node: <Now sessions={sessions} runs={(runsQ.data ?? []).filter(r => workflows.some(w => w.id === r.workflowId))} bots={bots} /> },
             { id: 'away', label: 'While you were away', node: <Away sessions={sessions} runs={(runsQ.data ?? []).filter(r => workflows.some(w => w.id === r.workflowId))} checks={checks} decisions={decisions} bots={bots} /> },
             {
               id: 'numbers',
