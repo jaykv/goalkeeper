@@ -9,6 +9,7 @@ import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web'
 import { ArrowRight, CircleCheck, CircleDot, Inbox, LayoutDashboard, LoaderCircle, Moon, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { Away, SeenKeeper } from './Away.tsx';
 
 const DAY = 86_400_000;
 const DAYS = 14;
@@ -432,6 +433,7 @@ function Overview() {
           page="overview"
           sections={[
             { id: 'needs-you', label: 'What needs you', node: <Hero open={open} /> },
+            { id: 'away', label: 'While you were away', node: <Away sessions={sessions} runs={(runsQ.data ?? []).filter(r => workflows.some(w => w.id === r.workflowId))} checks={checks} decisions={decisions} bots={bots} /> },
             {
               id: 'numbers',
               label: 'Numbers',
@@ -492,5 +494,6 @@ function Overview() {
 
 export default defineWebIntegration({
   rail: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/overview', order: 2 }],
+  overlays: [{ id: 'last-seen', Component: SeenKeeper }],
   routes: [{ path: '/overview', element: <Overview /> }],
 });

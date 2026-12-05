@@ -40,6 +40,9 @@ function NeedsYou() {
     .filter(d => d.status === 'resolved' && d.resolvedAt)
     .sort((a, b) => b.resolvedAt! - a.resolvedAt!)
     .slice(0, 6);
+  // Written by Overview's last-seen keeper when this visit began; absent without it.
+  const [since] = useState(() => Number(sessionStorage.getItem('goalkeeper.awaySince') || 0));
+  const newSince = since ? open.filter(d => d.createdAt > since).length : 0;
   const [chosen, setChosen] = useState('');
   const at = Math.max(0, open.findIndex(d => d.id === chosen));
   const current = open[at];
@@ -74,6 +77,12 @@ function NeedsYou() {
       ) : (
         <div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <nav aria-label="Waiting for you" className="space-y-1">
+            {newSince > 0 && (
+              <p className="mb-2 rounded-lg bg-card px-2 py-1.5 text-xs" data-testid="away-line">
+                {newSince} new since you were last here.{' '}
+                <Link to="/overview" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">What else happened</Link>
+              </p>
+            )}
             <p className="px-2 text-xs text-muted-foreground">
               Waiting, most urgent first <span className="hidden md:inline">· j and k to move</span>
             </p>
