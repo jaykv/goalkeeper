@@ -80,13 +80,13 @@ const setup: ServerSetup = ctx => {
   ctx.onDispose(() => clearInterval(timer));
 
   // Events. Nothing a workflow's own sessions do starts another run, so they cannot chase each other.
-  function fire(event: WorkflowEvent, input: string, projectId?: string) {
+  function fire(event: WorkflowEvent, input: string, projectId?: string, subject?: string) {
     for (const wf of workflows.list()) {
       if (!wf.enabled || wf.trigger.kind !== 'event' || wf.trigger.event !== event) continue;
       if (wf.projectId && projectId && wf.projectId !== projectId) continue;
       if (wf.trigger.match && !input.toLowerCase().includes(wf.trigger.match.toLowerCase())) continue;
       try {
-        workflows.start(wf.id, EVENTS[event], input);
+        workflows.start(wf.id, EVENTS[event], input, subject);
       } catch (error) {
         console.error(`Workflow "${wf.name}" did not start:`, (error as Error).message);
       }
@@ -95,8 +95,8 @@ const setup: ServerSetup = ctx => {
   const describe = (s: Session) => `Session "${s.title}" (${s.id}) ${s.status === 'failed' ? 'failed' : 'finished'}: ${s.activity}`;
   ctx.after(TurnHook, (s: Session) => {
     if (s.hidden || workflows.owns(s.id)) return;
-    if (s.status === 'failed') fire('session.failed', describe(s), s.projectId);
-    else if (s.status === 'complete') fire('session.finished', describe(s), s.projectId);
+    if (s.status === 'failed') fire('session.failed', describe(s), s.projectId, `"${s.title}" failed`);
+    else if (s.status === 'complete') fire('session.finished', describe(s), s.projectId, `"${s.title}" finished`);
   });
   ctx.after(MergeHook, ({ repoId, workdir, branch }) => {
     const session = sessions.list().find(s => s.workdir === workdir);

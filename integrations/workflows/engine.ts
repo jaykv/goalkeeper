@@ -268,7 +268,8 @@ export function createWorkflows(d: Deps): Workflows & {
     const r = run(runId);
     const wf = r.workflow;
     const body = render(step.text, values(runId, line));
-    const title = `${wf.name}: ${step.title}`;
+    // Started by an event, the card names what it is about; by hand, the step says it.
+    const title = r.subject ? `${wf.name}: ${r.subject}` : `${wf.name}: ${step.title}`;
     if (step.to === 'artifact') {
       const artifacts = d.artifacts?.();
       if (!artifacts) throw new Error('Artifacts is switched off');
@@ -583,7 +584,7 @@ export function createWorkflows(d: Deps): Workflows & {
       workflows.delete(id);
     },
     runs: workflowId => runs.all().filter(r => !workflowId || r.workflowId === workflowId).sort((a, b) => b.startedAt - a.startedAt),
-    start(workflowId, cause, input = '') {
+    start(workflowId, cause, input = '', subject) {
       const wf = get(workflowId);
       if (busy(workflowId)) throw new HttpError(409, `${wf.name} is already running`);
       d.repos.get(wf.repoId);
@@ -592,6 +593,7 @@ export function createWorkflows(d: Deps): Workflows & {
         workflowId,
         workflow: wf,
         cause,
+        ...(subject && { subject: subject.slice(0, 120) }),
         input: clip(input, 20_000),
         status: 'running',
         startedAt: Date.now(),

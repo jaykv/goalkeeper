@@ -106,6 +106,8 @@ export interface Run {
   workflow: Workflow;
   /** What started it, in words. */
   cause: string;
+  /** What an event was about, such as the failed session's title: names what the run reports on. */
+  subject?: string;
   input: string;
   status: RunStatus;
   startedAt: number;
@@ -139,7 +141,7 @@ export interface Workflows {
   remove(id: string): void;
   runs(workflowId?: string): Run[];
   /** Starts a run; it carries on in the background. */
-  start(workflowId: string, cause: string, input?: string): Run;
+  start(workflowId: string, cause: string, input?: string, subject?: string): Run;
   stop(runId: string): Run;
 }
 

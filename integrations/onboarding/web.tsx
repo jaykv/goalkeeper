@@ -572,6 +572,7 @@ function GetStarted() {
   const index = current ? ORDER.indexOf(current) : -1;
   const step = steps.find(s => s.id === current);
   const finished = steps.filter(s => s.done).length;
+  const skipped = steps.filter(s => !s.done && s.skipped).length;
   const next = () => setChosen(ORDER.slice(index + 1).find(id => !steps.find(s => s.id === id)?.done) ?? (onboarding.data?.complete ? undefined : open));
   const close = (to: string) => update.mutate({ dismissed: true }, { onSuccess: () => navigate(to) });
   return (
@@ -587,7 +588,7 @@ function GetStarted() {
         <nav aria-label="Steps" className="space-y-1">
           <div className="mb-3 space-y-1 px-2">
             <p className="text-xs text-muted-foreground">
-              {finished} of {ORDER.length} done
+              {finished} of {ORDER.length} done{skipped ? `, ${skipped} skipped` : ''}
             </p>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={ORDER.length} aria-valuenow={finished}>
               <div className="h-full rounded-full bg-green-600 transition-all dark:bg-green-500" style={{ width: `${(finished / ORDER.length) * 100}%` }} />

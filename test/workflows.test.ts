@@ -144,6 +144,24 @@ describe('workflows', () => {
     await kernel.stop();
   });
 
+  it('names what an event-started report is about', async () => {
+    const { call, kernel } = await product(({ prompt, emit }) => {
+      if (prompt === 'break') throw new Error('boom');
+      emit({ type: 'text', text: 'It ran out of memory.' });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    await call('POST', '/workflows', {
+      name: 'Look into failures',
+      repoId,
+      trigger: { kind: 'event', event: 'session.failed' },
+      steps: [{ id: 'why', kind: 'agent', title: 'Why', prompt: '{{input}}' }, { id: 'tell', kind: 'report', title: 'Tell me', text: '{{steps.why}}' }],
+    });
+    await call('POST', '/sessions', { prompt: 'break', repoId, runner: 'scripted' });
+    const card = await until(async () => (await call<Decision[]>('GET', '/decisions')).find(d => d.title.startsWith('Look into failures')));
+    expect(card.title).toBe('Look into failures: "break" failed');
+    await kernel.stop();
+  });
+
   it('asks what to do before a by-hand run whose agent works only from {{input}}', async () => {
     const { call, kernel } = await product(({ emit }) => emit({ type: 'text', text: 'ok' }));
     const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
