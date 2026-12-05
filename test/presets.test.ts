@@ -152,6 +152,39 @@ describe("role presets", () => {
     }
   });
 
+  it("switching takes the old Bots' and workflows' unread cards with them, but keeps changes to review", async () => {
+    const { kernel, call } = await product(({ session, emit }) => {
+      if (session.mode === "lead")
+        emit({
+          type: "text",
+          text: "```json\n" + JSON.stringify({
+            report: "Nothing has tests.",
+            delegate: [{ title: "Add a test", task: "t", expectation: "e" }],
+            decisions: [{ title: "Which runner?", detail: "d", options: [{ label: "vitest" }, { label: "jest" }] }],
+          }) + "\n```",
+        });
+      else {
+        writeFileSync(join(session.workdir, "t"), "1\n");
+        emit({ type: "text", text: "done" });
+      }
+    });
+    try {
+      const repo = await call("POST", "/repos", { path: gitRepo() });
+      await call("POST", "/presets/solo/apply", { repoId: repo.id, runner: "scripted", test: "exit 1" });
+      const [bot] = await call<{ id: string }[]>("GET", "/bots");
+      await call("POST", `/bots/${bot!.id}/wake`, {});
+      const build = (await call<{ id: string; name: string }[]>("GET", "/workflows")).find((w) => w.name === "Build, check, approve")!;
+      await call("POST", `/workflows/${build.id}/run`, { input: "go" });
+      const open = async () => (await call<{ status: string; kind: string; title: string }[]>("GET", "/decisions")).filter((d) => d.status === "open");
+      await until(async () => (await open()).length === 4);
+      await call("POST", "/presets/platform/apply", { repoId: repo.id, runner: "scripted", test: "exit 1", replace: true });
+      await until(async () => (await open()).length === 1);
+      expect((await open())[0]).toMatchObject({ kind: "approve", title: "Review: Add a test" });
+    } finally {
+      await kernel.stop();
+    }
+  });
+
   it("files away matching reports, and never anything that asks you to decide", async () => {
     const { kernel, call } = await product(() => {});
     try {

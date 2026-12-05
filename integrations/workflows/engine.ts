@@ -581,7 +581,14 @@ export function createWorkflows(d: Deps): Workflows & {
     save: workflow => workflows.put(workflow),
     remove(id) {
       for (const r of runs.all().filter(r => r.workflowId === id && (r.status === 'running' || r.status === 'waiting'))) this.stop(r.id);
+      const wf = workflows.get(id);
       workflows.delete(id);
+      // Its unread reports and failures go with it; anything asking you to approve stays.
+      if (wf && !workflows.all().some(w => w.name === wf.name)) {
+        for (const x of d.inbox.list()) {
+          if (x.status === 'open' && x.kind === 'read' && x.evidence.some(e => e.label === 'Workflow' && e.value === wf.name)) void d.inbox.resolve(x.id, 'ack').catch(() => {});
+        }
+      }
     },
     runs: workflowId => runs.all().filter(r => !workflowId || r.workflowId === workflowId).sort((a, b) => b.startedAt - a.startedAt),
     start(workflowId, cause, input = '', subject) {

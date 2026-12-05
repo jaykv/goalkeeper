@@ -318,7 +318,7 @@ export function PresetPicker() {
                   onChange={(e) => setTest(e.target.value)}
                   aria-describedby="preset-test-from"
                 />
-                <span id="preset-test-from" className="text-xs text-muted-foreground">
+                <span id="preset-test-from" className="block text-xs leading-snug text-muted-foreground">
                   {typed !== undefined
                     ? "Yours"
                     : guess

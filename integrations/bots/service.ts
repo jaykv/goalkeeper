@@ -309,7 +309,15 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
       })),
     get,
     create: (input: NewBot) => bots.put({ ...input, id: randomUUID(), memory: [], createdAt: Date.now() }),
-    remove: (id: string) => bots.delete(id),
+    /**
+     * Forgets it. Its reports and questions go with it, since nobody is left to read or act on
+     * them; a finished change waiting for review stays, because merging it still works.
+     */
+    remove(id: string) {
+      const left = open(id).filter(d => d.kind !== 'approve');
+      bots.delete(id);
+      for (const d of left) void inbox.resolve(d.id, d.kind === 'read' ? 'ack' : 'dismiss').catch(() => {});
+    },
     wake,
     /** Wakes every Bot whose interval has passed and that is not already waiting on you. */
     tick(now = Date.now()) {
