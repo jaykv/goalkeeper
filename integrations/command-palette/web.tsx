@@ -11,7 +11,7 @@ import {
   CommandShortcut,
 } from '@mastra/playground-ui/components/Command';
 import { useTheme } from '@mastra/playground-ui/components/ThemeProvider';
-import { Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, Settings } from 'lucide-react';
+import { Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -26,7 +26,10 @@ const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
 
 function Palette() {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const commands = useCommands();
+  // With Keeper on, whatever you type can go to it instead: the palette's way out when nothing fits.
+  const keeper = commands.find(c => c.id === 'keeper.ask');
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
   // Read only while open, so a closed palette costs nothing.
@@ -65,9 +68,9 @@ function Palette() {
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Go anywhere" description="Type to find a page, Bot, session or action">
-      <CommandInput placeholder="Go to, open, or do…" />
+      <CommandInput placeholder={keeper ? 'Go to, do, or ask Keeper…' : 'Go to, open, or do…'} value={search} onValueChange={setSearch} />
       <CommandList>
-        <CommandEmpty>Nothing matches.</CommandEmpty>
+        {!(keeper && search.trim().length > 2) && <CommandEmpty>Nothing matches.</CommandEmpty>}
         {open_.length > 0 && (
           <CommandGroup heading="Needs you">
             {open_.slice(0, 5).map(d => item(`decision-${d.id}`, d.title, <Inbox size={14} />, go('/needs-you'), 'decide'))}
@@ -87,6 +90,18 @@ function Palette() {
             )}
           </CommandGroup>
         ))}
+        {keeper && search.trim().length > 2 && (
+          <CommandGroup heading="Keeper" forceMount>
+            <CommandItem
+              value={`ask keeper ${search}`}
+              forceMount
+              onSelect={() => (setOpen(false), setSearch(''), window.dispatchEvent(new CustomEvent('goalkeeper:keeper', { detail: { text: search.trim() } })))}
+            >
+              <MessageCircle size={14} />
+              <span className="min-w-0 flex-1 truncate">Ask Keeper: {search.trim()}</span>
+            </CommandItem>
+          </CommandGroup>
+        )}
         {(bots.data?.length ?? 0) > 0 && (
           <CommandGroup heading="Bots">
             {bots.data!.map(b => item(`bot-${b.id}`, b.name, <Bot size={14} />, go(`/bots/${b.id}`), b.goal))}

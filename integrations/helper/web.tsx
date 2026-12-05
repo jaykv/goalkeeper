@@ -178,6 +178,23 @@ function Helper() {
   const asking = useApi<Question[]>(`/helper/questions?session=${sessionId}`, { enabled: !!sessionId });
   const send = useSend<string>(text => ['/helper/messages', 'POST', { text }]);
   const reset = useSend<void>(() => ['/helper/reset']);
+  // From the palette, a key or anywhere: open Keeper, and say something to it if there is text.
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      setOpen(true);
+      const text = (e as CustomEvent<{ text?: string } | undefined>).detail?.text;
+      if (text) send.mutate(text);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setOpen(o => !o);
+      }
+    };
+    window.addEventListener('goalkeeper:keeper', onAsk);
+    window.addEventListener('keydown', onKey);
+    return () => (window.removeEventListener('goalkeeper:keeper', onAsk), window.removeEventListener('keydown', onKey));
+  }, [send.mutate]);
   // Tells bars along the bottom right to leave the mascot its corner.
   useEffect(() => {
     const root = document.documentElement.style;
@@ -195,7 +212,7 @@ function Helper() {
     return (
       <>
       <Driver working={working} />
-      <button data-keeper className={`fixed bottom-3 z-40 ${corner} rounded-full drop-shadow-md`} onClick={() => setOpen(true)} aria-label="Ask Keeper" title="Ask Keeper" data-testid="helper-open">
+      <button data-keeper className={`fixed bottom-3 z-40 ${corner} rounded-full drop-shadow-md`} onClick={() => setOpen(true)} aria-label="Ask Keeper" title={`Ask Keeper (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘J' : 'Ctrl J'})`} data-testid="helper-open">
         <Mascot mood={mood} />
       </button>
       </>
@@ -242,6 +259,7 @@ function Helper() {
 }
 
 export default defineWebIntegration({
+  commands: [{ id: 'keeper.ask', label: 'Ask Keeper', keywords: ['help', 'helper', 'how'], agent: false, run: () => void window.dispatchEvent(new CustomEvent('goalkeeper:keeper')) }],
   overlays: [
     { id: 'helper', Component: Helper },
     { id: 'helper-pins', Component: Pins },
