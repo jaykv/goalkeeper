@@ -1,6 +1,6 @@
 import { Button, field, Page, Problem, ago } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend, useInProject, useProject } from '@goalkeeper/sdk/web';
-import { MessagesSquare, X } from 'lucide-react';
+import { Bot, MessagesSquare, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router';
 import type { Message } from './api.ts';
@@ -16,7 +16,16 @@ interface RowProps {
 function Row({ message, replies, isReply, showChannel, onThread }: RowProps) {
   return (
     <li className="flex gap-3">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-medium uppercase">{message.author.name[0]}</span>
+      {message.author.kind === 'agent' ? (
+        // The same name keeps the same colour, so one agent's posts are easy to follow.
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: `hsl(${[...message.author.name].reduce((n, c) => n + c.charCodeAt(0), 0) % 360} 55% 45%)` }} aria-hidden>
+          <Bot size={16} />
+        </span>
+      ) : (
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-background" aria-hidden>
+          <User size={15} />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{message.author.name}</span>

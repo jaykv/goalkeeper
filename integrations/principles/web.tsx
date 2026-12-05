@@ -55,15 +55,15 @@ function Principles() {
             </select>
           </Labeled>
           <Labeled label={rule ? 'Why (shown when it refuses)' : 'In your words'}>
-            <textarea className={field} rows={2} value={text} onChange={e => setText(e.target.value)} data-testid="principle-text" />
+            <textarea className={field} rows={2} placeholder={rule ? 'Migrations are reviewed by a person first' : 'Say how you know a change works, with the command you ran'} value={text} onChange={e => setText(e.target.value)} data-testid="principle-text" />
           </Labeled>
           {rule && (
             <Labeled label={kind === 'forbid' ? 'Regular expression over the tool name and input' : 'Path, for example migrations/** or *.lock'}>
-              <input className={field} value={pattern} onChange={e => setPattern(e.target.value)} />
+              <input className={field} placeholder={kind === 'forbid' ? 'git push --force' : 'migrations/**'} value={pattern} onChange={e => setPattern(e.target.value)} />
             </Labeled>
           )}
           <Problem error={add.error} />
-          <Button variant="primary" size="sm" data-testid="principle-add" onClick={() => add.mutate(undefined, { onSuccess: () => (setText(''), setPattern('')) })}>
+          <Button variant="primary" size="sm" data-testid="principle-add" disabled={!text.trim() || (rule && !pattern.trim()) || add.isPending} onClick={() => add.mutate(undefined, { onSuccess: () => (setText(''), setPattern('')) })}>
             Add
           </Button>
         </Card>

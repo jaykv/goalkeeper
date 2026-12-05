@@ -51,10 +51,10 @@ function ProjectForm({ project, repos, done }: { project?: Project; repos: Repo[
   return (
     <Card className="space-y-2">
       <Labeled label="Name">
-        <input className={field} value={name} onChange={e => setName(e.target.value)} data-testid={project ? undefined : 'project-name'} />
+        <input className={field} placeholder="Checkout" value={name} onChange={e => setName(e.target.value)} data-testid={project ? undefined : 'project-name'} />
       </Labeled>
       <Labeled label="Goal">
-        <textarea className={field} rows={2} value={goal} onChange={e => setGoal(e.target.value)} data-testid={project ? undefined : 'project-goal'} />
+        <textarea className={field} rows={2} placeholder="People can pay without errors, on web and mobile" value={goal} onChange={e => setGoal(e.target.value)} data-testid={project ? undefined : 'project-goal'} />
       </Labeled>
       <fieldset className="space-y-1 text-sm">
         <legend className="text-xs text-muted-foreground">Repositories</legend>
@@ -72,7 +72,7 @@ function ProjectForm({ project, repos, done }: { project?: Project; repos: Repo[
       </fieldset>
       <Problem error={save.error ?? remove.error} />
       <div className="flex gap-2">
-        <Button variant="primary" size="sm" disabled={save.isPending} onClick={submit} data-testid={project ? undefined : 'project-create'}>
+        <Button variant="primary" size="sm" disabled={save.isPending || !name.trim()} onClick={submit} data-testid={project ? undefined : 'project-create'}>
           {project ? 'Save' : 'Create project'}
         </Button>
         {project && (
