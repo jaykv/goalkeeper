@@ -2,6 +2,7 @@
   "id": "bitbucket",
   "name": "Bitbucket",
   "description": "A code host: pull requests and issues on Bitbucket Cloud, through its API with a token. Nothing to install.",
+  "extra": true,
   "category": "Code and review",
   "requires": ["code-hosts"],
   "env": [

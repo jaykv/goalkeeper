@@ -2,6 +2,7 @@
   "id": "gitea",
   "name": "Gitea and Forgejo",
   "description": "A code host: pull requests and issues on Gitea, Forgejo or Codeberg, through their API with a token. Nothing to install.",
+  "extra": true,
   "category": "Code and review",
   "requires": ["code-hosts"],
   "env": [
