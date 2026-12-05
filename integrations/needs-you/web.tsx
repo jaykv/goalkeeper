@@ -43,6 +43,14 @@ function NeedsYou() {
   // Written by Overview's last-seen keeper when this visit began; absent without it.
   const [since] = useState(() => Number(sessionStorage.getItem('goalkeeper.awaySince') || 0));
   const newSince = since ? open.filter(d => d.createdAt > since).length : 0;
+  // Reports only inform, so they can be cleared together; approvals and choices are one at a time.
+  const reports = open.filter(d => d.kind === 'read');
+  const ack = useSend<string>(id => [`/decisions/${id}`, 'POST', { resolution: 'ack' }]);
+  const [clearing, setClearing] = useState(false);
+  const readAll = () => {
+    setClearing(true);
+    void Promise.allSettled(reports.map(d => ack.mutateAsync(d.id))).finally(() => setClearing(false));
+  };
   const [chosen, setChosen] = useState('');
   const at = Math.max(0, open.findIndex(d => d.id === chosen));
   const current = open[at];
@@ -83,9 +91,16 @@ function NeedsYou() {
                 <Link to="/overview" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">What else happened</Link>
               </p>
             )}
-            <p className="px-2 text-xs text-muted-foreground">
-              Waiting, most urgent first <span className="hidden md:inline">· j and k to move</span>
-            </p>
+            <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+              <p className="flex-1">
+                Waiting, most urgent first <span className="hidden xl:inline">· j and k to move</span>
+              </p>
+              {reports.length > 1 && (
+                <button className="shrink-0 underline underline-offset-2 hover:text-foreground disabled:opacity-50" disabled={clearing} onClick={readAll} data-testid="read-all">
+                  Read all {reports.length} reports
+                </button>
+              )}
+            </div>
             {open.map((d, i) => {
               const { Icon, label } = KIND[d.kind];
               const bot = raisedBy(d);
