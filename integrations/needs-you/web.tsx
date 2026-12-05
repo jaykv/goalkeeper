@@ -28,7 +28,11 @@ const byUrgency = (a: Decision, b: Decision) => Number(a.kind === 'read') - Numb
 function NeedsYou() {
   const decisions = useDecisions();
   const bots = useApi<{ id: string; name: string }[]>('/bots', { interval: 10000 });
-  const botName = (id?: string) => bots.data?.find(b => b.id === id)?.name;
+  // What raised it: a Bot, or a workflow whose run holds the decision or its session.
+  const runs = useApi<{ workflow: { name: string }; sessionIds: string[]; steps: Record<string, { decisionId?: string }> }[]>('/workflows/runs?limit=200', { interval: 10000 });
+  const raisedBy = (d: Decision) =>
+    bots.data?.find(b => b.id === d.botId)?.name ??
+    runs.data?.find(r => Object.values(r.steps).some(s => s.decisionId === d.id) || (d.sessionId && r.sessionIds.includes(d.sessionId)))?.workflow.name;
   const open = (decisions.data ?? []).filter(d => d.status === 'open').sort(byUrgency);
   const decided = (decisions.data ?? [])
     .filter(d => d.status === 'resolved' && d.resolvedAt)
@@ -73,7 +77,7 @@ function NeedsYou() {
             </p>
             {open.map((d, i) => {
               const { Icon, label } = KIND[d.kind];
-              const bot = botName(d.botId);
+              const bot = raisedBy(d);
               return (
                 <button
                   key={d.id}

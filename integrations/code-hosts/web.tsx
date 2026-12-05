@@ -149,5 +149,5 @@ function CodeHostsSettings() {
 
 export default defineWebIntegration({
   sessionActions: [{ id: 'change-request', Component: OpenChange }],
-  settings: [{ id: 'code-hosts', label: 'Code hosts', order: 2, Component: CodeHostsSettings }],
+  settings: [{ id: 'code-hosts', label: 'Code hosts', group: 'Code', order: 2, Component: CodeHostsSettings }],
 });

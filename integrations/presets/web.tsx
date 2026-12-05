@@ -387,6 +387,6 @@ function Settings() {
 
 export default defineWebIntegration({
   settings: [
-    { id: "presets", label: "Role presets", order: 0.5, Component: Settings },
+    { id: "presets", label: "Role presets", group: 'You', order: 0.5, Component: Settings },
   ],
 });

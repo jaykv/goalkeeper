@@ -32,7 +32,8 @@ export interface WebIntegration {
   overlays?: { id: string; Component: ComponentType }[];
   /** Choices in the composer's mode picker. */
   composerModes?: { id: string; label: string }[];
-  settings?: { id: string; label: string; order: number; Component: ComponentType }[];
+  /** Sections of Settings; `group` puts it under a heading with others of the same group. */
+  settings?: { id: string; label: string; order: number; group?: string; Component: ComponentType }[];
 }
 
 export const defineWebIntegration = (integration: WebIntegration) => integration;

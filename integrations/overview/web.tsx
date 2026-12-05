@@ -80,7 +80,7 @@ function Hero({ open }: { open: Decision[] }) {
           </p>
         </div>
         <span className="flex items-center gap-1 text-sm font-medium">
-          Decide <ArrowRight size={16} aria-hidden />
+          <span className="hidden sm:inline">Decide</span> <ArrowRight size={16} aria-hidden />
         </span>
       </Card>
     </Link>

@@ -63,4 +63,4 @@ function Secrets() {
   );
 }
 
-export default defineWebIntegration({ settings: [{ id: 'secrets', label: 'Secrets', order: 3, Component: Secrets }] });
+export default defineWebIntegration({ settings: [{ id: 'secrets', label: 'Secrets', group: 'Agents', order: 3, Component: Secrets }] });

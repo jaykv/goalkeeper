@@ -74,4 +74,4 @@ function Plugins() {
   );
 }
 
-export default defineWebIntegration({ settings: [{ id: 'plugins', label: 'Agent plugins', order: 4, Component: Plugins }] });
+export default defineWebIntegration({ settings: [{ id: 'plugins', label: 'Agent plugins', group: 'Agents', order: 4, Component: Plugins }] });

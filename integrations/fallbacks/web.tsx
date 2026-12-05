@@ -262,4 +262,4 @@ function Fallbacks() {
   );
 }
 
-export default defineWebIntegration({ settings: [{ id: 'fallbacks', label: 'Fallbacks', order: 1.6, Component: Fallbacks }] });
+export default defineWebIntegration({ settings: [{ id: 'fallbacks', label: 'Fallbacks', group: 'Agents', order: 1.6, Component: Fallbacks }] });

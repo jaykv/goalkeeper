@@ -73,4 +73,4 @@ function Triggers() {
   );
 }
 
-export default defineWebIntegration({ settings: [{ id: 'issue-triggers', label: 'Issue triggers', order: 4, Component: Triggers }] });
+export default defineWebIntegration({ settings: [{ id: 'issue-triggers', label: 'Issue triggers', group: 'Code', order: 4, Component: Triggers }] });

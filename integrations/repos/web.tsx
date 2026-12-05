@@ -71,4 +71,4 @@ function Switcher() {
   );
 }
 
-export default defineWebIntegration({ panel: [{ id: 'repo-switcher', order: 90, Component: Switcher }], settings: [{ id: 'repos', label: 'Repositories', order: 1, Component: Repositories }] });
+export default defineWebIntegration({ panel: [{ id: 'repo-switcher', order: 90, Component: Switcher }], settings: [{ id: 'repos', label: 'Repositories', group: 'Code', order: 1, Component: Repositories }] });

@@ -190,18 +190,34 @@ function Integrations() {
   );
 }
 
+/** On a narrow window the section list scrolls sideways: keep the open section in sight. */
+const keepInView = (el: HTMLAnchorElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
 function Settings() {
   const { section } = useParams();
   const { settings } = useSlots();
   const current = settings.find(s => s.id === section) ?? settings[0];
   return (
     <Page title="Settings">
-      <div className="flex gap-6">
-        <nav className="w-40 shrink-0 space-y-1">
-          {settings.map(s => (
-            <NavLink key={s.id} to={`/settings/${s.id}`} className={`block rounded-md px-2 py-1 text-sm ${s === current ? 'bg-muted' : ''}`}>
-              {s.label}
-            </NavLink>
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
+        {/* Sections under their group's heading, groups in the order their first section comes. */}
+        <nav className="flex shrink-0 gap-1 overflow-x-auto md:w-44 md:flex-col md:gap-0 md:space-y-3 md:overflow-visible">
+          {[...new Set(settings.map(s => s.group ?? 'Other'))].map(group => (
+            <div key={group} className="flex shrink-0 gap-1 md:block md:space-y-0.5">
+              <p className="hidden px-2 pb-0.5 text-xs text-muted-foreground md:block">{group}</p>
+              {settings
+                .filter(s => (s.group ?? 'Other') === group)
+                .map(s => (
+                  <NavLink
+                    key={s.id}
+                    to={`/settings/${s.id}`}
+                    ref={s === current ? keepInView : undefined}
+                    className={`block shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-sm transition-colors ${s === current ? 'bg-muted' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    {s.label}
+                  </NavLink>
+                ))}
+            </div>
           ))}
         </nav>
         <div className="min-w-0 max-w-2xl flex-1">{current && <current.Component />}</div>
@@ -219,5 +235,5 @@ export default defineWebIntegration({
     { path: '/settings', element: <Settings /> },
     { path: '/settings/:section', element: <Settings /> },
   ],
-  settings: [{ id: 'integrations', label: 'Integrations', order: 9, Component: Integrations }],
+  settings: [{ id: 'integrations', label: 'Integrations', group: 'This app', order: 9, Component: Integrations }],
 });

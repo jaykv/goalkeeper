@@ -99,4 +99,4 @@ function Models() {
   );
 }
 
-export default defineWebIntegration({ settings: [{ id: 'models', label: 'Models', order: 1.5, Component: Models }] });
+export default defineWebIntegration({ settings: [{ id: 'models', label: 'Models', group: 'Agents', order: 1.5, Component: Models }] });

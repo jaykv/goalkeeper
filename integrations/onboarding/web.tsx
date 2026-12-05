@@ -741,5 +741,5 @@ export default defineWebIntegration({
   routes: [{ path: '/get-started', element: <GetStarted /> }],
   overlays: [{ id: 'first-run', Component: FirstRun }],
   panel: [{ id: 'get-started', order: 1.5, Component: Progress }],
-  settings: [{ id: 'get-started', label: 'Get started', order: 8.5, Component: Reopen }],
+  settings: [{ id: 'get-started', label: 'Get started', group: 'You', order: 8.5, Component: Reopen }],
 });
