@@ -4,6 +4,7 @@ import { MemoryHook } from '../dreams/api.ts';
 import { DecisionHook } from '../needs-you/api.ts';
 import { SecretsService } from '../secrets/api.ts';
 import { TurnEventHook } from '../sessions/api.ts';
+import { ShareHook } from '../universes/api.ts';
 
 /** Shorter than this and a "secret" would blank out ordinary words. */
 const SHORTEST = 8;
@@ -29,5 +30,7 @@ const setup: ServerSetup = ctx => {
   ctx.before(BoardPostHook, scrub, last);
   ctx.before(DecisionHook, scrub, last);
   ctx.before(MemoryHook, scrub, last);
+  // A shared Bot or workflow leaves this machine as text anyone may read.
+  ctx.before(ShareHook, scrub, last);
 };
 export default setup;

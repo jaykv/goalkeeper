@@ -21,6 +21,7 @@ import { workflowGuide } from './guide.ts';
 import { callHttp } from './http.ts';
 import { createWorkflows } from './engine.ts';
 import { needsInput } from './input.ts';
+import { shareable } from '../universes/share.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
@@ -245,6 +246,13 @@ const setup: ServerSetup = ctx => {
   ctx.route('POST', '/workflows/runs/:id/stop', ({ params }) => workflows.stop(params.id!));
   ctx.route('GET', '/workflows/:id', ({ params }) => shown(workflows.get(params.id!)));
   ctx.route('GET', '/workflows/:id/secret', ({ params }) => ({ secret: workflows.get(params.id!).secret ?? null }));
+  // Steps and all; it arrives switched off, and its webhook gets a new secret.
+  shareable(ctx, {
+    collection: 'workflows',
+    get: id => workflows.get(id),
+    add: (wf, { repoId, projectId, runner }) =>
+      shown(workflows.save(withSecret({ ...valid({ ...wf, repoId, projectId, runner: runner ?? wf.runner }), id: randomUUID().slice(0, 8), createdAt: Date.now() }))),
+  });
   ctx.route('POST', '/workflows', ({ body }) => shown(workflows.save(withSecret({ ...valid(body), id: randomUUID().slice(0, 8), createdAt: Date.now() }))));
   ctx.route('POST', '/workflows/:id', ({ params, body }) => {
     const existing = workflows.get(params.id!);

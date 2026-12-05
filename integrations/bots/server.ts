@@ -8,6 +8,7 @@ import { StoreService } from '../store/api.ts';
 import { LEAD_INSTRUCTIONS } from './plan.ts';
 import { BotsService } from './api.ts';
 import { createBots } from './service.ts';
+import { shareable } from '../universes/share.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
@@ -29,7 +30,7 @@ const setup: ServerSetup = ctx => {
   ctx.onDispose(() => clearInterval(timer));
 
   ctx.route('GET', '/bots', () => bots.list());
-  ctx.route('POST', '/bots', ({ body }) => {
+  const create = (body: any) => {
     const interval = Number(body.intervalMinutes ?? 0);
     if (!Number.isFinite(interval) || interval < 0 || (interval > 0 && interval < 5)) {
       throw new HttpError(400, 'Wake every 5 minutes or more, or 0 for only when asked');
@@ -52,6 +53,24 @@ const setup: ServerSetup = ctx => {
       intervalMinutes: interval,
       investigators: Math.min(3, Math.max(0, Math.trunc(Number(body.investigators) || 0))),
     });
+  };
+  ctx.route('POST', '/bots', ({ body }) => create(body));
+  shareable(ctx, {
+    collection: 'bots',
+    get: id => {
+      const bot = bots.list().find(b => b.id === id);
+      if (!bot) throw new HttpError(404, 'No such Bot');
+      return bot;
+    },
+    add: (bot, { repoId, projectId, runner }) =>
+      create({
+        ...bot,
+        repoId,
+        projectId,
+        runner: runner || bot.runner,
+        metricCommand: bot.metric?.command,
+        metricDirection: bot.metric?.direction,
+      }),
   });
   ctx.route('DELETE', '/bots/:id', ({ params }) => bots.remove(params.id!));
   ctx.route('POST', '/bots/:id/wake', ({ params, body }) => bots.wake(params.id!, String(body.note ?? '').trim() || undefined));
