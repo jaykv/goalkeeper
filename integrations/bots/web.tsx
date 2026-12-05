@@ -1,4 +1,4 @@
-import type { Bot, Check, Decision, Project, Session } from '@goalkeeper/sdk';
+import { every, type Bot, type Check, type Decision, type Project, type Session } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Labeled, Page, Problem, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Bot as BotIcon, Plus } from 'lucide-react';
@@ -57,18 +57,24 @@ function AllBots() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {bots.data?.map(bot => (
           <Link key={bot.id} to={`/bots/${bot.id}`}>
-            <Card className="h-full space-y-2">
+            <Card className="flex h-full flex-col gap-2 transition-colors hover:border-foreground/30">
               <div className="flex items-center gap-2">
                 <Avatar id={bot.id} size={36} />
-                <div>
-                  <p className="text-sm font-medium">{bot.name}</p>
-                  <p className="text-xs text-muted-foreground">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{bot.name}</p>
+                  <p className={`text-xs ${bot.status === 'Needs you' ? 'text-amber-700 dark:text-amber-400' : bot.status === 'Working' ? 'text-sky-700 dark:text-sky-400' : 'text-muted-foreground'}`}>
                     {bot.status}
                     {bot.needsYou > 0 && ` · ${bot.needsYou} for you`}
                   </p>
                 </div>
               </div>
-              <p className="line-clamp-3 text-sm">{bot.goal}</p>
+              <p className="line-clamp-3 flex-1 text-sm">{bot.goal}</p>
+              <p className="border-t border-border pt-2 text-xs text-muted-foreground">
+                {bot.intervalMinutes ? `Wakes ${every(bot.intervalMinutes)}` : 'Wakes when asked'}
+                {' · '}
+                {bot.lastWakeAt ? `woke ${ago(bot.lastWakeAt)}` : 'not woken yet'}
+                {bot.metric && ' · measured'}
+              </p>
             </Card>
           </Link>
         ))}
