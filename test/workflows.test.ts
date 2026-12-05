@@ -144,6 +144,20 @@ describe('workflows', () => {
     await kernel.stop();
   });
 
+  it('asks what to do before a by-hand run whose agent works only from {{input}}', async () => {
+    const { call, kernel } = await product(({ emit }) => emit({ type: 'text', text: 'ok' }));
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const asks = await call('POST', '/workflows', { name: 'Build it', repoId, steps: [{ id: 'b', kind: 'agent', title: 'Build', prompt: ' {{ input }} ' }] });
+    await expect(call('POST', `/workflows/${asks.id}/run`, { input: '  ' })).rejects.toThrow('Say what Build it should do');
+    expect(await call('GET', `/workflows/runs?workflow=${asks.id}`)).toHaveLength(0);
+    const run: Run = await call('POST', `/workflows/${asks.id}/run`, { input: 'Add a health check' });
+    expect((await ended(call, run.id)).status).toBe('done');
+    // A prompt that says more than {{input}} can run without it.
+    const optional = await call('POST', '/workflows', { name: 'Tidy', repoId, steps: [{ id: 't', kind: 'agent', title: 'Tidy', prompt: 'Tidy up. {{input}}' }] });
+    expect((await call<Run>('POST', `/workflows/${optional.id}/run`, {})).status).toBe('running');
+    await kernel.stop();
+  });
+
   it('checks what it is given', () => {
     expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [] })).toThrow('at least one step');
     expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', branches: [[{ kind: 'repeat' }], [{ kind: 'agent', prompt: 'p' }]] }] })).toThrow('inside a branch');

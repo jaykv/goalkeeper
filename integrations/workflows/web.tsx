@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { RunGraph } from './graph.tsx';
+import { needsInput } from './input.ts';
 import type { Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow } from './api.ts';
 
 type Listed = Omit<Workflow, 'secret'> & { secret?: boolean; recent: Pick<Run, 'id' | 'status' | 'startedAt' | 'endedAt' | 'cause'>[] };
@@ -122,9 +123,16 @@ function Workflows() {
                   <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <input type="checkbox" checked={w.enabled} onChange={e => toggle.mutate({ id: w.id, enabled: e.target.checked })} /> On
                   </label>
-                  <Button size="sm" onClick={() => run.mutate(w.id)} disabled={w.recent[0]?.status === 'running' || w.recent[0]?.status === 'waiting'}>
-                    <Play size={13} /> Run
-                  </Button>
+                  {needsInput(w.steps) ? (
+                    // Its first step works from what you write, so Run asks for that first.
+                    <Button size="sm" render={<Link to={`/workflows/${w.id}?run=1`} />} data-testid={`run-${w.id}`}>
+                      <Play size={13} /> Run…
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={() => run.mutate(w.id)} disabled={w.recent[0]?.status === 'running' || w.recent[0]?.status === 'waiting'} data-testid={`run-${w.id}`}>
+                      <Play size={13} /> Run
+                    </Button>
+                  )}
                 </Card>
               ))}
             </div>
@@ -291,6 +299,7 @@ function WorkflowPage() {
   const runs = useApi<Run[]>(`/workflows/runs?workflow=${id}&limit=30`);
   const [picked, setPicked] = useState<string>();
   const [input, setInput] = useState('');
+  const [search] = useSearchParams();
   const navigate = useNavigate();
   const start = useSend<void, Run>(() => [`/workflows/${id}/run`, 'POST', { input }]);
   const stop = useSend<string>(runId => [`/workflows/runs/${runId}/stop`, 'POST', {}]);
@@ -300,6 +309,7 @@ function WorkflowPage() {
   if (wf.error) return <Page title="Workflow"><Problem error={wf.error} /></Page>;
   if (!wf.data) return <Page title="Workflow"><Empty>Loading…</Empty></Page>;
   const w = wf.data;
+  const asks = needsInput(w.steps);
   return (
     <Page
       title={<><WorkflowIcon size={15} /> {w.name}</>}
@@ -320,8 +330,17 @@ function WorkflowPage() {
             {w.description && <p className="text-sm text-muted-foreground">{w.description}</p>}
             {w.trigger.kind === 'event' && w.trigger.event === 'webhook' && <Webhook id={w.id} />}
             <div className="flex gap-2">
-              <input className={field} placeholder="Input for this run, as {{input}} (optional)" value={input} onChange={e => setInput(e.target.value)} data-testid="workflow-input" />
-              <Button variant="primary" size="sm" disabled={!!going} onClick={() => start.mutate(undefined, { onSuccess: r => (setPicked(r.id), setInput('')) })} data-testid="workflow-run">
+              <input
+                className={field}
+                placeholder={asks ? 'What should it do?' : 'Input for this run, as {{input}} (optional)'}
+                aria-label={asks ? 'What should it do?' : 'Input for this run'}
+                autoFocus={asks && search.get('run') === '1'}
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && !going && !(asks && !input.trim()) && start.mutate(undefined, { onSuccess: r => (setPicked(r.id), setInput('')) })}
+                data-testid="workflow-input"
+              />
+              <Button variant="primary" size="sm" disabled={!!going || (asks && !input.trim())} onClick={() => start.mutate(undefined, { onSuccess: r => (setPicked(r.id), setInput('')) })} data-testid="workflow-run">
                 <Play size={13} /> Run now
               </Button>
             </div>

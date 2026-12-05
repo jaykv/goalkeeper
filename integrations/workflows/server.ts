@@ -15,6 +15,7 @@ import { EVENTS, WorkflowsService, type Workflow, type WorkflowEvent } from './a
 import { runCommand } from './command.ts';
 import { checkWorkflow, TEMPLATES } from './define.ts';
 import { createWorkflows } from './engine.ts';
+import { needsInput } from './input.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
@@ -151,7 +152,13 @@ const setup: ServerSetup = ctx => {
     return shown(workflows.save(withSecret({ ...existing, ...valid({ ...existing, ...body }) })));
   });
   ctx.route('POST', '/workflows/:id/enabled', ({ params, body }) => shown(workflows.save({ ...workflows.get(params.id!), enabled: body.enabled === true })));
-  ctx.route('POST', '/workflows/:id/run', ({ params, body }) => workflows.start(params.id!, 'By hand', typeof body?.input === 'string' ? body.input : ''));
+  ctx.route('POST', '/workflows/:id/run', ({ params, body }) => {
+    const input = typeof body?.input === 'string' ? body.input : '';
+    const wf = workflows.get(params.id!);
+    // A step whose whole prompt is {{input}} would start an agent with nothing to do.
+    if (!input.trim() && needsInput(wf.steps)) throw new HttpError(400, `Say what ${wf.name} should do: its first step works from what you write`);
+    return workflows.start(params.id!, 'By hand', input);
+  });
   ctx.route('DELETE', '/workflows/:id', ({ params }) => workflows.remove(params.id!));
 };
 
