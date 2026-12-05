@@ -1,3 +1,4 @@
+import { every } from '../packages/sdk/src/primitives.ts';
 import { payload as pushPayload } from '../integrations/web-push/server.ts';
 import type { Decision } from '@goalkeeper/sdk';
 import { message as ntfyMessage } from '../integrations/ntfy/server.ts';
@@ -80,5 +81,13 @@ describe('web push', () => {
       tag: 'd1',
       url: '/needs-you',
     });
+  });
+});
+
+describe('every', () => {
+  it('says how often in plain words, never "168 h"', () => {
+    expect([15, 60, 240, 90, 1440, 2880, 10_080, 20_160].map(every)).toEqual([
+      'every 15 min', 'every hour', 'every 4 hours', 'every 90 min', 'every day', 'every 2 days', 'every week', 'every 2 weeks',
+    ]);
   });
 });

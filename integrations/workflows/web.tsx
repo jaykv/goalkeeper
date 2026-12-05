@@ -1,4 +1,4 @@
-import type { Project } from '@goalkeeper/sdk';
+import { every as everyText, type Project } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { api, defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import {
@@ -23,7 +23,7 @@ const EVENT_LABELS: Record<string, string> = {
   webhook: 'another service calls it',
 };
 
-const every = (m: number) => (m % 1440 === 0 ? (m === 1440 ? 'Daily' : `Every ${m / 1440} days`) : m % 60 === 0 ? (m === 60 ? 'Hourly' : `Every ${m / 60} h`) : `Every ${m} min`);
+const every = (m: number) => ((s: string) => s[0]!.toUpperCase() + s.slice(1))(everyText(m));
 export const triggerText = (t: Trigger) =>
   t.kind === 'schedule' ? every(t.everyMinutes) : t.kind === 'event' ? `When ${EVENT_LABELS[t.event] ?? t.event}${t.match ? ` (“${t.match}”)` : ''}` : 'By hand';
 

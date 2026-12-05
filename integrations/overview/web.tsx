@@ -2,7 +2,7 @@
  * One page that says how things stand, for the person using it. Needs you is the only thing that
  * asks for you; everything else here is to understand what the agents did without reading it all.
  */
-import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
+import { every, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
 import type { Run, Workflow } from '../workflows/api.ts';
 import { ago, Card, Page, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
@@ -241,7 +241,7 @@ function BotCard({ bot, checks }: { bot: BotRow; checks: Check[] }) {
         <p className="line-clamp-2 text-sm text-muted-foreground">{bot.goal}</p>
         <div className="flex items-end justify-between gap-2">
           <div className="space-y-0.5 text-xs text-muted-foreground">
-            <p>{bot.intervalMinutes ? `Wakes every ${bot.intervalMinutes >= 60 ? `${Math.round(bot.intervalMinutes / 60)} h` : `${bot.intervalMinutes} min`}` : 'Wakes when asked'}</p>
+            <p>{bot.intervalMinutes ? `Wakes ${every(bot.intervalMinutes)}` : 'Wakes when asked'}</p>
             <p>{bot.lastWakeAt ? `Last woke ${ago(bot.lastWakeAt)}` : 'Not woken yet'}</p>
             <p>{mine.length ? `${held} of ${mine.length} changes held${missed ? `, ${missed} did not` : ''}` : bot.metric ? 'Nothing measured yet' : 'No measure command'}</p>
           </div>
@@ -266,7 +266,7 @@ const when = (w: Workflow) =>
   w.trigger.kind === 'manual'
     ? 'by hand'
     : w.trigger.kind === 'schedule'
-      ? `every ${w.trigger.everyMinutes >= 60 ? `${Math.round(w.trigger.everyMinutes / 60)} h` : `${w.trigger.everyMinutes} min`}`
+      ? every(w.trigger.everyMinutes)
       : `on ${w.trigger.event.replace('.', ' ')}`;
 
 /** Each workflow's last runs as a strip, oldest to newest, so a streak of failures stands out. */

@@ -121,3 +121,12 @@ export interface Check {
   verdict: Verdict;
   createdAt: number;
 }
+
+/** How often, in words: "every 15 min", "every hour", "every 4 hours", "every day", "every week". */
+export function every(minutes: number): string {
+  const units: [number, string][] = [[10_080, 'week'], [1440, 'day'], [60, 'hour']];
+  for (const [size, unit] of units) {
+    if (minutes >= size && minutes % size === 0) return minutes === size ? `every ${unit}` : `every ${minutes / size} ${unit}s`;
+  }
+  return minutes >= 120 ? `every ${Math.round(minutes / 60)} hours` : `every ${minutes} min`;
+}

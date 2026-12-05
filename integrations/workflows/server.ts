@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { Decision, Session } from '@goalkeeper/sdk';
+import { every, type Decision, type Session } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ArtifactsService } from '../artifacts/api.ts';
 import { BoardPostHook, BoardService } from '../board/api.ts';
@@ -70,7 +70,7 @@ const setup: ServerSetup = ctx => {
       if (!wf.enabled || wf.trigger.kind !== 'schedule') continue;
       if (now - (wf.lastRunAt ?? wf.createdAt) < wf.trigger.everyMinutes * 60_000) continue;
       try {
-        workflows.start(wf.id, `Every ${every(wf.trigger.everyMinutes)}`);
+        workflows.start(wf.id, ((s: string) => s[0]!.toUpperCase() + s.slice(1))(every(wf.trigger.everyMinutes)));
       } catch (error) {
         workflows.save({ ...wf, lastRunAt: now });
         console.error(`Workflow "${wf.name}" did not start:`, (error as Error).message);
@@ -162,6 +162,6 @@ const setup: ServerSetup = ctx => {
   ctx.route('DELETE', '/workflows/:id', ({ params }) => workflows.remove(params.id!));
 };
 
-const every = (minutes: number) => (minutes % 1440 === 0 ? `${minutes / 1440} d` : minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`);
+
 
 export default setup;
