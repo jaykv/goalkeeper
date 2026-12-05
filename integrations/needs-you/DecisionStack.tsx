@@ -21,7 +21,7 @@ const LATER = [
 ];
 
 /** `keys`: where one card has the page to itself, s opens snoozing and o opens its session. */
-export function DecisionCard({ decision, keys = false }: { decision: Decision; keys?: boolean }) {
+export function DecisionCard({ decision, keys = false, holding }: { decision: Decision; keys?: boolean; holding?: { text: string; to: string } }) {
   const navigate = useNavigate();
   const preferred = decision.options?.find(o => o.recommended)?.id ?? decision.options?.[0]?.id ?? '';
   const [choice, setChoice] = useState(preferred);
@@ -47,6 +47,12 @@ export function DecisionCard({ decision, keys = false }: { decision: Decision; k
       <div>
         <h3 className="text-base font-medium">{decision.title}</h3>
         <p className="text-xs text-muted-foreground">{ago(decision.createdAt)}</p>
+        {holding && (
+          <Link to={holding.to} className="mt-1 flex items-center gap-1.5 text-xs text-amber-800 hover:underline dark:text-amber-300" data-testid="holding">
+            <i className="size-1.5 shrink-0 animate-pulse rounded-full bg-amber-500" aria-hidden />
+            {holding.text}
+          </Link>
+        )}
       </div>
       <div className="max-h-52 overflow-auto text-sm">
         <MarkdownRenderer>{decision.detail}</MarkdownRenderer>

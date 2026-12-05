@@ -32,10 +32,21 @@ function NeedsYou() {
   const decisions = useDecisions();
   const bots = useApi<{ id: string; name: string }[]>('/bots', { interval: 10000 });
   // What raised it: a Bot, or a workflow whose run holds the decision or its session.
-  const runs = useApi<{ workflow: { name: string }; sessionIds: string[]; steps: Record<string, { decisionId?: string }> }[]>('/workflows/runs?limit=200', { interval: 10000 });
+  const runs = useApi<{ id: string; workflowId: string; status: string; workflow: { name: string; steps: { id: string; title: string }[] }; sessionIds: string[]; steps: Record<string, { decisionId?: string; startedAt?: number }> }[]>('/workflows/runs?limit=200', { interval: 10000 });
   const raisedBy = (d: Decision) =>
     bots.data?.find(b => b.id === d.botId)?.name ??
     runs.data?.find(r => Object.values(r.steps).some(s => s.decisionId === d.id) || (d.sessionId && r.sessionIds.includes(d.sessionId)))?.workflow.name;
+  // What is paused behind it: a workflow run stopped at this decision, and how much of it is still to come.
+  const holding = (d: Decision) => {
+    const run = runs.data?.find(r => r.status === 'waiting' && Object.values(r.steps).some(s => s.decisionId === d.id));
+    if (!run) return undefined;
+    const at = run.workflow.steps.findIndex(s => run.steps[s.id]?.decisionId === d.id);
+    const after = at >= 0 ? run.workflow.steps.length - at - 1 : 0;
+    return {
+      to: `/workflows/${run.workflowId}`,
+      text: `${run.workflow.name} is paused until you decide${after ? `, with ${after} ${after === 1 ? 'step' : 'steps'} still to run` : ''}`,
+    };
+  };
   const urgent = (decisions.data ?? []).filter(d => waitingNow(d)).sort(byUrgency);
   // A long queue reads better by where it came from: groups in the order of their most urgent item.
   const grouped = urgent.length > GROUP_FROM;
@@ -141,7 +152,7 @@ function NeedsYou() {
           </nav>
           {current && (
             <Card className="order-first h-fit md:order-none">
-              <DecisionCard key={current.id} decision={current} keys />
+              <DecisionCard key={current.id} decision={current} keys holding={holding(current)} />
             </Card>
           )}
         </div>
