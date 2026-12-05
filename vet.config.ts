@@ -25,6 +25,8 @@ export default defineConfig({
     workflows: screen('/workflows', 'integrations/workflows/web.tsx', 'see "Ship a fix"', 'see "Hillclimb a measure"'),
     workflow: screen('/workflows', 'integrations/workflows/web.tsx', 'tap "Score climber"', 'see "Runs"', 'see "3 rounds, 2 kept"'),
     'workflow-pick': screen('/workflows', 'integrations/workflows/web.tsx', 'tap "Two ways"', 'see "Picked"', 'see "waiting on you"'),
+    'workflow-no-model': screen('/workflows', 'integrations/workflows/web.tsx', 'tap "Provider watcher"', 'see "first model: tiny"'),
+    'compose-workflow': screen('/workflows/new?describe=Check%20the%20service%20every%20hour%20and%20tell%20me%20when%20it%20is%20down', 'integrations/workflows/web.tsx', 'see "Every hour it reads the status page"', 'see "Find out why"'),
     'new-workflow': screen('/workflows/new?template=build-check-approve', 'integrations/workflows/web.tsx', 'see "Create workflow"'),
     automations: screen('/automations', 'integrations/automations/web.tsx', 'see "Add automation"'),
     repositories: screen('/settings/repos', 'integrations/repos/web.tsx', 'see "Add repository"'),

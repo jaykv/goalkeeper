@@ -38,7 +38,50 @@ export type Step =
    */
   | { id: string; kind: 'repeat'; title: string; steps: Step[]; measure: { command: string; direction: 'up' | 'down' }; rounds: number; patience?: number }
   /** Writes text (with `{{...}}`) somewhere people read it. */
-  | { id: string; kind: 'report'; title: string; text: string; to: 'artifact' | 'needs-you' | 'board' };
+  | { id: string; kind: 'report'; title: string; text: string; to: 'artifact' | 'needs-you' | 'board' }
+  // Deterministic steps: no model, the same input gives the same result.
+  /** Runs a command in the work so far; what it prints is the output. Unlike a check, nothing fixes it. */
+  | { id: string; kind: 'run'; title: string; command: string; onFail?: 'stop' | 'continue' }
+  /** Calls a web address; the reply's body is the output. Never an address on this machine or its network. */
+  | { id: string; kind: 'http'; title: string; method: HttpMethod; url: string; headers?: Record<string, string>; body?: string; onFail?: 'stop' | 'continue' }
+  /** Names values for later steps, as `{{vars.<name>}}`. Each is a template, so this is also how to pick out or reshape data. */
+  | { id: string; kind: 'set'; title: string; values: Record<string, string> }
+  /** Takes one path or the other on a value: no agent decides. */
+  | { id: string; kind: 'branch'; title: string; when: Condition; then: Step[]; else?: Step[] }
+  /** Something another integration does, such as posting to Slack: `GET /workflows/actions` lists them. */
+  | { id: string; kind: 'action'; title: string; action: string; with: Record<string, string> };
+
+export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+export type HttpMethod = (typeof HTTP_METHODS)[number];
+
+export const TESTS = {
+  equals: 'is',
+  'not-equals': 'is not',
+  contains: 'contains',
+  matches: 'matches the pattern',
+  above: 'is above',
+  below: 'is below',
+  empty: 'is empty',
+  'not-empty': 'is not empty',
+} as const;
+export type Test = keyof typeof TESTS;
+
+/** `value` is a template, read when the step runs; `to` is what it is compared with (a template too). */
+export interface Condition {
+  value: string;
+  is: Test;
+  to?: string;
+}
+
+/** Something a workflow's `action` step can ask another integration to do. */
+export interface WorkflowAction {
+  /** `<integration>.<verb>`, such as `slack.post`. */
+  id: string;
+  label: string;
+  description: string;
+  /** What `with` takes; each value is a template. */
+  fields: { name: string; description: string; required?: boolean }[];
+}
 
 export type StepKind = Step['kind'];
 
@@ -128,6 +171,8 @@ export interface Run {
    * interrupted while waiting on you can replay to where it was.
    */
   progress?: Record<string, { done?: boolean; output?: string; sessionId?: string; decisionId?: string }>;
+  /** What `set` steps named, for `{{vars.<name>}}`. */
+  vars?: Record<string, string>;
   /** Sessions whose change was taken into another, or dropped: nothing left to offer. */
   settled?: string[];
   error?: string;
@@ -147,5 +192,17 @@ export interface Workflows {
 
 /** After: a run changed state (started, a step moved, it ended). */
 export const WorkflowRunHook = defineHook<never, { run: Run; step?: string; status: string }>('workflow.run');
+
+/**
+ * Lists the actions on offer: add yours with a `before` handler that returns the list with it in.
+ * Raised whenever the list is read, so an integration's actions come and go with it.
+ */
+export const WorkflowActionsHook = defineHook<WorkflowAction[]>('workflow.actions');
+
+/**
+ * Does an `action` step. The integration whose action it is sets `result` (what the step outputs)
+ * or throws to fail the step; nobody setting it means no integration offers that action now.
+ */
+export const WorkflowActionHook = defineHook<{ action: string; with: Record<string, string>; workflow: string; result?: string }>('workflow.action');
 
 export const WorkflowsService = defineService<Workflows>('workflows');

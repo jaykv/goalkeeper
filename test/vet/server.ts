@@ -14,12 +14,38 @@ import { gitRepo, product, until, useTool } from '../helpers.ts';
 // What the "add a provider" flow connects to.
 createHttp((_req, res) => res.end(JSON.stringify({ data: [{ id: 'tiny' }] }))).listen(5499, '127.0.0.1').unref();
 
+// A workflow's web-call step reads it, on this machine.
+process.env.WORKFLOWS_HTTP_PRIVATE = 'true';
+
 const port = Number(process.argv[2] ?? 5399);
 const token = 'vet-harness';
 let change = 0;
 
 const { kernel, call, data } = await product(async ({ session, prompt, emit, tools }) => {
-  if (session.mode === 'dream') {
+  if (session.mode === 'workflow-compose' && tools.workflows) {
+    // Builds what was described in two drafts, so the page shows steps arriving.
+    const fetch = { kind: 'http', title: 'Check the service', method: 'GET', url: 'https://status.example.com/api' };
+    await useTool(tools.workflows, 'workflow_draft', { workflow: { name: 'Service watch', trigger: { kind: 'schedule', everyMinutes: 60 }, steps: [fetch] } });
+    await new Promise(r => setTimeout(r, 300));
+    await useTool(tools.workflows, 'workflow_draft', {
+      note: 'Every hour it reads the status page with no model. Only when it is not "ok" does an agent look into why, and you hear about it in Needs you.',
+      workflow: {
+        name: 'Service watch',
+        trigger: { kind: 'schedule', everyMinutes: 60 },
+        steps: [
+          fetch,
+          {
+            kind: 'branch', title: 'Is it down?', when: { value: '{{steps.check-the-service.status}}', is: 'not-equals', to: 'ok' },
+            then: [
+              { kind: 'agent', title: 'Find out why', prompt: 'The service reports:\n{{steps.check-the-service}}\nFind out why. Change nothing.', readOnly: true },
+              { kind: 'report', title: 'Tell me', text: '{{last}}', to: 'needs-you' },
+            ],
+          },
+        ],
+      },
+    });
+    emit({ type: 'text', text: 'Drafted "Service watch".' });
+  } else if (session.mode === 'dream') {
     const from = /<session id="([^"]+)" title="Add a health check"/.exec(prompt)?.[1] ?? /<session id="([^"]+)"/.exec(prompt)![1]!;
     const evidence = { session: from, quote: 'All 12 tests pass' };
     emit({
@@ -172,7 +198,22 @@ const race = await call('POST', '/workflows', {
     { id: 'merge', kind: 'approval', title: 'Merge the winner', merge: true },
   ],
 });
-for (const wf of [ship, climb, race]) await call('POST', `/workflows/${wf.id}/run`, {});
+// No model anywhere: a web call, values picked out of it, and a branch.
+const watcher = await call('POST', '/workflows', {
+  name: 'Provider watcher',
+  repoId: workflowRepo,
+  trigger: { kind: 'schedule', everyMinutes: 30 },
+  steps: [
+    { kind: 'http', title: 'List models', method: 'GET', url: 'http://127.0.0.1:5499/models' },
+    { kind: 'set', title: 'Pick out', values: { count: '{{steps.list-models.data.length}}', first: '{{steps.list-models.data.0.id}}' } },
+    {
+      kind: 'branch', title: 'Any models?', when: { value: '{{vars.count}}', is: 'above', to: '0' },
+      then: [{ kind: 'run', title: 'Note it', command: 'echo "first model: $VAR_FIRST"' }],
+      else: [{ kind: 'report', title: 'Tell me', text: 'The provider lists no models', to: 'needs-you' }],
+    },
+  ],
+});
+for (const wf of [ship, climb, race, watcher]) await call('POST', `/workflows/${wf.id}/run`, {});
 await until(async () => (await call<{ status: string }[]>('GET', '/workflows/runs')).every(r => r.status !== 'running'));
 // Set up already: the getting-started card would sit on every screen. Its own screen opens the guide.
 await call('POST', '/onboarding', { dismissed: true });

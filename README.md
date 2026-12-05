@@ -223,8 +223,11 @@ ACP agents record only what they report. Switching the integration off is itself
 ## Workflows
 
 **Workflows** in the rail chains steps into something that runs itself, and brings you only what is
-yours to decide. Start from a template (build, check, approve; hillclimb a measure; look into
-failures; review from three angles), build one in the form, or edit it as text.
+yours to decide. Start from a template (build, check, approve; hillclimb a measure; watch a status
+page; look into failures; review from three angles), build one in the form, edit it as text, or
+**describe it**: an agent drafts the whole workflow, already wired, and each draft fills the form as
+it arrives. Say what to change and it drafts again; nothing is saved until you press Create.
+`/workflows/new?describe=<text>` opens the builder already composing, which is where Keeper sends you.
 
 - **Agent:** a turn in the workflow's own session, so each step builds on the last one's change. A
   read-only step looks in a session of its own. A step can name its agent and model, and its own
@@ -242,9 +245,26 @@ failures; review from three angles), build one in the form, or edit it as text.
   files are put back. It stops after a number of rounds that did not help.
 - **Report:** to Needs you, as an artifact, or to the board.
 
+Steps that need no model (marked "no model", and run the same way every time):
+
+- **Run:** a command in the work so far; what it prints is the step's output. Data reaches it as
+  environment variables (`$INPUT`, `$LAST`, `$STEP_<ID>`, `$VAR_<NAME>`), never spliced into the
+  command.
+- **Web call:** GET, POST, PUT, PATCH or DELETE to an address, with headers and a body; the reply is the
+  output. Addresses on this machine or its private network are refused unless Settings → Integrations
+  → Workflows allows them, and redirects are not followed.
+- **Set values:** names values for later steps as `{{vars.<name>}}`, which is also how to pick out or
+  reshape data.
+- **If:** one path or another on a value (is, is not, contains, matches, above, below, empty).
+- **Action:** something another integration offers through the `workflow.actions` and
+  `workflow.action` hooks. Slack (`slack.post`) and ntfy (`ntfy.push`) offer one each.
+
 Each run is drawn as a graph at the top of its page: steps left to right in the colour of what
 happened, branches forking and joining with the winner marked, and each loop with its measure round
-by round. Prompts can use `{{input}}`, `{{last}}`, `{{steps.<id>}}`, and in a loop `{{round}}` and `{{best}}`.
+by round, and each If with the path it took. Prompts can use `{{input}}`, `{{last}}`, `{{steps.<id>}}`,
+`{{vars.<name>}}`, and in a loop `{{round}}` and `{{best}}`; into JSON by path, as
+`{{steps.fetch.items.0.title}}` or `{{last.length}}`. Step ids come from titles. `POST /workflows/check`
+checks one without saving it, and `GET /workflows/guide` is how agents learn to write one.
 A workflow starts by hand (with optional input), on a schedule, or on an event: a session failing or
 finishing, a change merged, a decision answered, a board post, or a webhook at `/in/workflows` with
 its own bearer token. A workflow's own sessions never start another run. A change no approval step
@@ -440,7 +460,9 @@ Workflows are tested with the scripted agent: a failing check fixed by the agent
 a hillclimb keeping two rounds and undoing a third, a round turned down inside a loop, parallel
 branches into an artifact, a branch picked by measure and by a person, branches starting from the
 change so far, an approval inside a loop answered after a restart, an agent cut off by a restart carrying on, a step's own fallback chain,
-event and webhook triggers.
+event and webhook triggers, a web call, values picked out of its JSON, an If both ways and a command
+reading them, a Slack action, and an agent drafting a workflow that is checked and never saved by it.
+Not yet tried: describing a workflow to a real model.
 
 Role presets and Needs you rules are tested with the scripted agent: applying, switching, keeping and removing a preset, and a rule filing away a report but never an approval. Not yet tried: a preset's Bots and workflows with a real model, a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry

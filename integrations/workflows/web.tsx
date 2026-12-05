@@ -2,14 +2,15 @@ import { every as everyText, type Project } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { api, defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import {
-  ArrowDown, Bot, Check, CircleDashed, Clock, FileText, GitFork, Hand, Loader2, Play, Plus, Repeat, ShieldCheck, Square, Trash2, Workflow as WorkflowIcon, X, Zap,
+  ArrowDown, Bot, Check, CircleDashed, Clock, FileText, GitFork, Globe, Hand, Loader2, Play, Plug, Plus, Repeat, ShieldCheck, Sparkles, Split, Square, Terminal, Trash2, Variable, Workflow as WorkflowIcon, X, Zap,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { RunGraph } from './graph.tsx';
 import { needsInput } from './input.ts';
-import type { Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow } from './api.ts';
+import type { Condition, Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow, WorkflowAction } from './api.ts';
+import type { Composing } from './compose.ts';
 
 type Listed = Omit<Workflow, 'secret'> & { secret?: boolean; recent: Pick<Run, 'id' | 'status' | 'startedAt' | 'endedAt' | 'cause'>[] };
 type Template = { id: string; name: string; description: string; workflow: Pick<Workflow, 'name' | 'description' | 'trigger' | 'steps'> };
@@ -34,6 +35,16 @@ const KIND: Record<Step['kind'], { label: string; icon: typeof Bot; blurb: strin
   parallel: { label: 'Parallel', icon: GitFork, blurb: 'Branches at once' },
   repeat: { label: 'Repeat until better', icon: Repeat, blurb: 'Hillclimb a measure' },
   report: { label: 'Report', icon: FileText, blurb: 'Tell someone' },
+  run: { label: 'Run', icon: Terminal, blurb: 'A command; what it prints goes on' },
+  http: { label: 'Web call', icon: Globe, blurb: 'Call an address; its reply goes on' },
+  set: { label: 'Set values', icon: Variable, blurb: 'Name or pick out values for later steps' },
+  branch: { label: 'If', icon: Split, blurb: 'One path or another, by a value' },
+  action: { label: 'Action', icon: Plug, blurb: 'Something another integration does' },
+};
+/** Steps that never start a model: shown as such, so a workflow's cost is plain at a glance. */
+const DETERMINISTIC = new Set<Step['kind']>(['check', 'run', 'http', 'set', 'branch', 'action']);
+const TEST_WORDS: Record<Condition['is'], string> = {
+  equals: 'is', 'not-equals': 'is not', contains: 'contains', matches: 'matches', above: 'is above', below: 'is below', empty: 'is empty', 'not-empty': 'is not empty',
 };
 
 const RUN_TONE: Record<RunStatus, string> = {
@@ -227,6 +238,11 @@ function Node({ step, state, children }: { step: Step; state?: StepState; childr
     : step.kind === 'approval' ? (step.merge ? 'Approving merges the change' : step.detail || 'You decide whether it carries on')
     : step.kind === 'repeat' ? `Up to ${step.rounds} rounds while \`${step.measure.command}\` gets ${step.measure.direction === 'up' ? 'higher' : 'lower'}; stops after ${step.patience ?? 1} that do not help`
     : step.kind === 'report' ? `To ${step.to === 'needs-you' ? 'Needs you' : step.to === 'artifact' ? 'an artifact' : 'the board'}`
+    : step.kind === 'run' ? `$ ${step.command}${step.onFail === 'continue' ? ' · carries on if it fails' : ''}`
+    : step.kind === 'http' ? `${step.method} ${step.url}`
+    : step.kind === 'set' ? Object.entries(step.values).map(([k, v]) => `${k} = ${v}`).join(' · ')
+    : step.kind === 'branch' ? `If ${step.when.value} ${TEST_WORDS[step.when.is]}${step.when.to !== undefined ? ` ${step.when.to}` : ''}`
+    : step.kind === 'action' ? `${step.action}${Object.keys(step.with).length ? ` · ${Object.entries(step.with).map(([k, v]) => `${k}: ${v}`).join(' · ')}` : ''}`
     : `${step.branches.length} branches at once${step.pick === 'measure' ? `; the best by \`${step.measure?.command}\` wins` : step.pick === 'you' ? '; you pick one' : ''}`;
   return (
     <div className={`rounded-xl border bg-card p-3 ${state?.status === 'waiting' ? 'border-amber-500/60' : state?.status === 'failed' ? 'border-red-500/50' : 'border-border'}`} data-testid={`step-${step.id}`}>
@@ -235,6 +251,7 @@ function Node({ step, state, children }: { step: Step; state?: StepState; childr
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-sm font-medium">
             <Icon size={13} className="text-muted-foreground" /> {step.title}
+            {DETERMINISTIC.has(step.kind) && <span className="rounded bg-muted px-1 text-[10px] font-normal text-muted-foreground" title="Runs the same way every time; no model">no model</span>}
             {state?.endedAt && state.startedAt && <span className="text-xs font-normal text-muted-foreground">· {Math.max(1, Math.round((state.endedAt - state.startedAt) / 1000))} s</span>}
           </p>
           <p className="line-clamp-2 text-xs text-muted-foreground">{detail}</p>
@@ -284,6 +301,16 @@ function Pipeline({ steps, run }: { steps: Step[]; run?: Run }) {
             {step.kind === 'repeat' && (
               <div className="mt-2 rounded-lg border border-dashed border-border p-2">
                 <Pipeline steps={step.steps} run={run} />
+              </div>
+            )}
+            {step.kind === 'branch' && (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {([['Yes', step.then], ['No', step.else ?? []]] as const).map(([word, steps]) => (
+                  <div key={word} className="rounded-lg border border-dashed border-border p-2">
+                    <p className="pb-1 text-xs text-muted-foreground">{word}</p>
+                    {steps.length ? <Pipeline steps={steps} run={run} /> : <p className="text-xs text-muted-foreground">Carry on</p>}
+                  </div>
+                ))}
               </div>
             )}
           </Node>
@@ -449,8 +476,35 @@ const fresh = (kind: Step['kind']): Step => {
     case 'parallel': return { id, kind, title: 'In parallel', branches: [[fresh('agent')], [fresh('agent')]] };
     case 'repeat': return { id, kind, title: 'Repeat until better', rounds: 5, patience: 2, measure: { command: '', direction: 'up' }, steps: [fresh('agent')] };
     case 'report': return { id, kind, title: 'Report', text: '{{last}}', to: 'needs-you' };
+    case 'run': return { id, kind, title: 'Run', command: '', onFail: 'stop' };
+    case 'http': return { id, kind, title: 'Web call', method: 'GET', url: 'https://' };
+    case 'set': return { id, kind, title: 'Set values', values: { name: '{{last}}' } };
+    case 'branch': return { id, kind, title: 'If', when: { value: '{{last}}', is: 'not-empty' }, then: [fresh('report')] };
+    case 'action': return { id, kind, title: 'Action', action: '', with: {} };
   }
 };
+
+/** Named values as rows of name and template: a set step's values, a call's headers, an action's fields. */
+function Pairs({ value, set, keyLabel = 'Name', placeholder = '{{last}}', fixed }: { value: Record<string, string>; set: (v: Record<string, string>) => void; keyLabel?: string; placeholder?: string; fixed?: WorkflowAction['fields'] }) {
+  const rows = Object.entries(value);
+  const names = fixed ? [...fixed.map(f => f.name), ...rows.map(([k]) => k).filter(k => !fixed.some(f => f.name === k))] : rows.map(([k]) => k);
+  const rename = (from: string, to: string) => set(Object.fromEntries(rows.map(([k, v]) => [k === from ? to : k, v])));
+  return (
+    <div className="space-y-1">
+      {names.map((name, i) => {
+        const f = fixed?.find(x => x.name === name);
+        return (
+          <div key={i} className="grid grid-cols-[10rem_1fr_auto] items-center gap-1.5">
+            {f ? <span className="truncate text-xs text-muted-foreground" title={f.description}>{f.name}{f.required ? '' : ' (optional)'}</span> : <input className={`${field} font-mono text-xs`} aria-label={keyLabel} value={name} onChange={e => rename(name, e.target.value)} />}
+            <input className={`${field} font-mono text-xs`} placeholder={f?.description ?? placeholder} value={value[name] ?? ''} onChange={e => set({ ...value, [name]: e.target.value })} />
+            {!f ? <button aria-label={`Remove ${name}`} className="text-muted-foreground" onClick={() => set(Object.fromEntries(rows.filter(([k]) => k !== name)))}><X size={12} /></button> : <span />}
+          </div>
+        );
+      })}
+      {!fixed && <button className="text-xs text-muted-foreground underline underline-offset-2" onClick={() => set({ ...value, [`value${rows.length + 1}`]: '' })}>Add {keyLabel.toLowerCase()}</button>}
+    </div>
+  );
+}
 
 type RunnerInfo = { id: string; label: string; unavailable: string | null; models?: { id: string; label: string }[] };
 
@@ -529,6 +583,55 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
           </select>
         </div>
       );
+    case 'run':
+      return (
+        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+          <input className={`${field} font-mono`} placeholder={'curl -s … | jq length   (reads $INPUT, $LAST, $STEP_<ID>, $VAR_<NAME>)'} value={step.command} onChange={e => up({ command: e.target.value })} />
+          <select className={field} value={step.onFail ?? 'stop'} onChange={e => up({ onFail: e.target.value as 'stop' })}>
+            <option value="stop">If it fails: stop</option>
+            <option value="continue">If it fails: carry on</option>
+          </select>
+        </div>
+      );
+    case 'http':
+      return (
+        <>
+          <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
+            <select className={field} value={step.method} onChange={e => up({ method: e.target.value as 'GET' })} aria-label="Method">
+              {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(m => <option key={m}>{m}</option>)}
+            </select>
+            <input className={`${field} font-mono`} placeholder="https://api.example.com/items?q={{vars.query}}" value={step.url} onChange={e => up({ url: e.target.value })} />
+          </div>
+          <Pairs value={step.headers ?? {}} set={headers => up({ headers })} keyLabel="Header" placeholder="Value" />
+          {step.method !== 'GET' && step.method !== 'DELETE' && <textarea className={`${field} font-mono text-xs`} rows={3} placeholder='{"text": "{{last}}"}' value={step.body ?? ''} onChange={e => up({ body: e.target.value || undefined })} />}
+        </>
+      );
+    case 'set':
+      return <Pairs value={step.values} set={values => up({ values })} placeholder="{{steps.fetch.items.0.title}}" />;
+    case 'branch':
+      return (
+        <>
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr]">
+            <input className={`${field} font-mono`} placeholder="{{last}}" value={step.when.value} onChange={e => up({ when: { ...step.when, value: e.target.value } })} aria-label="Value" />
+            <select className={field} value={step.when.is} onChange={e => up({ when: { ...step.when, is: e.target.value as 'equals' } })} aria-label="Test">
+              {Object.entries(TEST_WORDS).map(([k, w]) => <option key={k} value={k}>{w}</option>)}
+            </select>
+            {step.when.is !== 'empty' && step.when.is !== 'not-empty' && <input className={`${field} font-mono`} value={step.when.to ?? ''} onChange={e => up({ when: { ...step.when, to: e.target.value } })} aria-label="Compared with" />}
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            <div className="space-y-2 rounded-lg border border-dashed border-border p-2">
+              <p className="text-xs text-muted-foreground">If yes</p>
+              <StepList steps={step.then} set={then => up({ then })} nested />
+            </div>
+            <div className="space-y-2 rounded-lg border border-dashed border-border p-2">
+              <p className="text-xs text-muted-foreground">If no</p>
+              {step.else?.length ? <StepList steps={step.else} set={s => up({ else: s.length ? s : undefined })} nested /> : <Button size="sm" variant="ghost" onClick={() => up({ else: [fresh('report')] })}>Add a step for no</Button>}
+            </div>
+          </div>
+        </>
+      );
+    case 'action':
+      return <ActionFields step={step} up={up} />;
     case 'parallel':
       return (
         <>
@@ -583,8 +686,24 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
   }
 }
 
+function ActionFields({ step, up }: { step: Extract<Step, { kind: 'action' }>; up: (patch: Partial<Step>) => void }) {
+  const actions = useApi<WorkflowAction[]>('/workflows/actions', { interval: false });
+  const chosen = actions.data?.find(a => a.id === step.action);
+  return (
+    <>
+      <select className={field} value={step.action} onChange={e => up({ action: e.target.value, with: {} })} aria-label="Action">
+        <option value="">{actions.data?.length ? 'Pick an action' : 'No integration offers an action yet (Slack and ntfy do, once on)'}</option>
+        {actions.data?.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+        {step.action && !chosen && <option value={step.action}>{step.action} (not on offer now)</option>}
+      </select>
+      {chosen && <p className="text-xs text-muted-foreground">{chosen.description}</p>}
+      {(chosen || Object.keys(step.with).length > 0) && <Pairs value={step.with} set={w => up({ with: w })} fixed={chosen?.fields} />}
+    </>
+  );
+}
+
 function StepList({ steps, set, nested = false }: { steps: Step[]; set: (steps: Step[]) => void; nested?: boolean }) {
-  const kinds = (nested ? ['agent', 'check', 'approval', 'report'] : Object.keys(KIND)) as Step['kind'][];
+  const kinds = (nested ? Object.keys(KIND).filter(k => k !== 'parallel' && k !== 'repeat') : Object.keys(KIND)) as Step['kind'][];
   return (
     <div className="space-y-2">
       {steps.map((step, i) => {
@@ -613,6 +732,86 @@ function StepList({ steps, set, nested = false }: { steps: Step[]; set: (steps: 
         })}
       </div>
     </div>
+  );
+}
+
+type Drafting = Composing & { status: 'composing' | 'ready' | 'failed' | 'gone'; reply?: string; activity?: string };
+
+/**
+ * Say what you want and an agent builds it: each draft it makes fills the form below as it comes,
+ * already wired. Nothing is saved until you press the button yourself.
+ */
+function Describe({ workflowId, repoId, projectId, onDraft }: { workflowId?: string; repoId?: string; projectId?: string; onDraft: (d: NonNullable<Composing['draft']>) => void }) {
+  const [params, setParams] = useSearchParams();
+  const [text, setText] = useState(params.get('describe') ?? '');
+  const [draftId, setDraftId] = useState(params.get('draft') ?? undefined);
+  const [more, setMore] = useState('');
+  const [seen, setSeen] = useState(0);
+  const drafting = useApi<Drafting>(`/workflows/drafts/${draftId}`, { enabled: !!draftId, interval: 1000 });
+  const start = useSend<string, Drafting>(description => ['/workflows/compose', 'POST', { description, workflowId, repoId: repoId || undefined, projectId }]);
+  const follow = useSend<string, Drafting>(t => [`/workflows/drafts/${draftId}/messages`, 'POST', { text: t }]);
+  const d = drafting.data;
+  useEffect(() => {
+    if (d?.draft && (d.versions ?? 0) > seen) {
+      setSeen(d.versions ?? 0);
+      onDraft(d.draft);
+    }
+  }, [d, seen, onDraft]);
+  const begin = (description: string) =>
+    start.mutate(description, {
+      onSuccess: made => {
+        setDraftId(made.id);
+        setSeen(0);
+        // The address keeps the draft, so a reload (or Keeper bringing you here) carries on.
+        setParams(p => (p.delete('describe'), p.set('draft', made.id), p), { replace: true });
+      },
+    });
+  // Opened as /workflows/new?describe=...: start at once.
+  const [auto] = useState(() => !!params.get('describe') && !params.get('draft'));
+  useEffect(() => {
+    if (auto && text.trim()) begin(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto]);
+  const busy = start.isPending || d?.status === 'composing';
+  return (
+    <Card className="space-y-2 p-3" data-testid="workflow-describe">
+      <p className="flex items-center gap-1.5 text-sm font-medium"><Sparkles size={14} className="text-muted-foreground" /> {workflowId ? 'Describe a change' : 'Describe it, and an agent builds it'}</p>
+      {!draftId ? (
+        <>
+          <textarea
+            className={field}
+            rows={2}
+            placeholder="Every morning, fetch open issues labelled bug; if there are any, have an agent pick the easiest, fix it, run the tests, and ask me before merging."
+            value={text}
+            onChange={e => setText(e.target.value)}
+            data-testid="workflow-describe-text"
+          />
+          <Button size="sm" variant="primary" disabled={!text.trim() || busy} onClick={() => begin(text)} data-testid="workflow-describe-go">
+            {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Build it
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">“{d?.description ?? text}”</p>
+          {busy && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="workflow-composing">
+              <Loader2 size={12} className="animate-spin" /> {d?.draft ? `Draft ${d.versions} is below; still working…` : d?.activity || 'Reading what there is…'}
+            </p>
+          )}
+          {!busy && d?.status === 'ready' && (d.note || d.reply) && <p className="whitespace-pre-wrap text-sm">{d.note || d.reply}</p>}
+          {!busy && d?.status === 'ready' && !d.draft && <p className="text-xs text-muted-foreground">No draft came back. Say more about what you want below.</p>}
+          {!busy && d?.status === 'failed' && <p className="text-xs text-red-600">The agent stopped: {d.activity}</p>}
+          {!busy && d?.status === 'gone' && <p className="text-xs text-muted-foreground">That builder has gone. <button className="underline" onClick={() => (setDraftId(undefined), setParams(p => (p.delete('draft'), p), { replace: true }))}>Start again</button></p>}
+          {!busy && (d?.status === 'ready' || d?.status === 'failed') && (
+            <div className="flex gap-2">
+              <input className={field} placeholder="Change something: “also post the result to Slack”" value={more} onChange={e => setMore(e.target.value)} onKeyDown={e => e.key === 'Enter' && more.trim() && follow.mutate(more, { onSuccess: () => setMore('') })} data-testid="workflow-describe-more" />
+              <Button size="sm" disabled={!more.trim() || follow.isPending} onClick={() => follow.mutate(more, { onSuccess: () => setMore('') })}>Change</Button>
+            </div>
+          )}
+        </>
+      )}
+      <Problem error={start.error ?? follow.error} />
+    </Card>
   );
 }
 
@@ -653,6 +852,10 @@ function Builder() {
   const repoChoices = project ? repos.data?.filter(r => project.repoIds.includes(r.id)) : repos.data?.filter(r => !r.hidden);
   const repoId = repoChoices?.find(r => r.id === form?.repoId)?.id ?? repoChoices?.[0]?.id ?? '';
   const save = useSend<Form, Workflow>(body => [id ? `/workflows/${id}` : '/workflows', 'POST', body]);
+  const takeDraft = useCallback((draft: NonNullable<Composing['draft']>) => {
+    setForm(f => f && { ...f, ...draft, repoId: draft.repoId || f.repoId });
+    setAsText(undefined);
+  }, []);
   if (!form) return <Page title="New workflow"><Empty>Loading…</Empty></Page>;
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
   const t = form.trigger;
@@ -670,7 +873,13 @@ function Builder() {
   return (
     <Page title={id ? `Edit ${form.name}` : 'New workflow'}>
       <div className="mx-auto max-w-3xl space-y-4">
-        <p className="text-sm text-muted-foreground">Steps run in order. Agent steps build one change together; it reaches your repository only through an approval step or a review card in Needs you.</p>
+        <Describe
+          workflowId={id}
+          repoId={form.repoId || repoId}
+          projectId={form.projectId}
+          onDraft={takeDraft}
+        />
+        <p className="text-sm text-muted-foreground">Steps run in order. Agent steps build one change together; it reaches your repository only through an approval step or a review card in Needs you. Steps marked “no model” run the same way every time.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Labeled label="Name"><input className={field} value={form.name} onChange={e => set({ name: e.target.value })} data-testid="workflow-name" /></Labeled>
           <Labeled label="Project">

@@ -1,18 +1,41 @@
 {
   "id": "workflows",
   "name": "Workflows",
-  "description": "Chain agent work, checks, your approval, parallel branches and repeat-until-better loops, started by hand, on a schedule or by an event. Only what needs you reaches Needs you.",
+  "description": "Chain agent work with deterministic steps (commands, web calls, values, branches, other integrations' actions), checks, your approval, parallel branches and repeat-until-better loops. Describe one and an agent builds it. Started by hand, on a schedule or by an event; only what needs you reaches Needs you.",
   "category": "Goals and loops",
-  "requires": ["store", "repos", "sessions", "needs-you", "checks"],
-  "optional": ["projects", "artifacts", "board"],
+  "requires": [
+    "store",
+    "repos",
+    "sessions",
+    "needs-you",
+    "checks"
+  ],
+  "optional": [
+    "projects",
+    "artifacts",
+    "board"
+  ],
   "portable": [
     {
       "collection": "workflows",
       "label": "Workflows",
-      "omit": ["lastRunAt"],
-      "credentials": ["secret"],
-      "arrive": { "enabled": false },
+      "omit": [
+        "lastRunAt"
+      ],
+      "credentials": [
+        "secret"
+      ],
+      "arrive": {
+        "enabled": false
+      },
       "risky": "starts agents and runs commands, on a schedule or when something happens"
+    }
+  ],
+  "env": [
+    {
+      "name": "WORKFLOWS_HTTP_PRIVATE",
+      "description": "Let web-call steps reach this machine and its private network (off: only public addresses)",
+      "type": "boolean"
     }
   ]
 }

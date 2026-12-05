@@ -6,8 +6,8 @@ export interface CommandResult {
 }
 
 /** A check's command, run in the same OS sandbox as a measure: the folder holds code an agent wrote. */
-export async function runCommand(command: string, workdir: string, hidden?: Hidden): Promise<CommandResult> {
-  const sandbox = await privateSandbox({ workingDirectory: workdir, env: { PATH: process.env.PATH ?? '' } }, hidden);
+export async function runCommand(command: string, workdir: string, hidden?: Hidden, env: Record<string, string> = {}): Promise<CommandResult> {
+  const sandbox = await privateSandbox({ workingDirectory: workdir, env: { ...env, PATH: process.env.PATH ?? '' } }, hidden);
   await sandbox._start();
   try {
     const run = await sandbox.executeCommand!('sh', ['-c', command], { timeout: 20 * 60_000 });

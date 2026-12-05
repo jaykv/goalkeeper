@@ -199,7 +199,7 @@ describe('workflows', () => {
 
   it('checks what it is given', () => {
     expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [] })).toThrow('at least one step');
-    expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', branches: [[{ kind: 'repeat' }], [{ kind: 'agent', prompt: 'p' }]] }] })).toThrow('inside a branch');
+    expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', branches: [[{ kind: 'repeat' }], [{ kind: 'agent', prompt: 'p' }]] }] })).toThrow('cannot go inside another step');
     expect(() => checkWorkflow({ name: 'x', repoId: 'r', steps: [{ kind: 'parallel', pick: 'measure', branches: [[{ kind: 'agent', prompt: 'p' }], [{ kind: 'agent', prompt: 'q' }]] }] })).toThrow('measure');
     expect(() => checkWorkflow({ name: 'x', repoId: 'r', trigger: { kind: 'schedule', everyMinutes: 1 }, steps: [{ kind: 'agent', prompt: 'p' }] })).toThrow('5 minutes');
     const ok = checkWorkflow({ name: 'x', repoId: 'r', steps: [{ id: 'a', kind: 'agent', prompt: 'p' }, { id: 'a', kind: 'agent', prompt: 'q' }] });

@@ -3,11 +3,11 @@
  * Branches fork and join, a loop shows its measure round by round, and the node waiting on you
  * stands out. Hover a node for its note; click it to jump to its card below.
  */
-import { Bot, FileText, GitFork, Hand, Repeat, ShieldCheck } from 'lucide-react';
+import { Bot, FileText, GitFork, Globe, Hand, Plug, Repeat, ShieldCheck, Split, Terminal, Variable } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Run, Step, StepState, StepStatus } from './api.ts';
 
-const ICON = { agent: Bot, check: ShieldCheck, approval: Hand, parallel: GitFork, repeat: Repeat, report: FileText };
+const ICON: Record<Step['kind'], typeof Bot> = { agent: Bot, check: ShieldCheck, approval: Hand, parallel: GitFork, repeat: Repeat, report: FileText, run: Terminal, http: Globe, set: Variable, branch: Split, action: Plug };
 
 const TONE: Record<StepStatus | 'idle', string> = {
   idle: 'border-border bg-background text-muted-foreground',
@@ -129,6 +129,32 @@ function Node({ step, run }: { step: Step; run?: Run }) {
         <div className="flex items-center gap-3">
           <Row steps={step.steps} run={run} />
           {state?.baseline && <Trend state={state} direction={step.measure.direction} />}
+        </div>
+      </Group>
+    );
+  }
+  if (step.kind === 'branch') {
+    const status = state?.status ?? 'idle';
+    // Which way it went: the path whose steps were not skipped.
+    const took = (steps: Step[]) => steps.some(s => run?.steps[s.id] && run.steps[s.id]!.status !== 'skipped');
+    const paths: [string, Step[]][] = [['yes', step.then], ['no', step.else ?? []]];
+    return (
+      <Group
+        tone={status === 'failed' ? 'border-red-500/50' : 'border-dashed border-border'}
+        label={
+          <>
+            <i className={`size-1.5 rounded-full ${DOT[status]}`} />
+            <Split size={11} /> {step.title}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-1.5">
+          {paths.map(([word, steps]) => (
+            <div key={word} className={`flex items-center gap-1 rounded-lg p-0.5 ${took(steps) ? 'bg-emerald-500/10 ring-1 ring-emerald-500/50' : run && status === 'done' ? 'opacity-50' : ''}`}>
+              <span className="w-6 shrink-0 text-[11px] text-muted-foreground">{word}</span>
+              {steps.length ? <Row steps={steps} run={run} /> : <span className="text-[11px] text-muted-foreground">carry on</span>}
+            </div>
+          ))}
         </div>
       </Group>
     );

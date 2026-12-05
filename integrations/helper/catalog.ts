@@ -1,4 +1,5 @@
 import { guide as components } from '../generative-ui/catalog.ts';
+import { workflowGuide } from '../workflows/guide.ts';
 
 /**
  * What the helper can see and what it can ask to change. Anything not listed here it can only point
@@ -34,16 +35,8 @@ export const CHANGES: Change[] = [
   { method: 'POST', path: '/knowledge/:id', does: 'Change a note or playbook', body: '{title?, body?, reach?: always|lookup, repoId?, projectId?}' },
   { method: 'POST', path: '/automations', does: 'Schedule a prompt', body: '{name, prompt, repoId, everyMinutes (5+)}' },
   { method: 'DELETE', path: '/automations/:id', does: 'Delete an automation' },
-  {
-    method: 'POST',
-    path: '/workflows',
-    does: 'Create a workflow',
-    body:
-      '{name, repoId, projectId?, description?, notify: failures|always, trigger: {kind: manual} | {kind: schedule, everyMinutes (5+)} | {kind: event, event: session.failed|session.finished|change.merged|decision.answered|board.post|webhook, match?}, steps: [...]}. ' +
-      'Steps, each {id, kind, title, ...}: agent {prompt, readOnly?, runner?, model?, fallback? (a chain id from /fallbacks)}; check {command, onFail: stop|fix|continue, attempts?}; approval {detail?, merge?} (the only way a change is merged; in a loop, no undoes the round); ' +
-      'parallel {branches: [[steps], [steps]], pick?: measure|you, measure? {command, direction}} (with pick, the winning branch\'s change joins the workflow\'s own); repeat {steps, measure: {command, direction: up|down}, rounds, patience?} (hillclimbing: rounds that do not beat the measure are undone); report {text, to: artifact|needs-you|board}. ' +
-      'Inside parallel and repeat use only agent, check, approval and report. Prompts and text may use {{input}}, {{last}}, {{steps.<id>}}, and in a repeat {{round}} and {{best}}. Starting points: GET /workflows/templates',
-  },
+  // Described once, in the workflows integration, for every agent that writes one.
+  { method: 'POST', path: '/workflows', does: 'Create a workflow', body: `as below. Check one first with POST /workflows/check (changes nothing). Starting points: GET /workflows/templates. To have an agent build one with the person watching, send them to /workflows/new?describe=<what they asked for>.\n${workflowGuide()}` },
   { method: 'POST', path: '/workflows/:id', does: 'Change a workflow', body: 'any fields of a workflow' },
   { method: 'POST', path: '/workflows/:id/enabled', does: 'Switch a workflow on or off', body: '{enabled}' },
   { method: 'POST', path: '/workflows/:id/run', does: 'Run a workflow now', body: '{input?}' },

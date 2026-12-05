@@ -16,7 +16,8 @@ import { lastReply, type Sessions } from '../sessions/api.ts';
 import type { Store } from '../store/api.ts';
 import { WorkflowRunHook, type Run, type RunStatus, type Step, type StepState, type Workflow, type Workflows } from './api.ts';
 import type { CommandResult } from './command.ts';
-import { lastLines, render } from './define.ts';
+import { holds, lastLines, render } from './define.ts';
+import type { HttpReply, HttpRequest } from './http.ts';
 
 export const LOOK_MODE = 'workflow-look';
 const OUTPUT_LIMIT = 8000;
@@ -27,8 +28,12 @@ export interface Deps {
   repos: Repos;
   sessions: Sessions;
   inbox: Inbox;
-  /** Runs a check's command in a folder. */
-  runCommand(command: string, workdir: string): Promise<CommandResult>;
+  /** Runs a check's command in a folder, with these variables set. */
+  runCommand(command: string, workdir: string, env?: Record<string, string>): Promise<CommandResult>;
+  /** An `http` step's call. */
+  fetch(request: HttpRequest): Promise<HttpReply>;
+  /** An `action` step: whichever integration offers it does it. */
+  act(action: string, values: Record<string, string>, workflow: Workflow): Promise<string>;
   /** Runs a measure three times. */
   measure(command: string, workdir: string): Promise<number[]>;
   /** Absent while those integrations are off. */
@@ -138,8 +143,75 @@ export function createWorkflows(d: Deps): Workflows & {
 
   const values = (runId: string, line: Line, round?: Round) => {
     const r = run(runId);
-    return { input: r.input, last: line.last, steps: r.outputs, round: round?.round, best: round?.best };
+    return { input: r.input, last: line.last, steps: r.outputs, vars: r.vars ?? {}, round: round?.round, best: round?.best };
   };
+
+  /**
+   * What a `run` step's command reads, as variables rather than text spliced into it, so data from
+   * a web reply or an agent can never turn into a command: INPUT, LAST, STEP_<ID> and VAR_<NAME>.
+   */
+  const environment = (runId: string, line: Line) => {
+    const r = run(runId);
+    const name = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+    return {
+      INPUT: r.input,
+      LAST: line.last,
+      ...Object.fromEntries(Object.entries(r.outputs).map(([k, v]) => [`STEP_${name(k)}`, v])),
+      ...Object.fromEntries(Object.entries(r.vars ?? {}).map(([k, v]) => [`VAR_${name(k)}`, v])),
+    };
+  };
+
+  async function runIt(runId: string, step: Extract<Step, { kind: 'run' }>, line: Line): Promise<string> {
+    const env = environment(runId, line);
+    const result = await inWorkdir(runId, line, dir => d.runCommand(step.command, dir, env));
+    if (result.ok) return result.output;
+    if (step.onFail === 'continue') {
+      mark(runId, step.id, { note: `Failed, and the workflow carried on` });
+      return result.output;
+    }
+    throw new Error(`\`${step.command}\` failed:\n${lastLines(result.output, 400)}`);
+  }
+
+  async function http(runId: string, step: Extract<Step, { kind: 'http' }>, line: Line, round?: Round): Promise<string> {
+    const fill = (t: string) => render(t, values(runId, line, round));
+    const reply = await d.fetch({
+      method: step.method,
+      url: fill(step.url),
+      headers: Object.fromEntries(Object.entries(step.headers ?? {}).map(([k, v]) => [k, fill(v)])),
+      body: step.body === undefined ? undefined : fill(step.body),
+    });
+    if (!reply.ok && step.onFail !== 'continue') throw new Error(`${step.method} ${reply.url} answered ${reply.status}: ${lastLines(reply.body, 300)}`);
+    mark(runId, step.id, { note: `${reply.status} from ${reply.url}` });
+    return reply.body;
+  }
+
+  function set(runId: string, step: Extract<Step, { kind: 'set' }>, line: Line, round?: Round): string {
+    const at = values(runId, line, round);
+    const named = Object.fromEntries(Object.entries(step.values).map(([k, v]) => [k, clip(render(v, at))]));
+    patch(runId, r => ({ ...r, vars: { ...r.vars, ...named } }));
+    return JSON.stringify(named);
+  }
+
+  async function branch(runId: string, step: Extract<Step, { kind: 'branch' }>, line: Line, round?: Round): Promise<string> {
+    const at = values(runId, line, round);
+    const value = render(step.when.value, at);
+    const yes = holds(step.when, value, step.when.to === undefined ? undefined : render(step.when.to, at));
+    const taken = yes ? step.then : step.else ?? [];
+    const other = yes ? step.else ?? [] : step.then;
+    // The path not taken shows as skipped, so a run's picture says which way it went.
+    for (const s of other) mark(runId, s.id, { status: 'skipped', note: 'Not taken', startedAt: 0, endedAt: undefined });
+    const said = `${value.length > 60 ? `${value.slice(0, 60)}…` : value || '(empty)'}`;
+    mark(runId, step.id, { note: `${yes ? 'Yes' : 'No'}: ${said}` });
+    if (!taken.length) return line.last;
+    await sequence(runId, taken, line, round);
+    return line.last;
+  }
+
+  async function action(runId: string, step: Extract<Step, { kind: 'action' }>, line: Line, round?: Round): Promise<string> {
+    const at = values(runId, line, round);
+    const filled = Object.fromEntries(Object.entries(step.with).map(([k, v]) => [k, render(v, at)]));
+    return d.act(step.action, filled, run(runId).workflow);
+  }
 
   /** A folder holding the line's work so far, or a fresh copy of the repository. */
   async function inWorkdir<T>(runId: string, line: Line, use: (dir: string) => Promise<T>): Promise<T> {
@@ -366,12 +438,19 @@ export function createWorkflows(d: Deps): Workflows & {
         : step.kind === 'parallel' ? await parallel(runId, step, line)
         : step.kind === 'report' ? await report(runId, step, line)
         : step.kind === 'approval' ? await approve(runId, step, line, key)
+        : step.kind === 'run' ? await runIt(runId, step, line)
+        : step.kind === 'http' ? await http(runId, step, line, round)
+        : step.kind === 'set' ? set(runId, step, line, round)
+        : step.kind === 'branch' ? await branch(runId, step, line, round)
+        : step.kind === 'action' ? await action(runId, step, line, round)
         : '';
       const kept = clip(output);
       patch(runId, r => ({ ...r, outputs: { ...r.outputs, [step.id]: kept }, last: line.main ? kept : r.last }));
       line.last = kept;
       remember(runId, key, { done: true, output: kept, sessionId: line.sessionId });
-      mark(runId, step.id, { status: 'done', endedAt: Date.now(), note: step.kind === 'repeat' || step.kind === 'approval' ? output : output.split('\n')[0]!.slice(0, 160) });
+      const said = run(runId).steps[step.id]?.note;
+      const keepNote = (step.kind === 'http' || step.kind === 'branch' || step.kind === 'run') && said;
+      mark(runId, step.id, { status: 'done', endedAt: Date.now(), note: keepNote ? said : step.kind === 'repeat' || step.kind === 'approval' ? output : output.split('\n')[0]!.slice(0, 160) });
       return kept;
     } catch (error) {
       if (closing) throw error;
@@ -481,7 +560,7 @@ export function createWorkflows(d: Deps): Workflows & {
     const find = (steps: Step[]): Step | undefined => {
       for (const s of steps) {
         if (s.id === id) return s;
-        const inner = s.kind === 'parallel' ? find(s.branches.flat()) : s.kind === 'repeat' ? find(s.steps) : undefined;
+        const inner = s.kind === 'parallel' ? find(s.branches.flat()) : s.kind === 'repeat' ? find(s.steps) : s.kind === 'branch' ? find([...s.then, ...(s.else ?? [])]) : undefined;
         if (inner) return inner;
       }
     };
