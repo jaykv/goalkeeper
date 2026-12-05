@@ -513,6 +513,7 @@ function Overview() {
   const ended = (from: number, to: number) => sessions.filter(s => s.status !== 'working' && s.updatedAt >= from && s.updatedAt < to).length;
   const thisWeek = ended(week, now + 1);
   const lastWeek = ended(week - 7 * DAY, week);
+  const failedWeek = sessions.filter(s => s.status === 'failed' && s.updatedAt >= week).length;
   const measured = checks.filter(c => c.verdict !== 'pending');
   const held = measured.filter(c => c.verdict === 'held').length;
   const waits = decisions.filter(d => d.resolvedAt && d.resolvedAt >= week).map(d => d.resolvedAt! - d.createdAt);
@@ -538,7 +539,12 @@ function Overview() {
                   <Stat
                     label="Ended this week"
                     value={thisWeek}
-                    note={!lastWeek && !thisWeek ? 'no sessions yet' : !lastWeek ? 'none the week before' : thisWeek === lastWeek ? 'as many as the week before' : `${Math.abs(thisWeek - lastWeek)} ${thisWeek > lastWeek ? 'more' : 'fewer'} than the week before`}
+                    note={
+                      <>
+                        {failedWeek > 0 && <span className="text-red-700 dark:text-red-400">{failedWeek} failed · </span>}
+                        {!lastWeek && !thisWeek ? 'no sessions yet' : !lastWeek ? 'none the week before' : thisWeek === lastWeek ? 'as many as the week before' : `${Math.abs(thisWeek - lastWeek)} ${thisWeek > lastWeek ? 'more' : 'fewer'} than the week before`}
+                      </>
+                    }
                   />
                   <Stat label="Changes that held" value={measured.length ? `${held}/${measured.length}` : '—'} note={measured.length ? 'beat the measure every run' : 'set a measure on a Bot'} to="/bots" />
                   <Stat
