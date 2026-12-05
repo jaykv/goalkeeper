@@ -3,9 +3,22 @@ import type { Decision } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Problem } from '@goalkeeper/sdk/ui';
 import { useSend } from '@goalkeeper/sdk/web';
 import { MarkdownRenderer } from '@mastra/playground-ui/components/MarkdownRenderer';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { AlarmClock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+
+/** The next `hour` o'clock, at least `days` days on. */
+const at = (days: number, hour: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(hour, 0, 0, 0);
+  return d.getTime();
+};
+const LATER = [
+  { label: 'In an hour', at: () => Date.now() + 3_600_000 },
+  { label: 'Tomorrow morning', at: () => at(1, 9) },
+  { label: 'Next week', at: () => at(((8 - new Date().getDay()) % 7) || 7, 9) },
+];
 
 export function DecisionCard({ decision }: { decision: Decision }) {
   const preferred = decision.options?.find(o => o.recommended)?.id ?? decision.options?.[0]?.id ?? '';
@@ -13,6 +26,8 @@ export function DecisionCard({ decision }: { decision: Decision }) {
   const [other, setOther] = useState('');
   const resolve = useSend<string>(resolution => [`/decisions/${decision.id}`, 'POST', { resolution }]);
   const answer = choice === '' ? other.trim() : choice;
+  const snooze = useSend<number>(until => [`/decisions/${decision.id}/snooze`, 'POST', { until }]);
+  const [later, setLater] = useState(false);
   return (
     <div className="space-y-3">
       <div>
@@ -52,8 +67,21 @@ export function DecisionCard({ decision }: { decision: Decision }) {
           </label>
         </fieldset>
       )}
-      <Problem error={resolve.error} />
+      <Problem error={resolve.error ?? snooze.error} />
+      {later && (
+        <div className="flex flex-wrap items-center justify-end gap-1 text-xs" role="group" aria-label="Snooze until">
+          <span className="text-muted-foreground">Bring it back</span>
+          {LATER.map(l => (
+            <button key={l.label} className="rounded-full border border-border px-2 py-1 hover:bg-muted" onClick={() => snooze.mutate(l.at())}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" className="mr-auto" aria-expanded={later} onClick={() => setLater(!later)} data-testid="snooze">
+          <AlarmClock size={14} /> Later
+        </Button>
         <Button size="sm" variant="ghost" onClick={() => resolve.mutate('dismiss')}>
           Dismiss
         </Button>

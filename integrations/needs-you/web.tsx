@@ -1,7 +1,7 @@
-import type { Decision, Session } from '@goalkeeper/sdk';
+import { waitingNow, type Decision, type Session } from '@goalkeeper/sdk';
 import { ago, Card, Page } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useProject } from '@goalkeeper/sdk/web';
-import { BookOpen, CircleCheck, GitMerge, Inbox, ListChecks, PartyPopper } from 'lucide-react';
+import { defineWebIntegration, useApi, useProject, useSend } from '@goalkeeper/sdk/web';
+import { AlarmClock, BookOpen, CircleCheck, GitMerge, Inbox, ListChecks, PartyPopper } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { DecisionCard } from './DecisionStack.tsx';
@@ -33,7 +33,9 @@ function NeedsYou() {
   const raisedBy = (d: Decision) =>
     bots.data?.find(b => b.id === d.botId)?.name ??
     runs.data?.find(r => Object.values(r.steps).some(s => s.decisionId === d.id) || (d.sessionId && r.sessionIds.includes(d.sessionId)))?.workflow.name;
-  const open = (decisions.data ?? []).filter(d => d.status === 'open').sort(byUrgency);
+  const open = (decisions.data ?? []).filter(d => waitingNow(d)).sort(byUrgency);
+  const snoozed = (decisions.data ?? []).filter(d => d.status === 'open' && !waitingNow(d)).sort((a, b) => a.snoozedUntil! - b.snoozedUntil!);
+  const wake = useSend<string>(id => [`/decisions/${id}/snooze`, 'POST', { until: 0 }]);
   const decided = (decisions.data ?? [])
     .filter(d => d.status === 'resolved' && d.resolvedAt)
     .sort((a, b) => b.resolvedAt! - a.resolvedAt!)
@@ -104,6 +106,21 @@ function NeedsYou() {
           )}
         </div>
       )}
+      {snoozed.length > 0 && (
+        <section className="mx-auto mt-8 max-w-5xl space-y-1" data-testid="snoozed">
+          <h2 className="px-2 text-xs text-muted-foreground">Snoozed</h2>
+          {snoozed.map(d => (
+            <div key={d.id} className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm text-muted-foreground">
+              <AlarmClock size={14} className="shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-foreground">{d.title}</span>
+              <span className="shrink-0 text-xs">back {until(d.snoozedUntil!)}</span>
+              <button className="shrink-0 text-xs underline underline-offset-2 hover:text-foreground" onClick={() => wake.mutate(d.id)}>
+                Now
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       {decided.length > 0 && (
         <section className="mx-auto mt-8 max-w-5xl space-y-1">
           <h2 className="px-2 text-xs text-muted-foreground">Decided lately</h2>
@@ -126,6 +143,14 @@ function NeedsYou() {
   );
 }
 
+/** "at 3:00 PM", "tomorrow 9:00 AM", "Mon 9:00 AM". */
+function until(t: number) {
+  const d = new Date(t);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  return days <= 0 ? `at ${time}` : days === 1 ? `tomorrow ${time}` : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+}
+
 /** The app icon with an amber dot, for a tab or dock that has something waiting. */
 const BADGED = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#191919"/><path d="M14 46V22a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v24" fill="none" stroke="#efefef" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="44" r="6" fill="#338ced"/><circle cx="50" cy="14" r="12" fill="#fbb315" stroke="#191919" stroke-width="4"/></svg>',
@@ -134,7 +159,7 @@ const BADGED = `data:image/svg+xml,${encodeURIComponent(
 /** The count on the rail icon, so it shows even with the list column hidden. */
 function RailBadge() {
   const decisions = useDecisions();
-  const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
+  const count = decisions.data?.filter(d => waitingNow(d)).length ?? 0;
   if (!count) return null;
   return (
     <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold tabular-nums text-black" aria-label={`${count} waiting`}>
@@ -145,7 +170,7 @@ function RailBadge() {
 
 function PanelLink() {
   const decisions = useDecisions();
-  const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
+  const count = decisions.data?.filter(d => waitingNow(d)).length ?? 0;
   // The browser tab shows the count, so it can be seen from another tab.
   useEffect(() => {
     document.title = count ? `(${count}) goalkeeper` : 'goalkeeper';

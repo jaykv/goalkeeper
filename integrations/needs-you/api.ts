@@ -10,6 +10,8 @@ export interface Inbox {
   add(decision: NewDecision): Decision;
   /** `resolution`: "approve", "dismiss", "ack", an option id, or the person's own answer. */
   resolve(id: string, resolution: string): Promise<Decision>;
+  /** Out of the queue until `until` (ms since epoch); 0 brings it back now. */
+  snooze(id: string, until: number): Decision;
   registerAction(type: string, run: (payload: Record<string, string>) => void | Promise<void>): void;
 }
 

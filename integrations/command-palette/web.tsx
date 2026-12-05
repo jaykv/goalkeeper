@@ -1,5 +1,5 @@
 /** Ctrl/⌘+K: everywhere the app can go, every Bot and session, and a few switches, by typing. */
-import type { Session } from '@goalkeeper/sdk';
+import { waitingNow, type Decision, type Session } from '@goalkeeper/sdk';
 import { defineWebIntegration, useApi, useSlots } from '@goalkeeper/sdk/web';
 import {
   CommandDialog,
@@ -20,11 +20,7 @@ interface BotSummary {
   name: string;
   goal?: string;
 }
-interface DecisionSummary {
-  id: string;
-  title: string;
-  status: string;
-}
+type DecisionSummary = Pick<Decision, 'id' | 'title' | 'status' | 'snoozedUntil'>;
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -59,7 +55,7 @@ function Palette() {
       {hint && <CommandShortcut className="truncate">{hint}</CommandShortcut>}
     </CommandItem>
   );
-  const open_ = (decisions.data ?? []).filter(d => d.status === 'open');
+  const open_ = (decisions.data ?? []).filter(d => waitingNow(d));
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Go anywhere" description="Type to find a page, Bot, session or action">

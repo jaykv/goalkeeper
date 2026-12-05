@@ -1,4 +1,4 @@
-import type { Project, Session } from '@goalkeeper/sdk';
+import { waitingNow, type Decision, type Project, type Session } from '@goalkeeper/sdk';
 import { field, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
@@ -96,8 +96,8 @@ function Home() {
 
 /** A quiet pointer to what needs you, so the front door never hides it. */
 function Waiting() {
-  const decisions = useApi<{ status: string }[]>('/decisions', { interval: 5000 });
-  const count = decisions.data?.filter(d => d.status === 'open').length ?? 0;
+  const decisions = useApi<Pick<Decision, 'status' | 'snoozedUntil'>[]>('/decisions', { interval: 5000 });
+  const count = decisions.data?.filter(d => waitingNow(d)).length ?? 0;
   if (!count) return null;
   return (
     <Link

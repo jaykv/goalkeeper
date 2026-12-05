@@ -45,6 +45,14 @@ export function createInbox(store: Store, hooks: Hooks): Inbox {
         resolving.delete(id);
       }
     },
+    snooze(id, until) {
+      const decision = decisions.get(id);
+      if (!decision) throw new HttpError(404, 'No such decision');
+      if (decision.status !== 'open') throw new HttpError(409, 'Already settled');
+      if (!Number.isFinite(until) || until < 0 || until > Date.now() + 31 * 86_400_000) throw new HttpError(400, 'Snooze for at most a month');
+      const { snoozedUntil: _, ...rest } = decision;
+      return decisions.put(until > Date.now() ? { ...rest, snoozedUntil: Math.floor(until) } : rest);
+    },
     registerAction: (type, run) => void actions.set(type, run),
   };
 }

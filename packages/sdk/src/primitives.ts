@@ -104,7 +104,12 @@ export interface Decision {
   resolution?: string;
   createdAt: number;
   resolvedAt?: number;
+  /** Put off by the person: out of the queue and its counts until then. */
+  snoozedUntil?: number;
 }
+
+/** Open and not snoozed: what counts as waiting for a person right now. */
+export const waitingNow = (d: Pick<Decision, 'status' | 'snoozedUntil'>, now = Date.now()): boolean => d.status === 'open' && !(d.snoozedUntil && d.snoozedUntil > now);
 
 export type Verdict = 'pending' | 'held' | 'noisy' | 'not-held';
 

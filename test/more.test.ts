@@ -266,3 +266,23 @@ describe('browser notifications', () => {
     await p.kernel.stop();
   });
 });
+
+describe('snooze', () => {
+  it('takes a decision out of the queue until a time, and brings it back early', async () => {
+    const { call, kernel } = await product(() => {});
+    const box: import('../integrations/needs-you/api.ts').Inbox = (kernel as any).services.get('needs-you');
+    const d = box.add({ kind: 'read', title: 'Report', detail: '' });
+    const until_ = Date.now() + 3_600_000;
+    const snoozed = await call<Decision>('POST', `/decisions/${d.id}/snooze`, { until: until_ });
+    expect(snoozed.snoozedUntil).toBe(until_);
+    const { waitingNow } = await import('@goalkeeper/sdk');
+    expect(waitingNow(snoozed)).toBe(false);
+    expect(waitingNow(snoozed, until_ + 1)).toBe(true);
+    await expect(call('POST', `/decisions/${d.id}/snooze`, { until: Date.now() + 90 * 86_400_000 })).rejects.toThrow('at most a month');
+    const woken = await call<Decision>('POST', `/decisions/${d.id}/snooze`, { until: 0 });
+    expect(woken.snoozedUntil).toBeUndefined();
+    await call('POST', `/decisions/${d.id}`, { resolution: 'ack' });
+    await expect(call('POST', `/decisions/${d.id}/snooze`, { until: until_ })).rejects.toThrow('settled');
+    await kernel.stop();
+  });
+});

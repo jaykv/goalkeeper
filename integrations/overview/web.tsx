@@ -2,7 +2,7 @@
  * One page that says how things stand, for the person using it. Needs you is the only thing that
  * asks for you; everything else here is to understand what the agents did without reading it all.
  */
-import { every, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
+import { every, waitingNow, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
 import type { Run, Workflow } from '../workflows/api.ts';
 import { ago, Card, Page, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
@@ -412,7 +412,7 @@ function Overview() {
   const checks = (checksQ.data ?? []).filter(c => mineIds.has(c.sessionId));
   const now = Date.now();
   const week = now - 7 * DAY;
-  const open = decisions.filter(d => d.status === 'open').sort((a, b) => a.createdAt - b.createdAt);
+  const open = decisions.filter(d => waitingNow(d)).sort((a, b) => a.createdAt - b.createdAt);
   const working = sessions.filter(s => s.status === 'working').length;
   const ended = (from: number, to: number) => sessions.filter(s => s.status !== 'working' && s.updatedAt >= from && s.updatedAt < to).length;
   const thisWeek = ended(week, now + 1);
