@@ -58,7 +58,7 @@ export function ShareButton({ collection, id, name }: { collection: string; id: 
         <Share2 size={14} /> Share
       </Button>
       {open && (
-        <div role="dialog" aria-label={`Share ${name}`} className="absolute right-0 top-full z-30 mt-1 w-[22rem] max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-border bg-background p-3 text-sm shadow-lg">
+        <div role="dialog" aria-label={`Share ${name}`} className="absolute right-0 top-full z-30 mt-1 w-[22rem] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none space-y-2 rounded-xl border border-border bg-background p-3 text-sm shadow-lg">
           <p className="font-medium">Share {name}</p>
           <p className="text-xs text-muted-foreground">
             Anyone you send this to can look at it and add their own copy. It carries the setup only: secrets are blanked, and its memory, history and
