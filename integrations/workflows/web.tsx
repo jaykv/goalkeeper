@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { RunGraph } from './graph.tsx';
+import { RunTimeline } from './timeline.tsx';
 import { needsInput } from './input.ts';
 import type { Condition, Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow, WorkflowAction } from './api.ts';
 import type { Composing } from './compose.ts';
@@ -416,6 +417,7 @@ function WorkflowPage() {
           )}
           <RunGraph steps={run?.workflow.steps ?? w.steps} run={run} />
           <Pipeline steps={run?.workflow.steps ?? w.steps} run={run} />
+          {run && <RunTimeline run={run} />}
         </div>
         <aside className="space-y-2">
           <h2 className="text-sm font-medium">Runs</h2>
