@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import type { Decision } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { generateVAPIDKeys, sendNotification } from 'web-push';
-import { DecisionHook } from '../needs-you/api.ts';
+import { DecisionHook, WakeHook } from '../needs-you/api.ts';
 import { StoreService } from '../store/api.ts';
 
 interface Keys {
@@ -81,12 +81,15 @@ const setup: ServerSetup = ctx => {
     return { sent: all.length };
   });
 
-  ctx.after(DecisionHook, decision => {
+  const tell = (decision: Decision) => {
     // Filed away by a rule before anyone was told: nothing to tell.
     if (decision.status !== 'open') return;
     if (decision.kind === 'read' && !reports) return;
     // Delivery must not hold up or fail the work that raised the decision.
     for (const subscriber of subscribers.all()) void push(subscriber, payload(decision));
-  });
+  };
+  ctx.after(DecisionHook, tell);
+  // Back from a snooze: tell them again, as if it had just arrived.
+  ctx.after(WakeHook, tell);
 };
 export default setup;

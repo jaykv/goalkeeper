@@ -315,6 +315,14 @@ describe('snooze', () => {
     expect(waitingNow(snoozed)).toBe(false);
     expect(waitingNow(snoozed, until_ + 1)).toBe(true);
     await expect(call('POST', `/decisions/${d.id}/snooze`, { until: Date.now() + 90 * 86_400_000 })).rejects.toThrow('at most a month');
+    // When the time comes it is back, and the notifiers hear of it again.
+    const heard: string[] = [];
+    (kernel as any).hooks.after('test', (await import('../integrations/needs-you/api.ts')).WakeHook, (x: Decision) => void heard.push(x.id));
+    expect(box.wakeDue(until_ - 1)).toEqual([]);
+    expect(box.wakeDue(until_).map(x => x.id)).toEqual([d.id]);
+    await until(async () => heard.length > 0);
+    expect(heard).toEqual([d.id]);
+    await call('POST', `/decisions/${d.id}/snooze`, { until: until_ });
     const woken = await call<Decision>('POST', `/decisions/${d.id}/snooze`, { until: 0 });
     expect(woken.snoozedUntil).toBeUndefined();
     await call('POST', `/decisions/${d.id}`, { resolution: 'ack' });

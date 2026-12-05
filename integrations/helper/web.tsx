@@ -69,8 +69,10 @@ function Helper() {
   const reset = useSend<void>(() => ['/helper/reset']);
   // Tells bars along the bottom right to leave the mascot its corner.
   useEffect(() => {
-    if (side === 'right') document.documentElement.style.setProperty('--corner-space', '4.5rem');
-    return () => void document.documentElement.style.removeProperty('--corner-space');
+    const root = document.documentElement.style;
+    if (side === 'right') root.setProperty('--corner-space', '4.5rem');
+    if (side !== 'hidden') root.setProperty('--corner-bottom', '5.5rem');
+    return () => void (root.removeProperty('--corner-space'), root.removeProperty('--corner-bottom'));
   }, [side]);
   if (side === 'hidden') return null;
   const corner = side === 'left' ? 'left-3' : 'right-3';

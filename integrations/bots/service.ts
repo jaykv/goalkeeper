@@ -1,7 +1,7 @@
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import { ChangeHook, WakeHook } from './api.ts';
 import { randomUUID } from 'node:crypto';
-import type { Bot, Check, Decision, Session } from '@goalkeeper/sdk';
+import { waitingNow, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Checks } from '../checks/api.ts';
 import type { Inbox } from '../needs-you/api.ts';
@@ -52,6 +52,8 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     return spanned.length ? spanned : [repos.get(bot.repoId)];
   };
   const open = (id: string) => inbox.list().filter(d => d.botId === id && d.status === 'open');
+  /** What the person sees as waiting: open and not snoozed. */
+  const waiting = (id: string) => open(id).filter(d => waitingNow(d));
   /** Bots whose plan is still being carried out. */
   const delegating = new Set<string>();
   const busy = (id: string) => delegating.has(id) || own(id).some(s => s.status === 'working');
@@ -304,8 +306,8 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     list: () =>
       bots.all().map(bot => ({
         ...bot,
-        status: busy(bot.id) ? 'Working' : open(bot.id).some(d => d.kind !== 'read') ? 'Needs you' : 'Idle',
-        needsYou: open(bot.id).length,
+        status: busy(bot.id) ? 'Working' : waiting(bot.id).some(d => d.kind !== 'read') ? 'Needs you' : 'Idle',
+        needsYou: waiting(bot.id).length,
       })),
     get,
     create: (input: NewBot) => bots.put({ ...input, id: randomUUID(), memory: [], createdAt: Date.now() }),

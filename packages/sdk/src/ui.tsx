@@ -12,7 +12,7 @@ export const Page = ({ title, actions, children }: { title: ReactNode; actions?:
       </h1>
       <div className="flex min-w-0 max-w-full items-center gap-2">{actions}</div>
     </header>
-    <div className="min-h-0 flex-1 overflow-auto p-4">{children}</div>
+    <div className="gk-page-body min-h-0 flex-1 overflow-auto p-4">{children}</div>
   </>
 );
 

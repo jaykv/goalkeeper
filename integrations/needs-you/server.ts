@@ -6,6 +6,8 @@ import { createInbox } from './service.ts';
 const setup: ServerSetup = ctx => {
   const inbox = createInbox(ctx.use(StoreService), ctx.hooks);
   ctx.provide(InboxService, inbox);
+  const timer = setInterval(() => inbox.wakeDue(), 60_000);
+  ctx.onDispose(() => clearInterval(timer));
   ctx.route('GET', '/decisions', () => inbox.list());
   ctx.route('POST', '/decisions/:id/snooze', ({ params, body }) => {
     if (typeof body?.until !== 'number') throw new HttpError(400, '"until" is required');

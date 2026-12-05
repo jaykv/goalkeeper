@@ -63,4 +63,8 @@ input:disabled {
   .gk-corner-aware {
     padding-right: var(--corner-space, 0.75rem);
   }
+  /* A page's last lines can scroll up clear of the helper instead of ending under it. */
+  .gk-page-body {
+    padding-bottom: var(--corner-bottom, 1rem);
+  }
 }

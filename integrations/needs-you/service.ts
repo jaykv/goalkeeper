@@ -3,7 +3,7 @@ import type { Decision } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Store } from '../store/api.ts';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
-import { DecisionHook, ResolveHook, type Inbox } from './api.ts';
+import { DecisionHook, ResolveHook, WakeHook, type Inbox } from './api.ts';
 
 export function createInbox(store: Store, hooks: Hooks): Inbox {
   const decisions = store.collection<Decision>('decisions');
@@ -52,6 +52,15 @@ export function createInbox(store: Store, hooks: Hooks): Inbox {
       if (!Number.isFinite(until) || until < 0 || until > Date.now() + 31 * 86_400_000) throw new HttpError(400, 'Snooze for at most a month');
       const { snoozedUntil: _, ...rest } = decision;
       return decisions.put(until > Date.now() ? { ...rest, snoozedUntil: Math.floor(until) } : rest);
+    },
+    wakeDue(now = Date.now()) {
+      const due = decisions.all().filter(d => d.status === 'open' && d.snoozedUntil && d.snoozedUntil <= now);
+      return due.map(d => {
+        const { snoozedUntil: _, ...rest } = d;
+        const back = decisions.put(rest);
+        void hooks.emit(WakeHook, back);
+        return back;
+      });
     },
     registerAction: (type, run) => void actions.set(type, run),
   };

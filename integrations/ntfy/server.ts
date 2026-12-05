@@ -1,7 +1,7 @@
 /** What needs you, on your phone: one ntfy message per decision. https://docs.ntfy.sh/publish/ */
 import type { Decision } from '@goalkeeper/sdk';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { DecisionHook } from '../needs-you/api.ts';
+import { DecisionHook, WakeHook } from '../needs-you/api.ts';
 
 /** The JSON ntfy takes; https://docs.ntfy.sh/publish/#publish-as-json */
 export function message(decision: Decision, topic: string, link?: string) {
@@ -23,7 +23,7 @@ const setup: ServerSetup = ctx => {
   const token = ctx.env('NTFY_TOKEN');
   const reports = ctx.env('NTFY_REPORTS') === 'true';
   const link = ctx.env('GOALKEEPER_PUBLIC_URL');
-  ctx.after(DecisionHook, decision => {
+  const tell = (decision: Decision) => {
     // Filed away by a rule before anyone was told: nothing to tell.
     if (decision.status !== 'open') return;
     if (decision.kind === 'read' && !reports) return;
@@ -36,6 +36,9 @@ const setup: ServerSetup = ctx => {
     })
       .then(r => r.ok || console.error(`ntfy answered ${r.status}`))
       .catch(error => console.error('ntfy:', error.message));
-  });
+  };
+  ctx.after(DecisionHook, tell);
+  // Back from a snooze: tell them again, as if it had just arrived.
+  ctx.after(WakeHook, tell);
 };
 export default setup;
