@@ -2,12 +2,14 @@ import type { Session } from '@goalkeeper/sdk';
 import { Button, Card, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
 import { useLayout } from '@goalkeeper/sdk/layout';
-import { X } from 'lucide-react';
+import { Compass, MousePointerClick, PencilLine, X } from 'lucide-react';
+import { Link } from 'react-router';
 import { useEffect, useState } from 'react';
 import { Chat } from '../sessions/Chat.tsx';
 import { Composer } from '../sessions/Composer.tsx';
+import { Driver } from './drive.tsx';
 import { Mascot } from './Mascot.tsx';
-import type { Proposal } from './server.ts';
+import type { Action, Proposal } from './server.ts';
 
 function ProposalCard({ proposal }: { proposal: Proposal }) {
   const answer = useSend<boolean>(apply => [`/helper/proposals/${proposal.id}`, 'POST', { apply }]);
@@ -47,10 +49,43 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
   );
 }
 
+const DID = { go: Compass, point: MousePointerClick, fill: PencilLine } as const;
+
+/** What Keeper did in the window, so the person can follow it and go back. */
+function Trail({ sessionId }: { sessionId: string }) {
+  const trail = useApi<Action[]>(`/helper/trail?session=${sessionId}`, { interval: 1500 });
+  if (!trail.data?.length) return null;
+  return (
+    <ul className="space-y-1 text-xs text-muted-foreground" aria-label="What Keeper did">
+      {trail.data.slice(-6).map(action => {
+        const Icon = DID[action.kind];
+        return (
+          <li key={action.seq} className="flex items-start gap-1.5">
+            <Icon size={13} className="mt-0.5 shrink-0 text-[#1f8a6c] dark:text-[#34c29a]" />
+            <span>
+              {action.kind === 'go' ? (
+                <>
+                  Took you to <Link className="underline" to={action.path!}>{action.path}</Link>
+                </>
+              ) : action.kind === 'point' ? (
+                `Showed you "${action.target}"`
+              ) : (
+                `Filled ${action.fields?.map(f => f.label).join(', ')}`
+              )}
+              {action.note && ` · ${action.note}`}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Proposals({ sessionId }: { sessionId: string }) {
   const proposals = useApi<Proposal[]>(`/helper/proposals?session=${sessionId}`, { interval: 1000 });
   return (
     <>
+      <Trail sessionId={sessionId} />
       {proposals.data?.map(p => (
         <ProposalCard key={p.id} proposal={p} />
       ))}
@@ -74,19 +109,27 @@ function Helper() {
     if (side !== 'hidden') root.setProperty('--corner-bottom', '5.5rem');
     return () => void (root.removeProperty('--corner-space'), root.removeProperty('--corner-bottom'));
   }, [side]);
-  if (side === 'hidden') return null;
+  const working = session.data?.status === 'working';
+  // Keeper keeps its hands in the window even when its corner is hidden.
+  if (side === 'hidden') return <Driver working={working} />;
   const corner = side === 'left' ? 'left-3' : 'right-3';
   const mood = waiting.data?.some(p => p.status === 'open') ? 'waiting' : session.data?.status === 'working' ? 'thinking' : 'idle';
 
   if (!open) {
     return (
-      <button className={`fixed bottom-3 z-40 ${corner} rounded-full drop-shadow-md`} onClick={() => setOpen(true)} aria-label="Ask Keeper" title="Ask Keeper" data-testid="helper-open">
+      <>
+      <Driver working={working} />
+      <button data-keeper className={`fixed bottom-3 z-40 ${corner} rounded-full drop-shadow-md`} onClick={() => setOpen(true)} aria-label="Ask Keeper" title="Ask Keeper" data-testid="helper-open">
         <Mascot mood={mood} />
       </button>
+      </>
     );
   }
   return (
+    <>
+    <Driver working={working} />
     <section
+      data-keeper
       aria-label="Keeper"
       className={`fixed bottom-3 z-40 ${corner} flex h-[min(36rem,calc(100%-1.5rem))] w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-xl`}
     >
@@ -107,8 +150,8 @@ function Helper() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3">
           <div className="space-y-2 text-sm text-muted-foreground">
-            <p>Hello. Ask me how something works, or to set it up for you. I show every change before it happens.</p>
-            {['What can you do here?', 'Make a calmer dark theme', 'Create a Bot that watches our tests', 'Schedule a weekly report on our tests'].map(idea => (
+            <p>Hello. Tell me where you want to go or what to set up, and I will take you there. I show every change before it happens.</p>
+            {['Show me what needs me', 'Build a workflow that runs our tests every night', 'Make a calmer dark theme', 'Where do I add a model key?'].map(idea => (
               <Button key={idea} size="sm" onClick={() => send.mutate(idea)}>
                 {idea}
               </Button>
@@ -118,6 +161,7 @@ function Helper() {
         </div>
       )}
     </section>
+    </>
   );
 }
 

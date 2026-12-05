@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Session } from '@goalkeeper/sdk';
 import type { RunRequest } from '../integrations/sessions/api.ts';
 import type { Universes } from '../packages/server/src/universes.ts';
-import { product, until, useTool } from './helpers.ts';
+import { gitRepo, product, until, useTool } from './helpers.ts';
 
 describe('the helper', () => {
   it('only proposes: nothing changes until you apply, and some things it may not ask for', async () => {
@@ -91,6 +91,70 @@ describe('the helper', () => {
     await expect(p.call('GET', '/screens/tally/broken')).rejects.toThrow('cannot show: x: there is no component "Script"');
     await expect(p.call('GET', '/screens/tally/missing')).rejects.toThrow('No such screen');
 
+    await p.kernel.stop();
+  });
+
+  it('drives the open window: knows the page, takes you places, points and fills, never types a secret', async () => {
+    const replies: { text: string; failed: boolean }[] = [];
+    let where = '';
+    const p = await product(async ({ tools }: RunRequest) => {
+      where = (await useTool(tools.app!, 'app_where', {})).text;
+      replies.push(await useTool(tools.app!, 'app_go', { path: '/workflows', note: 'Your workflows' }));
+      replies.push(await useTool(tools.app!, 'app_go', { path: 'https://example.com' }));
+      replies.push(await useTool(tools.app!, 'app_point', { target: 'New workflow', note: 'Start here' }));
+      replies.push(await useTool(tools.app!, 'app_fill', { fields: [{ label: 'Name', value: 'Nightly tests' }] }));
+      replies.push(await useTool(tools.app!, 'app_fill', { fields: [{ label: 'API key', value: 'sk-123' }] }));
+    });
+    // A window says what it shows, then answers whatever Keeper leaves for it.
+    await p.call('POST', '/helper/view', { path: '/overview', title: 'Overview', outline: ['heading: Overview', 'button: Show more'], pages: [{ to: '/workflows', label: 'Workflows' }] });
+    const { seq: from } = await p.call('GET', '/helper/actions');
+    let open = true;
+    const window = (async () => {
+      let after = from;
+      while (open) {
+        const { actions } = await p.call('GET', `/helper/actions?after=${after}`);
+        for (const a of actions) {
+          after = a.seq;
+          await p.call('POST', `/helper/actions/${a.seq}`, { result: a.kind === 'go' ? `On ${a.path}` : a.kind === 'point' ? `Showing ${a.target}` : 'Filled Name' });
+        }
+        await new Promise(r => setTimeout(r, 50));
+      }
+    })();
+    const session = await p.call<Session>('POST', '/helper/messages', { text: 'take me to workflows and start one' });
+    await until(async () => (await p.call<Session>('GET', `/sessions/${session.id}`)).status !== 'working');
+    open = false;
+    await window;
+
+    expect(JSON.parse(where)).toMatchObject({ path: '/overview', title: 'Overview', outline: ['heading: Overview', 'button: Show more'] });
+    expect(replies.map(r => r.failed)).toEqual([false, true, false, false, true]);
+    expect(replies[0]!.text).toBe('On /workflows');
+    expect(replies[2]!.text).toBe('Showing New workflow');
+    expect(replies[4]!.text).toContain('Never type a password');
+    const trail = await p.call('GET', `/helper/trail?session=${session.id}`);
+    expect(trail.map((a: { kind: string }) => a.kind)).toEqual(['go', 'point', 'fill']);
+    await p.kernel.stop();
+  });
+
+  it('builds a workflow from conversation and takes you to it once applied', async () => {
+    const repo = gitRepo();
+    let repoId = '';
+    const p = await product(async ({ tools }: RunRequest) => {
+      await useTool(tools.app!, 'app_propose', {
+        summary: 'A nightly test run',
+        changes: [{ kind: 'call', method: 'POST', path: '/workflows', why: 'asked', body: { name: 'Nightly tests', repoId, trigger: { kind: 'schedule', everyMinutes: 1440 }, steps: [{ id: 'test', kind: 'check', title: 'Tests pass', command: 'true', onFail: 'stop' }] } }],
+      });
+    });
+    repoId = (await p.call('POST', '/repos', { path: repo })).id;
+    const session = await p.call<Session>('POST', '/helper/messages', { text: 'run our tests every night' });
+    await until(async () => (await p.call<Session>('GET', `/sessions/${session.id}`)).status !== 'working');
+    const { seq } = await p.call('GET', '/helper/actions');
+    const [proposal] = await p.call('GET', `/helper/proposals?session=${session.id}`);
+    const applied = await p.call('POST', `/helper/proposals/${proposal.id}`, { apply: true });
+    const [workflow] = await p.call('GET', '/workflows');
+    expect(workflow.name).toBe('Nightly tests');
+    expect(applied.opens).toBe(`/workflows/${workflow.id}`);
+    const { actions } = await p.call('GET', `/helper/actions?after=${seq}`);
+    expect(actions).toEqual([expect.objectContaining({ kind: 'go', path: `/workflows/${workflow.id}` })]);
     await p.kernel.stop();
   });
 });

@@ -45,6 +45,24 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         ],
       })}\n\`\`\``,
     });
+  } else if (session.mode === 'helper' && tools.app) {
+    // Keeper drives the window: takes you to the page, draws what it found, and points at the next step.
+    await useTool(tools.app, 'app_go', { path: '/workflows', note: 'Your workflows' });
+    if (tools.ui) {
+      const el = (type: string, props: object, children: string[] = []) => ({ type, props, children });
+      await useTool(tools.ui, 'ui_show', {
+        panel: 'plan',
+        spec: {
+          root: 'card',
+          elements: {
+            card: el('Card', { title: 'Nightly tests' }, ['steps']),
+            steps: el('Checklist', { items: [{ text: 'Every night at 2:00', done: true }, { text: 'Run pnpm test', done: true }, { text: 'Tell you only when it fails', done: false }] }),
+          },
+        },
+      });
+    }
+    await useTool(tools.app, 'app_point', { target: 'New workflow', note: 'Or start one yourself here' });
+    emit({ type: 'text', text: 'Here are your workflows. I drafted a nightly test run beside us; say the word and I will propose it.' });
   } else if (prompt.startsWith('Try the')) {
     // Two ways side by side; the bigger score wins.
     writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');

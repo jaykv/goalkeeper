@@ -168,11 +168,14 @@ needed instead. Not carried: anything signed in outside goalkeeper, such as the 
 
 ## Keeper, the helper
 
-The mascot in the corner. Ask it how something works or to set it up; it reads the app and proposes
-changes, and nothing happens until you press **Apply**. It cannot ask to enter credentials, approve
-or merge work, or bring in a universe. It can draft a new integration, with screens of its own drawn from
-Generative UI's components (listed under Screens beside the rail), which arrives switched off for you
-to read. Not yet tried with a real model.
+The mascot in the corner, on by default. Tell it where you want to go or what to set up: it reads the
+app and the page you are on, takes you to pages itself, points at buttons and fields with a ring and a
+note, types into forms for you to check and save, and draws live panels (Generative UI) in its chat.
+It never presses a button for you: changes are proposals, and nothing happens until you press
+**Apply**; something it made with a page of its own (a workflow, a Bot) opens once applied. It cannot
+type a password or key, ask to enter credentials, approve or merge work, or bring in a universe. It can
+draft a new integration, with screens of its own drawn from Generative UI's components (listed under
+Screens beside the rail), which arrives switched off for you to read. Not yet tried with a real model.
 
 ## Themes and layouts
 

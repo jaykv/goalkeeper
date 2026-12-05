@@ -1,1 +1,1 @@
-{ "id": "helper", "name": "Helper", "description": "Ask for anything about the app, from a corner of every page. It proposes changes; you apply them.", "extra": true, "category": "Make it yours", "requires": ["store", "sessions", "repos"] }
+{ "id": "helper", "name": "Helper", "description": "Keeper, in a corner of every page: takes you where you want to go, points things out, fills forms and draws live panels as it talks. Changes wait for you to apply them.", "category": "Make it yours", "requires": ["store", "sessions", "repos", "generative-ui"] }
