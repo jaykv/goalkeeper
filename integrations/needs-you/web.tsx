@@ -2,7 +2,7 @@ import { waitingNow, type Decision, type Session } from '@goalkeeper/sdk';
 import { ago, Card, Page } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { AlarmClock, BookOpen, CircleCheck, GitMerge, Inbox, ListChecks, PartyPopper } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { DecisionCard } from './DecisionStack.tsx';
 
@@ -23,6 +23,9 @@ const KIND = {
 } as const;
 
 // What blocks work comes first, oldest first; reports wait behind.
+/** Past this many, the queue is grouped by the Bot or workflow that raised each item. */
+const GROUP_FROM = 6;
+
 const byUrgency = (a: Decision, b: Decision) => Number(a.kind === 'read') - Number(b.kind === 'read') || a.createdAt - b.createdAt;
 
 function NeedsYou() {
@@ -33,7 +36,12 @@ function NeedsYou() {
   const raisedBy = (d: Decision) =>
     bots.data?.find(b => b.id === d.botId)?.name ??
     runs.data?.find(r => Object.values(r.steps).some(s => s.decisionId === d.id) || (d.sessionId && r.sessionIds.includes(d.sessionId)))?.workflow.name;
-  const open = (decisions.data ?? []).filter(d => waitingNow(d)).sort(byUrgency);
+  const urgent = (decisions.data ?? []).filter(d => waitingNow(d)).sort(byUrgency);
+  // A long queue reads better by where it came from: groups in the order of their most urgent item.
+  const grouped = urgent.length > GROUP_FROM;
+  const source = (d: Decision) => raisedBy(d) ?? 'Your sessions';
+  const groupOrder = [...new Set(urgent.map(source))];
+  const open = grouped ? [...urgent].sort((a, b) => groupOrder.indexOf(source(a)) - groupOrder.indexOf(source(b))) : urgent;
   const snoozed = (decisions.data ?? []).filter(d => d.status === 'open' && !waitingNow(d)).sort((a, b) => a.snoozedUntil! - b.snoozedUntil!);
   const wake = useSend<string>(id => [`/decisions/${id}/snooze`, 'POST', { until: 0 }]);
   const decided = (decisions.data ?? [])
@@ -93,7 +101,7 @@ function NeedsYou() {
             )}
             <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
               <p className="flex-1">
-                Waiting, most urgent first <span className="hidden xl:inline">· j and k to move, s to snooze, o to open</span>
+                {grouped ? 'Waiting, by where it came from' : 'Waiting, most urgent first'} <span className="hidden xl:inline">· j and k to move, s to snooze, o to open</span>
               </p>
               {reports.length > 1 && (
                 <button className="shrink-0 underline underline-offset-2 hover:text-foreground disabled:opacity-50" disabled={clearing} onClick={readAll} data-testid="read-all">
@@ -104,9 +112,16 @@ function NeedsYou() {
             {open.map((d, i) => {
               const { Icon, label } = KIND[d.kind];
               const bot = raisedBy(d);
+              const heading = grouped && (i === 0 || source(open[i - 1]!) !== source(d));
               return (
+                <Fragment key={d.id}>
+                {heading && (
+                  <p className="flex items-center gap-2 px-2 pb-0.5 pt-3 text-xs font-medium">
+                    {source(d)}
+                    <span className="font-normal text-muted-foreground">{open.filter(x => source(x) === source(d)).length}</span>
+                  </p>
+                )}
                 <button
-                  key={d.id}
                   onClick={() => setChosen(d.id)}
                   aria-current={i === at}
                   className={`flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors ${i === at ? 'bg-muted' : 'hover:bg-card'}`}
@@ -116,10 +131,11 @@ function NeedsYou() {
                     <span className="block truncate text-sm">{d.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {label}
-                      {bot && ` · ${bot}`} · {ago(d.createdAt)}
+                      {bot && !grouped && ` · ${bot}`} · {ago(d.createdAt)}
                     </span>
                   </span>
                 </button>
+                </Fragment>
               );
             })}
           </nav>
