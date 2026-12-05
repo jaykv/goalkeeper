@@ -1,6 +1,6 @@
 /** Ctrl/⌘+K: everywhere the app can go, every Bot and session, and a few switches, by typing. */
 import { waitingNow, type Decision, type Session } from '@goalkeeper/sdk';
-import { defineWebIntegration, useApi, useSlots } from '@goalkeeper/sdk/web';
+import { defineWebIntegration, runCommand, useApi, useCommands, type Command } from '@goalkeeper/sdk/web';
 import {
   CommandDialog,
   CommandEmpty,
@@ -11,7 +11,7 @@ import {
   CommandShortcut,
 } from '@mastra/playground-ui/components/Command';
 import { useTheme } from '@mastra/playground-ui/components/ThemeProvider';
-import { Bot, CircleCheck, Inbox, LoaderCircle, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, Settings } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -26,7 +26,7 @@ const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
 
 function Palette() {
   const [open, setOpen] = useState(false);
-  const { rail, settings } = useSlots();
+  const commands = useCommands();
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
   // Read only while open, so a closed palette costs nothing.
@@ -46,6 +46,12 @@ function Palette() {
     window.addEventListener('goalkeeper:palette', onAsk);
     return () => (window.removeEventListener('keydown', onKey), window.removeEventListener('goalkeeper:palette', onAsk));
   }, []);
+  // theme.toggle may be run from anywhere (Keeper, a key); the theme lives here.
+  useEffect(() => {
+    const flip = () => setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    window.addEventListener('goalkeeper:theme-toggle', flip);
+    return () => window.removeEventListener('goalkeeper:theme-toggle', flip);
+  }, [setTheme]);
 
   const go = (to: string) => () => (setOpen(false), navigate(to));
   const item = (key: string, label: string, icon: ReactNode, run: () => void, hint?: string, keywords: string[] = []) => (
@@ -67,22 +73,20 @@ function Palette() {
             {open_.slice(0, 5).map(d => item(`decision-${d.id}`, d.title, <Inbox size={14} />, go('/needs-you'), 'decide'))}
           </CommandGroup>
         )}
-        <CommandGroup heading="Go to">
-          {rail.map(r => item(`rail-${r.id}`, r.label, <r.icon size={14} />, go(r.to)))}
-          {settings.map(s => item(`settings-${s.id}`, `Settings: ${s.label}`, <Settings size={14} />, go(`/settings/${s.id}`)))}
-        </CommandGroup>
-        <CommandGroup heading="Do">
-          {item('new-session', 'Start a session', <Plus size={14} />, go('/'), undefined, ['ask', 'task', 'new'])}
-          {item('new-bot', 'Create a Bot', <Plus size={14} />, go('/bots/new'), undefined, ['new', 'goal'])}
-          {item(
-            'theme',
-            resolvedTheme === 'dark' ? 'Switch to light' : 'Switch to dark',
-            resolvedTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />,
-            () => (setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'), setOpen(false)),
-            undefined,
-            ['theme', 'mode', 'appearance'],
-          )}
-        </CommandGroup>
+        {groups(commands).map(([heading, list]) => (
+          <CommandGroup key={heading} heading={heading}>
+            {list.map(c =>
+              item(
+                c.id,
+                c.id === 'theme.toggle' ? (resolvedTheme === 'dark' ? 'Switch to light' : 'Switch to dark') : c.label,
+                c.id.startsWith('settings.') ? <Settings size={14} /> : <ChevronRight size={14} />,
+                () => (setOpen(false), void runCommand(c, { navigate })),
+                heading === 'Go to' ? undefined : c.id,
+                c.keywords,
+              ),
+            )}
+          </CommandGroup>
+        ))}
         {(bots.data?.length ?? 0) > 0 && (
           <CommandGroup heading="Bots">
             {bots.data!.map(b => item(`bot-${b.id}`, b.name, <Bot size={14} />, go(`/bots/${b.id}`), b.goal))}
@@ -106,6 +110,13 @@ function Palette() {
   );
 }
 
+/** Go to first, then Do, then the rest by heading. */
+function groups(commands: Command[]): [string, Command[]][] {
+  const by = new Map<string, Command[]>([['Go to', []], ['Do', []]]);
+  for (const c of commands) by.set(c.group ?? 'Do', [...(by.get(c.group ?? 'Do') ?? []), c]);
+  return [...by].filter(([, list]) => list.length);
+}
+
 /** In the list column: shows the shortcut, and opens the palette for those who click. */
 function Opener() {
   return (
@@ -121,6 +132,12 @@ function Opener() {
 }
 
 export default defineWebIntegration({
+  commands: [
+    { id: 'palette.open', label: 'Go anywhere', keywords: ['search', 'find'], agent: false, run: () => void window.dispatchEvent(new Event('goalkeeper:palette')) },
+    { id: 'theme.toggle', label: 'Switch light or dark', keywords: ['theme', 'mode', 'appearance', 'dark', 'light'], run: () => void window.dispatchEvent(new Event('goalkeeper:theme-toggle')) },
+    { id: 'session.new', label: 'Start a session', keywords: ['ask', 'task', 'new'], to: '/' },
+    { id: 'bot.new', label: 'Create a Bot', keywords: ['new', 'goal'], to: '/bots/new' },
+  ],
   overlays: [{ id: 'command-palette', Component: Palette }],
   panel: [{ id: 'command-palette', order: 0.5, Component: Opener }],
 });

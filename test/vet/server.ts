@@ -87,8 +87,15 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         },
       });
     }
+    const answer = await useTool(tools.app, 'app_ask', {
+      title: 'Two things before I draft it',
+      fields: [
+        { id: 'when', label: 'When should it run?', kind: 'choice', options: ['Every night', 'Every hour', 'On every merge'] },
+        { id: 'tell', label: 'Tell you when it passes too?', kind: 'yes-no' },
+      ],
+    });
     await useTool(tools.app, 'app_point', { target: 'New workflow', note: 'Or start one yourself here' });
-    emit({ type: 'text', text: 'Here are your workflows. I drafted a nightly test run beside us; say the word and I will propose it.' });
+    emit({ type: 'text', text: answer.text.includes('answered') ? 'Got it. Here are your workflows; the draft is beside us, and I will propose it when you say.' : 'Here are your workflows.' });
   } else if (prompt.startsWith('Try the')) {
     // Two ways side by side; the bigger score wins.
     writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');

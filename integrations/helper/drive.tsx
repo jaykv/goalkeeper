@@ -2,7 +2,7 @@
  * Keeper's hands in the window: it says what the person sees, and does what Keeper asks there
  * (go to a page, point at something, type into a form). It never presses a button for the person.
  */
-import { api, useApi, useSlots } from '@goalkeeper/sdk/web';
+import { api, runCommand, useApi, useCommands, useSlots } from '@goalkeeper/sdk/web';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { Action } from './server.ts';
@@ -124,6 +124,8 @@ export function Driver({ working }: { working: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { rail, settings } = useSlots();
+  const commands = useCommands();
+  const mine = commands.filter(c => c.agent !== false);
   const [spot, setSpot] = useState<Spot>();
   // The last action this window has seen; until it has asked once, it starts from now.
   const [after, setAfter] = useState<number>();
@@ -139,11 +141,12 @@ export function Driver({ working }: { working: boolean }) {
         title: document.querySelector('main h1, h1')?.textContent?.trim() || document.title,
         outline: outline(),
         pages: [...rail.map(r => ({ to: r.to, label: r.label })), ...settings.map(s => ({ to: `/settings/${s.id}`, label: `Settings: ${s.label}` }))],
+        commands: mine.filter(c => !c.id.startsWith('go.') && !c.id.startsWith('settings.')).map(c => ({ id: c.id, label: c.label })),
       }).catch(() => {});
     const timer = setTimeout(report, 600);
     const again = setInterval(report, 15_000);
     return () => (clearTimeout(timer), clearInterval(again));
-  }, [path, rail, settings]);
+  }, [path, rail, settings, mine.length]);
 
   const polled = useApi<{ seq: number; actions: Action[] }>(`/helper/actions${after === undefined ? '' : `?after=${after}`}`, { interval: working ? 700 : 3000 });
 
@@ -179,6 +182,13 @@ export function Driver({ working }: { working: boolean }) {
       navigate(action.path!);
       await settle();
       return `The person is now on ${action.path}. On it: ${outline().slice(0, 40).join('; ') || 'nothing yet'}`;
+    }
+    if (action.kind === 'run') {
+      const command = mine.find(c => c.id === action.command);
+      if (!command) return `There is no command ${action.command} in this window.`;
+      await runCommand(command, { navigate });
+      await settle();
+      return `Ran ${command.label}. The person is on ${window.location.pathname}.`;
     }
     await settle();
     if (action.kind === 'point') {

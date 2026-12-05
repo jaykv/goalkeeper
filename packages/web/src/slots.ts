@@ -1,4 +1,4 @@
-import type { WebIntegration } from '@goalkeeper/sdk/web';
+import { COMMAND_ID, type WebIntegration } from '@goalkeeper/sdk/web';
 import { createElement, type ComponentType } from 'react';
 import { Boundary } from './Boundary.tsx';
 
@@ -24,5 +24,7 @@ export function collect(active: string[], integrations: Record<string, WebIntegr
     composerModes: list.flatMap(p => p.composerModes ?? []),
     composerActions: guarded(list.flatMap(p => p.composerActions ?? [])),
     settings: guarded(sorted(list.flatMap(p => p.settings ?? []))),
+    // One id, one command: the first integration to name it keeps it.
+    commands: list.flatMap(p => p.commands ?? []).filter((c, i, all) => COMMAND_ID.test(c.id) && all.findIndex(o => o.id === c.id) === i),
   };
 }

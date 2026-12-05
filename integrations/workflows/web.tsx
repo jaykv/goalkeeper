@@ -946,6 +946,7 @@ function Builder() {
 
 export default defineWebIntegration({
   rail: [{ id: 'workflows', label: 'Workflows', icon: WorkflowIcon, to: '/workflows', order: 2.5 }],
+  commands: [{ id: 'workflow.new', label: 'Build a workflow', keywords: ['new', 'automate', 'steps'], to: '/workflows/new' }],
   routes: [
     { path: '/workflows', element: <Workflows /> },
     { path: '/workflows/new', element: <Builder /> },

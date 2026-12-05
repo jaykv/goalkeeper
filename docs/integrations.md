@@ -165,7 +165,14 @@ Keeper, or brought in with a universe, add their own screens with no rebuild.
 
 ## Interface slots
 
-`rail`, `routes`, `panel`, `sessionTabs`, `sessionActions`, `composerActions`, `composerModes`, `settings`.
+`rail`, `routes`, `panel`, `sessionTabs`, `sessionActions`, `composerActions`, `composerModes`, `settings`,
+`chatBlocks`, `overlays`, `commands`.
+
+`commands` are one-step actions named `<area>.<verb>` (`workflow.new`, `theme.toggle`), with `to` (a page)
+or `run(ctx)`. The palette lists them and Keeper can run them in your window, so a command only moves you
+or changes how the app looks; anything that changes data stays a page with its own Save or a proposal.
+`agent: false` keeps one from Keeper. Every rail page is also `go.<id>`, and every Settings section
+`settings.<id>` (`useCommands()`, `runCommand()`).
 See `packages/sdk/src/web.tsx`. An integration that throws shows an error in its own slot only.
 
 ## Extending other integrations

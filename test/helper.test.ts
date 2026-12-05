@@ -157,4 +157,58 @@ describe('the helper', () => {
     expect(actions).toEqual([expect.objectContaining({ kind: 'go', path: `/workflows/${workflow.id}` })]);
     await p.kernel.stop();
   });
+
+  it('runs the window\'s commands and asks with a form whose answer comes straight back', async () => {
+    const replies: { text: string; failed: boolean }[] = [];
+    const p = await product(async ({ tools, prompt }: RunRequest) => {
+      if (!prompt.includes('night')) return;
+      replies.push(await useTool(tools.app!, 'app_run', { command: 'theme.toggle' }));
+      replies.push(await useTool(tools.app!, 'app_run', { command: 'repo.delete' }));
+      replies.push(await useTool(tools.app!, 'app_ask', { title: 'Your API key?', fields: [{ label: 'API key' }] }));
+      replies.push(await useTool(tools.app!, 'app_ask', { title: 'When?', fields: [{ id: 'when', label: 'When should it run?', kind: 'choice', options: ['Every night', 'Every hour'] }, { id: 'tell', label: 'Tell you when it passes?', kind: 'yes-no' }] }));
+    });
+    await p.call('POST', '/helper/view', { path: '/', title: 'Home', outline: [], pages: [], commands: [{ id: 'theme.toggle', label: 'Switch light or dark' }] });
+    const { seq: from } = await p.call('GET', '/helper/actions');
+    let open = true;
+    const window = (async () => {
+      let after = from;
+      while (open) {
+        const { actions } = await p.call('GET', `/helper/actions?after=${after}`);
+        for (const a of actions) {
+          after = a.seq;
+          await p.call('POST', `/helper/actions/${a.seq}`, { result: `Ran ${a.command}` });
+        }
+        await new Promise(r => setTimeout(r, 50));
+      }
+    })();
+    const session = await p.call<Session>('POST', '/helper/messages', { text: 'test every night' });
+    const question = await until(async () => (await p.call('GET', `/helper/questions?session=${session.id}`)).find((q: { status: string }) => q.status === 'open'));
+    expect(question.fields).toEqual([
+      { id: 'when', label: 'When should it run?', kind: 'choice', options: ['Every night', 'Every hour'] },
+      { id: 'tell', label: 'Tell you when it passes?', kind: 'yes-no' },
+    ]);
+    await p.call('POST', `/helper/questions/${question.id}`, { answers: { when: 'Every night', tell: 'No' } });
+    await until(async () => (await p.call<Session>('GET', `/sessions/${session.id}`)).status !== 'working');
+    open = false;
+    await window;
+    expect(replies.map(r => r.failed)).toEqual([false, true, true, false]);
+    expect(replies[0]!.text).toBe('Ran theme.toggle');
+    expect(replies[3]!.text).toBe('The person answered "When?": {"when":"Every night","tell":"No"}');
+    await expect(p.call('POST', `/helper/questions/${question.id}`, { answers: {} })).rejects.toThrow('Already answered');
+    await p.kernel.stop();
+  });
+
+  it('stops waiting when the person writes instead of answering', async () => {
+    let reply = '';
+    const p = await product(async ({ tools, prompt }: RunRequest) => {
+      if (prompt.includes('ask me')) reply = (await useTool(tools.app!, 'app_ask', { title: 'Which?', fields: [{ id: 'a', label: 'Pick', kind: 'yes-no' }] })).text;
+    });
+    const session = await p.call<Session>('POST', '/helper/messages', { text: 'ask me' });
+    await until(async () => (await p.call('GET', `/helper/questions?session=${session.id}`)).length > 0);
+    await p.call('POST', '/helper/messages', { text: 'never mind, just do it' });
+    await until(async () => reply);
+    expect(reply).toBe('The person wrote instead of answering; read their message.');
+    expect((await p.call('GET', `/helper/questions?session=${session.id}`))[0].status).toBe('superseded');
+    await p.kernel.stop();
+  });
 });

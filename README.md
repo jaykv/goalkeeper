@@ -170,7 +170,9 @@ needed instead. Not carried: anything signed in outside goalkeeper, such as the 
 
 The mascot in the corner, on by default. Tell it where you want to go or what to set up: it reads the
 app and the page you are on, takes you to pages itself, points at buttons and fields with a ring and a
-note, types into forms for you to check and save, and draws live panels (Generative UI) in its chat.
+note, types into forms for you to check and save, runs the same commands the palette lists, asks you
+short questions as a form in its chat (your answer goes straight back to it), and draws live panels
+(Generative UI) as it talks.
 It never presses a button for you: changes are proposals, and nothing happens until you press
 **Apply**; something it made with a page of its own (a workflow, a Bot) opens once applied. It cannot
 type a password or key, ask to enter credentials, approve or merge work, or bring in a universe. It can

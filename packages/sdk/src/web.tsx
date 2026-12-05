@@ -14,6 +14,32 @@ export interface RailItem {
   badge?: ComponentType;
 }
 
+/** What a command may use when it runs: the same in the palette, from a key, or when Keeper runs it. */
+export interface CommandContext {
+  navigate(to: string): void;
+}
+
+/**
+ * Something a person can do in one step, named `<area>.<verb>` (`workflow.new`, `theme.toggle`). The
+ * palette lists every command and Keeper can run them in your window, so a command only moves you or
+ * changes how the app looks: anything that changes your data stays a page with its own Save, or a
+ * proposal you apply.
+ */
+export interface Command {
+  id: string;
+  label: string;
+  /** A heading the palette puts it under. */
+  group?: string;
+  keywords?: string[];
+  /** A page to go to; or `run` for anything else. */
+  to?: string;
+  run?(ctx: CommandContext): void | Promise<void>;
+  /** `false` keeps it from Keeper, for a command that only makes sense by hand. */
+  agent?: boolean;
+}
+
+export const COMMAND_ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
+
 export interface WebIntegration {
   /** Icons in the narrow rail on the far left. */
   rail?: RailItem[];
@@ -34,6 +60,8 @@ export interface WebIntegration {
   composerModes?: { id: string; label: string }[];
   /** Sections of Settings; `group` puts it under a heading with others of the same group. */
   settings?: { id: string; label: string; order: number; group?: string; Component: ComponentType }[];
+  /** Things to do in one step, for the palette, keys and Keeper alike. */
+  commands?: Command[];
 }
 
 export const defineWebIntegration = (integration: WebIntegration) => integration;
@@ -45,6 +73,21 @@ export const useSlots = () => {
   if (!slots) throw new Error('Slots are only available inside the shell');
   return slots;
 };
+
+/** Every command: those declared, plus going to each rail page (`go.<id>`) and Settings section (`settings.<id>`). */
+export function useCommands(): Command[] {
+  const { rail, settings, commands } = useSlots();
+  return [
+    ...rail.map(r => ({ id: `go.${r.id}`, label: r.label, group: 'Go to', to: r.to })),
+    ...settings.map(s => ({ id: `settings.${s.id}`, label: `Settings: ${s.label}`, group: 'Go to', to: `/settings/${s.id}`, keywords: ['settings', s.group ?? ''] })),
+    ...commands,
+  ];
+}
+
+export async function runCommand(command: Command, ctx: CommandContext): Promise<void> {
+  if (command.to) ctx.navigate(command.to);
+  await command.run?.(ctx);
+}
 
 const PROJECT = 'goalkeeper.project';
 const watchers = new Set<() => void>();

@@ -19,7 +19,9 @@ export type Change =
 export interface Action {
   seq: number;
   sessionId: string;
-  kind: 'go' | 'point' | 'fill';
+  kind: 'go' | 'point' | 'fill' | 'run';
+  /** run: a command id, as the palette lists it. */
+  command?: string;
   /** go: the page. */
   path?: string;
   /** point: the visible words of what to show. */
@@ -39,6 +41,19 @@ export interface View {
   /** Headings, buttons, links and fields on screen, in order. */
   outline: string[];
   pages: { to: string; label: string }[];
+  /** What Keeper may run here, the same commands the palette shows. */
+  commands: { id: string; label: string }[];
+  at: number;
+}
+
+/** A short form Keeper puts in its chat, whose answers come back to it. */
+export interface Question {
+  id: string;
+  sessionId: string;
+  title: string;
+  fields: { id: string; label: string; kind: 'choice' | 'text' | 'yes-no'; options?: string[] }[];
+  status: 'open' | 'answered' | 'dismissed' | 'superseded';
+  answers?: Record<string, string>;
   at: number;
 }
 
@@ -59,7 +74,10 @@ const INSTRUCTIONS = `You are Keeper, the helper built into goalkeeper. The pers
 Be brief, warm and plain. Look before you answer: call app_help once, then app_read for what is there now.
 You drive the app beside the person. app_where says which page they are on and what is on it. When they
 want to go somewhere or see something, take them there with app_go rather than describing the way; show a
-button or field with app_point; type into a form with app_fill, which they check and save themselves.
+button or field with app_point; type into a form with app_fill, which they check and save themselves;
+run one of the window's commands (listed by app_where, the same as the palette) with app_run.
+When you need the person to choose or fill something in before you go on, ask with app_ask: a short form
+in the chat. Its answer comes back to you, at once or as their next message.
 When a table, chart, comparison or checklist says it better than sentences, draw it with ui_show and keep
 it current with ui_patch.
 To change anything, call app_propose with all the changes for one request together, then say what you proposed.
@@ -92,6 +110,21 @@ const TOOLS = [
     },
   },
   {
+    name: 'app_run',
+    description: 'Run a command in the person\'s window, by its id from app_where, for example theme.toggle or workflow.new.',
+    inputSchema: { type: 'object', properties: { command: { type: 'string' }, note: { type: 'string' } }, required: ['command'] },
+  },
+  {
+    name: 'app_ask',
+    description:
+      'Ask the person with a short form in the chat and wait for the answer. fields: [{id, label, kind: choice|text|yes-no, options? (for choice)}]. If they do not answer within a short while, end your turn: the answer arrives as their next message.',
+    inputSchema: {
+      type: 'object',
+      properties: { title: { type: 'string' }, fields: { type: 'array', items: { type: 'object' } } },
+      required: ['title', 'fields'],
+    },
+  },
+  {
     name: 'app_propose',
     description: 'Ask the person to apply changes. Each change: {kind: "call", method, path, body, why} or {kind: "integration", ...} or {kind: "new-integration", ...}.',
     inputSchema: { type: 'object', properties: { summary: { type: 'string' }, changes: { type: 'array', items: { type: 'object' } } }, required: ['summary', 'changes'] },
@@ -112,6 +145,8 @@ const setup: ServerSetup = ctx => {
   let view: View | undefined;
   let actions: Action[] = [];
   let seq = 0;
+  /** Questions Keeper stopped waiting on, whose answer goes to it as a message. */
+  const late = new Set<string>();
   const waiters = new Map<number, () => void>();
   sessions.addContext(session => (session.mode === 'helper' && view ? `The person is on ${view.title || view.path} (${view.path}).` : ''), 'Where the person is');
 
@@ -128,6 +163,25 @@ const setup: ServerSetup = ctx => {
     }
     return actions.find(a => a.seq === made.seq) ?? made;
   }
+  const questions = store.collection<Question>('helper-questions');
+  const answers = new Map<string, (question: Question) => void>();
+  const said = (q: Question) =>
+    q.status === 'dismissed' ? `The person dismissed "${q.title}" without answering. Do not choose for them.` : `The person answered "${q.title}": ${JSON.stringify(q.answers)}`;
+  /** Closes whatever was still open in a session, when the person writes instead of answering. */
+  const supersede = (sessionId: string) => {
+    const open = questions.all().filter(q => q.sessionId === sessionId && q.status === 'open');
+    for (const q of open) {
+      late.delete(q.id);
+      const closed = questions.put({ ...q, status: 'superseded' });
+      answers.get(q.id)?.(closed);
+    }
+    return open.length;
+  };
+  /** Sends as the person once Keeper's turn, if one is running, has ended. */
+  const sendWhenFree = async (sessionId: string, text: string) => {
+    if (sessions.list().find(s => s.id === sessionId)?.status === 'working') await sessions.settled(sessionId);
+    return sessions.send(sessionId, text, true);
+  };
   const answered = (a: Action, done: string) => a.result ?? `${done} The app is not open in a window right now, so nobody saw it.`;
 
   function checked(change: any): Proposal['changes'][number] {
@@ -189,6 +243,34 @@ const setup: ServerSetup = ctx => {
       const target = String(args.target ?? '').trim().slice(0, 120);
       if (!target) throw new Error('Say what to point at, in its visible words');
       return answered(await act(session, { kind: 'point', target, note: note(args.note) }), `Asked to point at "${target}".`);
+    }
+    if (tool === 'app_run') {
+      const command = String(args.command ?? '').trim();
+      if (!/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(command)) throw new Error('A command id, such as theme.toggle; app_where lists them');
+      if (view && !view.commands.some(c => c.id === command)) throw new Error(`There is no command "${command}" here. app_where lists them.`);
+      return answered(await act(session, { kind: 'run', command, note: note(args.note) }), `Asked the window to run ${command}.`);
+    }
+    if (tool === 'app_ask') {
+      const fields = (Array.isArray(args.fields) ? args.fields : []).slice(0, 8).map((f: any, i: number) => {
+        const kind = (['choice', 'text', 'yes-no'] as const).find(k => k === f?.kind) ?? 'text';
+        const options = kind === 'choice' && Array.isArray(f?.options) ? f.options.slice(0, 8).map((o: unknown) => String(o).slice(0, 80)) : undefined;
+        if (kind === 'choice' && !options?.length) throw new Error(`${f?.label ?? `field ${i + 1}`}: a choice needs options`);
+        return { id: String(f?.id || `q${i + 1}`).slice(0, 40), label: String(f?.label ?? '').slice(0, 200), kind, options };
+      });
+      if (!fields.length || fields.some((f: { label: string }) => !f.label)) throw new Error('fields: 1 to 8 of {id, label, kind}');
+      if (fields.some((f: { label: string }) => SECRET.test(f.label))) throw new Error('Never ask for a password, token or key here: the person enters those in Settings');
+      supersede(session.id);
+      const question = questions.put({ id: randomUUID().slice(0, 8), sessionId: session.id, title: String(args.title ?? '').slice(0, 200), fields, status: 'open', at: Date.now() });
+      const reply = await new Promise<Question | undefined>(resolve => {
+        const timer = setTimeout(() => resolve(undefined), ASK_MS);
+        answers.set(question.id, q => (clearTimeout(timer), resolve(q)));
+      });
+      answers.delete(question.id);
+      if (!reply) {
+        late.add(question.id);
+        return 'Shown to the person; no answer yet. End your turn: their answer arrives as their next message.';
+      }
+      return reply.status === 'superseded' ? 'The person wrote instead of answering; read their message.' : said(reply);
     }
     if (tool === 'app_fill') {
       const fields = Array.isArray(args.fields) ? args.fields.slice(0, 20).map((f: any) => ({ label: String(f?.label ?? '').slice(0, 120), value: String(f?.value ?? '').slice(0, 20_000) })) : [];
@@ -282,12 +364,30 @@ const setup: ServerSetup = ctx => {
     const text = requireString(body, 'text');
     const current = chat.get('current')?.sessionId;
     const existing = current ? sessions.list().find(s => s.id === current) : undefined;
-    if (existing && body.fresh !== true) return sessions.send(existing.id, text, true);
+    // Writing instead of answering Keeper's question closes it, and Keeper reads this instead.
+    if (existing && body.fresh !== true) return supersede(existing.id) ? sendWhenFree(existing.id, text) : sessions.send(existing.id, text, true);
     const session = sessions.create({ prompt: text, repoId: repos.scratch().id, mode: 'helper', title: 'Helper', hidden: true, person: true, runner: body.runner || undefined });
     chat.put({ id: 'current', sessionId: session.id });
     return session;
   });
   ctx.route('POST', '/helper/reset', () => chat.delete('current'));
+  ctx.route('GET', '/helper/questions', ({ query }) => questions.all().filter(q => q.sessionId === query.session));
+  ctx.route('POST', '/helper/questions/:id', ({ params, body }) => {
+    const question = questions.get(params.id!);
+    if (!question) throw new HttpError(404, 'No such question');
+    if (question.status !== 'open') throw new HttpError(409, 'Already answered');
+    const given = (body.answers ?? {}) as Record<string, unknown>;
+    const closed = questions.put({
+      ...question,
+      status: body.dismiss === true ? 'dismissed' : 'answered',
+      answers: body.dismiss === true ? undefined : Object.fromEntries(question.fields.map(f => [f.id, String(given[f.id] ?? '').slice(0, 4000)])),
+    });
+    const waiting = answers.get(closed.id);
+    if (waiting) waiting(closed);
+    // Keeper stopped waiting: the answer goes to it as the person's next message.
+    else if (late.delete(closed.id)) void sendWhenFree(closed.sessionId, said(closed)).catch(() => {});
+    return closed;
+  });
   ctx.route('POST', '/helper/view', ({ body }) => {
     const list = (value: unknown, max: number) => (Array.isArray(value) ? value.slice(0, max) : []);
     view = {
@@ -295,6 +395,7 @@ const setup: ServerSetup = ctx => {
       title: String(body.title ?? '').slice(0, 120),
       outline: list(body.outline, 120).map(String).map(s => s.slice(0, 120)),
       pages: list(body.pages, 80).map((p: any) => ({ to: String(p?.to ?? ''), label: String(p?.label ?? '').slice(0, 60) })).filter(p => p.to.startsWith('/')),
+      commands: list(body.commands, 120).map((c: any) => ({ id: String(c?.id ?? '').slice(0, 60), label: String(c?.label ?? '').slice(0, 60) })),
       at: Date.now(),
     };
     return { ok: true };
@@ -326,6 +427,8 @@ const setup: ServerSetup = ctx => {
 
 /** How long Keeper waits to hear that the window did what it asked. */
 const ACK_MS = 2500;
+/** How long app_ask holds the turn for an answer; the tool call itself gives up at 45 seconds. */
+const ASK_MS = 35_000;
 const PAGE = /^\/[A-Za-z0-9/_.~%?=&:-]*$/;
 const SECRET = /password|passphrase|secret|token|api.?key|private.?key/i;
 const note = (value: unknown) => (value === undefined ? undefined : String(value).slice(0, 300));
