@@ -2,6 +2,7 @@
   "id": "projects",
   "name": "Projects",
   "description": "The context you work in: a goal, one or more repositories, and the Bots on it.",
+  "extra": true,
   "category": "Work",
   "requires": [
     "store",

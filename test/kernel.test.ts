@@ -41,12 +41,30 @@ describe('integrations', () => {
     const kernel = new Kernel(await discoverIntegrations([join(root, 'integrations')]), tmp());
     await kernel.start();
     // Everything starts except what is off by default, which starts once you turn it on.
-    expect(kernel.list().filter(p => !p.active).map(p => p.id).sort()).toEqual(['browser-use', 'command-hooks', 'issue-triggers', 'jira', 'knowledge-vectors', 'linear', 'mcp-server', 'mcp-servers', 'ntfy', 'opentelemetry', 'runner-acp', 'second-opinion', 'slack', 'voice']);
-    for (const id of ['browser-use', 'issue-triggers', 'second-opinion', 'voice']) await kernel.setEnabled(id, true);
+    const extras = kernel.list().filter(p => p.extra).map(p => p.id);
+    expect(kernel.list().filter(p => !p.active && !p.extra).map(p => p.id).sort()).toEqual(['browser-use', 'issue-triggers', 'second-opinion', 'voice']);
+    for (const id of ['browser-use', 'issue-triggers', 'second-opinion', 'voice', ...extras]) await kernel.setEnabled(id, true);
     // What is left needs environment variables that are not set.
     expect(kernel.list().filter(p => !p.active && !p.missing.length)).toEqual([]);
     await expect(kernel.setEnabled('repos', false)).rejects.toThrow('essential');
     await expect(kernel.setEnabled('store', false)).rejects.toThrow('essential');
+    await kernel.stop();
+  });
+
+  it('start with only the essentials on, and turning one on turns on what it needs', async () => {
+    const kernel = new Kernel(await discoverIntegrations([join(root, 'integrations')]), tmp());
+    await kernel.start();
+    const on = () => kernel.list().filter(p => p.enabled).map(p => p.id);
+    expect(on()).toEqual(expect.arrayContaining(['sessions', 'needs-you', 'overview', 'bots', 'workflows', 'code-hosts', 'github', 'gitlab', 'onboarding', 'presets', 'themes']));
+    expect(on()).not.toContain('board');
+    expect(on()).not.toContain('knowledge');
+    // Dreams cannot run without Knowledge, so one click turns on both.
+    expect(kernel.list().find(p => p.id === 'dreams')!.turnsOn).toEqual(['knowledge']);
+    await kernel.setEnabled('dreams', true);
+    expect(kernel.list().filter(p => ['dreams', 'knowledge'].includes(p.id)).every(p => p.active)).toBe(true);
+    // A choice made here stands: turning Knowledge off stops Dreams too, and nothing turns it back on.
+    await kernel.setEnabled('knowledge', false);
+    expect(kernel.list().find(p => p.id === 'dreams')!.active).toBe(false);
     await kernel.stop();
   });
 

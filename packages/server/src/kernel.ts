@@ -234,7 +234,7 @@ export class Kernel {
   }
 
   private isEnabled(manifest: IntegrationManifest, choices = this.choices()): boolean {
-    return choices[manifest.id] ?? !manifest.defaultOff;
+    return choices[manifest.id] ?? !(manifest.defaultOff || manifest.extra);
   }
 
   async start(): Promise<void> {
@@ -275,6 +275,8 @@ export class Kernel {
       optional: manifest.optional ?? [],
       essential: manifest.essential ?? false,
       enabled: this.isEnabled(manifest, choices),
+      /** What turning it on also turns on. */
+      turnsOn: this.isEnabled(manifest, choices) ? [] : this.offRequirementsOf(manifest.id),
       active: this.active.has(manifest.id),
       env: (manifest.env ?? []).map(v => {
         const own = saved[manifest.id]?.[v.name];
@@ -303,10 +305,29 @@ export class Kernel {
     const blocked = !enabled && this.integrations.find(p => p.manifest.essential && stopped.has(p.manifest.id));
     if (blocked) throw new HttpError(409, `"${blocked.manifest.id}" needs "${id}"`);
     this.refuseIfHeld();
+    // Turning one on turns on what it cannot run without, so one click is enough.
+    const also = enabled ? this.offRequirementsOf(id) : [];
     await this.hooks.filter(IntegrationHook, { id, enabled });
     await this.stop();
-    writeFileSync(this.statePath, JSON.stringify({ ...this.choices(), [id]: enabled }));
+    writeFileSync(this.statePath, JSON.stringify({ ...this.choices(), ...Object.fromEntries(also.map(r => [r, true])), [id]: enabled }));
     await this.start();
+  }
+
+  /** What `id` needs, directly or through what it needs, that is switched off now. */
+  offRequirementsOf(id: string): string[] {
+    const choices = this.choices();
+    const found = new Set<string>();
+    const visit = (current: string) => {
+      const integration = this.integrations.find(p => p.manifest.id === current);
+      for (const r of integration?.manifest.requires ?? []) {
+        const required = this.integrations.find(p => p.manifest.id === r);
+        if (!required || found.has(r)) continue;
+        if (!this.isEnabled(required.manifest, choices)) found.add(r);
+        visit(r);
+      }
+    };
+    visit(id);
+    return [...found];
   }
 
   private dependentsOf(id: string): Set<string> {

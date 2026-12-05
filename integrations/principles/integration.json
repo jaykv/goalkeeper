@@ -2,6 +2,7 @@
   "id": "principles",
   "name": "Principles and rules",
   "description": "What your organization believes and is aiming for, given to every agent, with rules that are enforced rather than asked.",
+  "extra": true,
   "category": "Safety and governance",
   "requires": [
     "store",

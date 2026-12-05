@@ -2,6 +2,7 @@
   "id": "web-push",
   "name": "Browser notifications",
   "description": "Notifies this computer or phone's browser when something needs you, even with the tab closed. Turn it on per browser under Settings → Notifications.",
+  "extra": true,
   "category": "Connections",
   "requires": ["store", "needs-you"],
   "env": [

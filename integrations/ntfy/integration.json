@@ -2,6 +2,7 @@
   "id": "ntfy",
   "name": "Phone notifications (ntfy)",
   "description": "Pushes what needs you to your phone or desktop through ntfy, the open-source notification service you can host yourself. Tapping one opens Needs you.",
+  "extra": true,
   "category": "Connections",
   "requires": ["needs-you"],
   "env": [

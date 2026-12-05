@@ -17,7 +17,10 @@ Folders are discovered; there is no list to edit. Restart the server after addin
 ```
 
 Optional: `category` (its heading under Settings → Integrations, such as `"Code and review"`),
-`essential` (cannot be turned off), `defaultOff`, and `env`, its settings:
+`essential` (cannot be turned off), `defaultOff` (starts off because it widens what agents can do;
+bringing in a universe that turns it on asks first), `extra` (starts off only to keep a new setup
+simple; turning it on asks nothing, and also turns on anything off that it `requires`), and `env`,
+its settings:
 
 ```json
 "env": [{ "name": "HELLO_TOKEN", "description": "...", "required": true }]

@@ -1,1 +1,1 @@
-{ "id": "search", "name": "Search", "description": "Find sessions, bots and notes.", "category": "Knowledge", "requires": [] }
+{ "id": "search", "name": "Search", "description": "Find sessions, bots and notes.", "extra": true, "category": "Knowledge", "requires": [] }

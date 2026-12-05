@@ -2,6 +2,7 @@
   "id": "opentelemetry",
   "name": "OpenTelemetry",
   "description": "Sends a trace of each agent turn, with its tool steps and token use, to your collector over OTLP/HTTP.",
+  "extra": true,
   "category": "Connections",
   "requires": ["sessions"],
   "env": [

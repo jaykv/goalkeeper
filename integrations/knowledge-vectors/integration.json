@@ -2,6 +2,7 @@
   "id": "knowledge-vectors",
   "name": "Knowledge search by meaning",
   "description": "Finds notes by what they mean, not only the words they share with the question: \"ship to prod\" finds the note on deploys. Embeds notes through any OpenAI-compatible endpoint (OpenAI, Ollama, LM Studio) and keeps the index in process with Orama; nothing else to run.",
+  "extra": true,
   "category": "Knowledge",
   "requires": ["knowledge", "store"],
   "env": [

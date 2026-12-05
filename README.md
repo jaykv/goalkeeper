@@ -368,6 +368,12 @@ Each folder in `integrations/` is one integration. The kernel (`packages/server/
 the shell (`packages/web/src/Shell.tsx`) have no product features. Turn them on and off under
 Settings → Integrations; it applies at once and is refused while a session is working.
 
+A new setup starts with only the core on: sessions (with the progress, shell and code tabs), Needs
+you and its rules, Overview, Bots, checks, workflows, the code hosts, the first-run guide, presets,
+themes, the command palette, the helper, models and fallbacks, and the safeguards (secrets, redact,
+provenance, watchdog). Everything else is an `extra` and starts off; one click under Settings →
+Integrations turns it on, along with anything off that it needs. A choice you made before stays.
+
 | Integration | Adds |
 |---|---|
 | `projects` | The context switcher: a goal, several repositories, its Bots |

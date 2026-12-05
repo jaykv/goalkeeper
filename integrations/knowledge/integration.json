@@ -2,6 +2,7 @@
   "id": "knowledge",
   "name": "Knowledge and playbooks",
   "description": "Notes agents read or look up, !playbooks you call, and what agents keep asking that nobody wrote down.",
+  "extra": true,
   "category": "Knowledge",
   "requires": [
     "store",

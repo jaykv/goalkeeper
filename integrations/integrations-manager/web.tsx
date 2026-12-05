@@ -11,7 +11,10 @@ interface Info {
   category?: string;
   requires: string[];
   essential: boolean;
+  extra?: boolean;
   enabled: boolean;
+  /** What turning it on also turns on. */
+  turnsOn?: string[];
   active: boolean;
   hasServer: boolean;
   hasWeb: boolean;
@@ -77,7 +80,7 @@ const ORDER = ['Work', 'Code and review', 'Triggers and trackers', 'Agents and m
 type State = 'on' | 'off' | 'setup' | 'failed' | 'waiting';
 
 const stateOf = (p: Info): State =>
-  p.failed ? 'failed' : p.missing.length ? 'setup' : !p.enabled ? 'off' : p.active ? 'on' : 'waiting';
+  p.failed ? 'failed' : !p.enabled ? 'off' : p.missing.length ? 'setup' : p.active ? 'on' : 'waiting';
 
 const BADGE: Record<State, { label: string; className: string }> = {
   on: { label: 'On', className: 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-300' },
@@ -110,6 +113,7 @@ function Row({ p, open, setOpen, toggle }: { p: Info; open: boolean; setOpen: (o
             {p.requires.length > 0 && ` · needs ${p.requires.join(', ')}`}
             {state === 'waiting' && ' · waiting for something it needs'}
           </p>
+          {!p.enabled && !!p.turnsOn?.length && <p className="text-xs text-muted-foreground">Turning it on also turns on {p.turnsOn.join(', ')}.</p>}
           {p.hooks.length > 0 && <p className="text-xs text-muted-foreground">Hooks: {p.hooks.join(' · ')}</p>}
           {p.incidents.length > 0 && (
             <p className="text-xs text-amber-800 dark:text-amber-400">
@@ -156,7 +160,8 @@ function Integrations() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Everything here is an integration, including what ships with it. Turn on what your team uses; add your own in the integrations folder.
+        Everything here is an integration, including what ships with it. A new setup starts with only the essentials on, so it stays
+        simple; {count('off')} more are off until you want them. Turn on what your team uses; add your own in the integrations folder.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <input className={`${field} max-w-xs`} aria-label="Find an integration" placeholder="Find an integration" value={query} onChange={e => setQuery(e.target.value)} />

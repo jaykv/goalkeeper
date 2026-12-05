@@ -1,1 +1,1 @@
-{"id": "help", "name": "Help", "description": "Shortcuts and how this fits together.", "category": "Make it yours", "requires": []}
+{"id": "help", "name": "Help", "description": "Shortcuts and how this fits together.", "extra": true, "category": "Make it yours", "requires": []}

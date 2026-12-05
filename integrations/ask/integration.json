@@ -1,1 +1,1 @@
-{ "id": "ask", "name": "Ask", "description": "Questions about a codebase, without changing it.", "category": "Work", "requires": ["sessions"] }
+{ "id": "ask", "name": "Ask", "description": "Questions about a codebase, without changing it.", "extra": true, "category": "Work", "requires": ["sessions"] }

@@ -33,7 +33,7 @@ const { kernel, data } = await product(async ({ session, prompt, emit }) => {
   emit({ type: 'step', verb: 'Ran', target: 'npm test', output: '1 passed' });
   emit({ type: 'text', text: 'Done. 1 test passes.' });
   return { inputTokens: 1000, outputTokens: 200, costUsd: 0.01 };
-}, { universes: true, ...(process.env.GK_DATA && { data: process.env.GK_DATA }) });
+}, { universes: true, extras: false, ...(process.env.GK_DATA && { data: process.env.GK_DATA }) });
 
 const repo = gitRepo();
 console.log(`data ${data}\nrepo ${repo}`);

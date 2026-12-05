@@ -108,6 +108,11 @@ export interface IntegrationManifest {
   /** Starts switched off, because it widens what agents can do. */
   defaultOff?: boolean;
   /**
+   * Starts switched off so a new setup stays simple. Unlike `defaultOff`, nothing about it is risky:
+   * turning it on, or bringing in a universe that has it on, asks nothing more.
+   */
+  extra?: boolean;
+  /**
    * Pages it adds with no interface code: each is drawn from what its own route
    * `GET /<integration id>/screens/<screen id>` returns, a spec in Generative UI's components.
    */

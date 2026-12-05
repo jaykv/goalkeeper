@@ -2,6 +2,7 @@
   "id": "jira",
   "name": "Jira issues",
   "description": "Starts a session for each Jira Cloud issue given a label. Checked every five minutes.",
+  "extra": true,
   "category": "Triggers and trackers",
   "requires": ["store", "repos", "sessions"],
   "env": [

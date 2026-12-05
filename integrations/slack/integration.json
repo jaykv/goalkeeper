@@ -2,6 +2,7 @@
   "id": "slack",
   "name": "Slack notices",
   "description": "Posts to a Slack channel when something needs you.",
+  "extra": true,
   "category": "Connections",
   "requires": [
     "needs-you"

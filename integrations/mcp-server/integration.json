@@ -2,6 +2,7 @@
   "id": "mcp-server",
   "name": "MCP server",
   "description": "Lets other agents (Claude Code, ChatGPT and so on) start work here and check on it, at /in/mcp. They cannot approve, merge or push.",
+  "extra": true,
   "category": "Connections",
   "requires": ["repos", "sessions", "needs-you"],
   "env": [{ "name": "GOALKEEPER_MCP_TOKEN", "description": "A token of 24+ characters for MCP clients, different from your own", "required": true, "secret": true }]

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { ToolServer } from '../integrations/sessions/api.ts';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Usage } from '@goalkeeper/sdk';
@@ -28,7 +28,19 @@ export function gitRepo(): string {
 }
 
 /** The real integrations, with a scripted agent in place of the model runners. */
-export async function product(script: (request: RunRequest) => void | Usage | Promise<void | Usage>, { roots = [] as string[], universes = false, data = tmp() } = {}) {
+/** Turns on, in a data folder not yet used, every integration a new setup leaves off to stay simple. */
+export function extrasOn(data: string, integrations: LoadedIntegration[]) {
+  const choices = join(data, 'integration-choices.json');
+  if (existsSync(choices)) return;
+  mkdirSync(data, { recursive: true, mode: 0o700 });
+  writeFileSync(choices, JSON.stringify(Object.fromEntries(integrations.filter(i => i.manifest.extra).map(i => [i.manifest.id, true]))));
+}
+
+/**
+ * `extras: false` starts with only what a new setup has on; by default every extra is on too, so a test
+ * can reach any integration without turning it on first.
+ */
+export async function product(script: (request: RunRequest) => void | Usage | Promise<void | Usage>, { roots = [] as string[], universes = false, data = tmp(), extras = true } = {}) {
   const runner: AgentRunner = {
     id: 'scripted',
     label: 'Scripted',
@@ -47,6 +59,7 @@ export async function product(script: (request: RunRequest) => void | Usage | Pr
   };
   // No real runners: a test, or a flow clicking the default agent, must never start a paid model.
   const integrations = (await discoverIntegrations([join(root, 'integrations'), ...roots])).filter(i => !i.manifest.id.startsWith('runner-'));
+  if (extras) extrasOn(data, integrations);
   // With `universes`, the server's real front: several setups to switch between.
   const kernel = universes ? new Universes([...integrations, scripted], data) : new Kernel([...integrations, scripted], data);
   await kernel.start();
