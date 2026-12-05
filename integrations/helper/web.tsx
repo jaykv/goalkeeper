@@ -9,6 +9,7 @@ import { Chat } from '../sessions/Chat.tsx';
 import { Composer } from '../sessions/Composer.tsx';
 import { Driver } from './drive.tsx';
 import { Mascot } from './Mascot.tsx';
+import { Pins } from './Pins.tsx';
 import type { Action, Proposal, Question } from './server.ts';
 
 function ProposalCard({ proposal }: { proposal: Proposal }) {
@@ -241,6 +242,9 @@ function Helper() {
 }
 
 export default defineWebIntegration({
-  overlays: [{ id: 'helper', Component: Helper }],
+  overlays: [
+    { id: 'helper', Component: Helper },
+    { id: 'helper-pins', Component: Pins },
+  ],
   chatBlocks: [{ id: 'helper', Component: Proposals }],
 });

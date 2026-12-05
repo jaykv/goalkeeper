@@ -87,6 +87,7 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         },
       });
     }
+    await useTool(tools.app, 'app_pin', { panel: 'plan', title: 'Draft: nightly tests' });
     const answer = await useTool(tools.app, 'app_ask', {
       title: 'Two things before I draft it',
       fields: [

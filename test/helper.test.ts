@@ -211,4 +211,32 @@ describe('the helper', () => {
     expect((await p.call('GET', `/helper/questions?session=${session.id}`))[0].status).toBe('superseded');
     await p.kernel.stop();
   });
+
+  it('pins a live panel onto a page, where it follows the panel and goes when unpinned', async () => {
+    const replies: { text: string; failed: boolean }[] = [];
+    const p = await product(async ({ tools, prompt }: RunRequest) => {
+      const stat = (value: string) => ({ root: 's', elements: { s: { type: 'Stat', props: { label: 'Passing', value }, children: [] } } });
+      if (prompt.includes('pin')) {
+        replies.push(await useTool(tools.app!, 'app_pin', { panel: 'tests' }));
+        await useTool(tools.ui!, 'ui_show', { panel: 'tests', spec: stat('12') });
+        replies.push(await useTool(tools.app!, 'app_pin', { panel: 'tests', title: 'Tests' }));
+        replies.push(await useTool(tools.app!, 'app_pin', { panel: 'tests', page: 'https://x' }));
+        await useTool(tools.ui!, 'ui_patch', { panel: 'tests', patches: [{ op: 'replace', path: '/elements/s/props/value', value: '13' }] });
+      } else replies.push(await useTool(tools.app!, 'app_unpin', { panel: 'tests' }));
+    });
+    await p.call('POST', '/helper/view', { path: '/overview', title: 'Overview', outline: [], pages: [], commands: [] });
+    const session = await p.call<Session>('POST', '/helper/messages', { text: 'pin our tests here' });
+    await until(async () => (await p.call<Session>('GET', `/sessions/${session.id}`)).status !== 'working');
+    expect(replies.map(r => r.failed)).toEqual([true, false, true]);
+    expect(replies[1]!.text).toBe('Pinned "tests" on /overview.');
+    expect(await p.call('GET', '/helper/pins?page=/bots')).toEqual([]);
+    const [pin] = await p.call('GET', '/helper/pins?page=/overview');
+    expect(pin).toMatchObject({ title: 'Tests', page: '/overview' });
+    expect(pin.spec.elements.s.props.value).toBe('13');
+    await p.call('POST', '/helper/messages', { text: 'take it off' });
+    await until(async () => (await p.call<Session>('GET', `/sessions/${session.id}`)).status !== 'working' && replies.length === 4);
+    expect(replies[3]!.failed).toBe(false);
+    expect(await p.call('GET', '/helper/pins')).toEqual([]);
+    await p.kernel.stop();
+  });
 });

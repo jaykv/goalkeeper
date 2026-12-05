@@ -172,7 +172,8 @@ The mascot in the corner, on by default. Tell it where you want to go or what to
 app and the page you are on, takes you to pages itself, points at buttons and fields with a ring and a
 note, types into forms for you to check and save, runs the same commands the palette lists, asks you
 short questions as a form in its chat (your answer goes straight back to it), and draws live panels
-(Generative UI) as it talks.
+(Generative UI) as it talks. A panel can be pinned onto a page, or every page, where it keeps
+updating; you move it by its bar, fold it, or close it.
 It never presses a button for you: changes are proposals, and nothing happens until you press
 **Apply**; something it made with a page of its own (a workflow, a Bot) opens once applied. It cannot
 type a password or key, ask to enter credentials, approve or merge work, or bring in a universe. It can

@@ -111,6 +111,16 @@ const drawn: Drawn = {
 
 const { registry } = defineRegistry(catalog, { components: drawn as any });
 
+/** A spec drawn on its own, outside a chat: Keeper pins these onto pages. Reply buttons answer `sessionId`. */
+export function Drawing({ spec, sessionId }: { spec: Spec; sessionId: string }) {
+  const send = useSend<string>(text => [`/sessions/${sessionId}/messages`, 'POST', { text }]);
+  return (
+    <Send.Provider value={text => send.mutate(text)}>
+      <Drawn spec={spec} />
+    </Send.Provider>
+  );
+}
+
 const Drawn = ({ spec }: { spec: Spec }) => (
   <JSONUIProvider registry={registry}>
     <Renderer spec={spec} registry={registry} />

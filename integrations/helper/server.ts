@@ -46,6 +46,18 @@ export interface View {
   at: number;
 }
 
+/** A live panel Keeper drew, pinned onto a page of the app. */
+export interface Pin {
+  id: string;
+  sessionId: string;
+  /** The panel's name in that session (generative-ui). */
+  panel: string;
+  /** The page it shows on, or `*` for every page. */
+  page: string;
+  title: string;
+  at: number;
+}
+
 /** A short form Keeper puts in its chat, whose answers come back to it. */
 export interface Question {
   id: string;
@@ -76,6 +88,8 @@ You drive the app beside the person. app_where says which page they are on and w
 want to go somewhere or see something, take them there with app_go rather than describing the way; show a
 button or field with app_point; type into a form with app_fill, which they check and save themselves;
 run one of the window's commands (listed by app_where, the same as the palette) with app_run.
+A panel you drew can stay where it helps: app_pin puts it on a page (the one they are on, or every page),
+where it keeps updating as you patch it; app_unpin takes it off.
 When you need the person to choose or fill something in before you go on, ask with app_ask: a short form
 in the chat. Its answer comes back to you, at once or as their next message.
 When a table, chart, comparison or checklist says it better than sentences, draw it with ui_show and keep
@@ -114,6 +128,12 @@ const TOOLS = [
     description: 'Run a command in the person\'s window, by its id from app_where, for example theme.toggle or workflow.new.',
     inputSchema: { type: 'object', properties: { command: { type: 'string' }, note: { type: 'string' } }, required: ['command'] },
   },
+  {
+    name: 'app_pin',
+    description: 'Pin a panel you drew with ui_show onto a page, where it stays and keeps updating. page: a path, or * for every page; by default the page the person is on.',
+    inputSchema: { type: 'object', properties: { panel: { type: 'string' }, page: { type: 'string' }, title: { type: 'string' } }, required: ['panel'] },
+  },
+  { name: 'app_unpin', description: 'Take a pinned panel off its page.', inputSchema: { type: 'object', properties: { panel: { type: 'string' } }, required: ['panel'] } },
   {
     name: 'app_ask',
     description:
@@ -164,6 +184,7 @@ const setup: ServerSetup = ctx => {
     return actions.find(a => a.seq === made.seq) ?? made;
   }
   const questions = store.collection<Question>('helper-questions');
+  const pins = store.collection<Pin>('helper-pins');
   const answers = new Map<string, (question: Question) => void>();
   const said = (q: Question) =>
     q.status === 'dismissed' ? `The person dismissed "${q.title}" without answering. Do not choose for them.` : `The person answered "${q.title}": ${JSON.stringify(q.answers)}`;
@@ -249,6 +270,23 @@ const setup: ServerSetup = ctx => {
       if (!/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(command)) throw new Error('A command id, such as theme.toggle; app_where lists them');
       if (view && !view.commands.some(c => c.id === command)) throw new Error(`There is no command "${command}" here. app_where lists them.`);
       return answered(await act(session, { kind: 'run', command, note: note(args.note) }), `Asked the window to run ${command}.`);
+    }
+    if (tool === 'app_pin') {
+      const panel = String(args.panel ?? '').trim().slice(0, 40);
+      const drawn = (await ctx.app.request('GET', `/sessions/${session.id}/panels`)) as { name: string }[];
+      if (!drawn.some(d => d.name === panel)) throw new Error(`There is no panel "${panel}"; draw it with ui_show first`);
+      const page = String(args.page ?? view?.path ?? '/').trim().split('?')[0]!;
+      if (page !== '*' && (!PAGE.test(page) || page.includes('..'))) throw new Error('page: a path such as /overview, or *');
+      const existing = pins.all().find(p => p.sessionId === session.id && p.panel === panel);
+      if (!existing && pins.all().length >= MAX_PINS) throw new Error(`At most ${MAX_PINS} pinned panels; unpin one first`);
+      pins.put({ id: existing?.id ?? randomUUID().slice(0, 8), sessionId: session.id, panel, page, title: String(args.title ?? panel).slice(0, 60), at: Date.now() });
+      return page === '*' ? `Pinned "${panel}" on every page.` : `Pinned "${panel}" on ${page}.`;
+    }
+    if (tool === 'app_unpin') {
+      const found = pins.all().find(p => p.sessionId === session.id && p.panel === String(args.panel ?? '').trim());
+      if (!found) throw new Error('No such pinned panel');
+      pins.delete(found.id);
+      return 'Unpinned.';
     }
     if (tool === 'app_ask') {
       const fields = (Array.isArray(args.fields) ? args.fields : []).slice(0, 8).map((f: any, i: number) => {
@@ -371,6 +409,21 @@ const setup: ServerSetup = ctx => {
     return session;
   });
   ctx.route('POST', '/helper/reset', () => chat.delete('current'));
+  // A pin and its panel, drawn as it is now; a panel that is gone takes its pin with it.
+  ctx.route('GET', '/helper/pins', async ({ query }) => {
+    const page = String(query.page ?? '').split('?')[0]!;
+    const shown = pins.all().filter(p => !query.page || p.page === '*' || p.page === page);
+    const drawn = await Promise.all(
+      shown.map(async pin => {
+        const panels = (await ctx.app.request('GET', `/sessions/${pin.sessionId}/panels`).catch(() => [])) as { name: string; spec: unknown }[];
+        const found = panels.find(p => p.name === pin.panel);
+        if (!found) pins.delete(pin.id);
+        return found && { ...pin, spec: found.spec };
+      }),
+    );
+    return drawn.filter(Boolean);
+  });
+  ctx.route('DELETE', '/helper/pins/:id', ({ params }) => pins.delete(params.id!));
   ctx.route('GET', '/helper/questions', ({ query }) => questions.all().filter(q => q.sessionId === query.session));
   ctx.route('POST', '/helper/questions/:id', ({ params, body }) => {
     const question = questions.get(params.id!);
@@ -412,6 +465,8 @@ const setup: ServerSetup = ctx => {
     const found = actions.find(a => a.seq === n);
     if (!found) throw new HttpError(404, 'No such action');
     actions = actions.map(a => (a.seq === n ? { ...a, result: String(body.result ?? '').slice(0, 2000) } : a));
+    // The window moved; its own report of the new page follows a moment later.
+    if (found.kind === 'go' && view) view = { ...view, path: found.path!, at: Date.now() };
     waiters.get(n)?.();
     return { ok: true };
   });
@@ -429,6 +484,7 @@ const setup: ServerSetup = ctx => {
 const ACK_MS = 2500;
 /** How long app_ask holds the turn for an answer; the tool call itself gives up at 45 seconds. */
 const ASK_MS = 35_000;
+const MAX_PINS = 6;
 const PAGE = /^\/[A-Za-z0-9/_.~%?=&:-]*$/;
 const SECRET = /password|passphrase|secret|token|api.?key|private.?key/i;
 const note = (value: unknown) => (value === undefined ? undefined : String(value).slice(0, 300));
