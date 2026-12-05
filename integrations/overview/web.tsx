@@ -562,7 +562,7 @@ function Overview() {
               ),
             },
             { id: 'trends', label: 'You and your agents', node: <Trends sessions={sessions} decisions={decisions} checks={checks} bots={bots} /> },
-            ...(cost > 0 || tokens > 0 ? [{ id: 'spend', label: 'Spend', node: <Spend sessions={sessions} /> }] : []),
+            ...(cost > 0 || tokens > 0 ? [{ id: 'spend', later: true, label: 'Spend', node: <Spend sessions={sessions} /> }] : []),
             {
               id: 'activity',
               label: 'Sessions and what happened lately',
@@ -586,9 +586,9 @@ function Overview() {
                 </div>
               ),
             },
-            ...((reposQ.data?.length ?? 0) > 1 ? [{ id: 'repos', label: 'Repositories', node: <Repos repos={reposQ.data!} sessions={sessions} checks={checks} /> }] : []),
-            { id: 'map', label: 'How it connects', node: <ConnectionMap projects={projectsQ.data ?? []} repos={reposQ.data ?? []} bots={bots} workflows={workflows} /> },
-            ...(workflows.length ? [{ id: 'workflows', label: 'Workflows', node: <Workflows workflows={workflows} runs={runsQ.data ?? []} /> }] : []),
+            ...((reposQ.data?.length ?? 0) > 1 ? [{ id: 'repos', later: true, label: 'Repositories', node: <Repos repos={reposQ.data!} sessions={sessions} checks={checks} /> }] : []),
+            ...(bots.length || workflows.length || projectsQ.data?.length ? [{ id: 'map', later: true, label: 'How it connects', node: <ConnectionMap projects={projectsQ.data ?? []} repos={reposQ.data ?? []} bots={bots} workflows={workflows} /> }] : []),
+            ...(workflows.length ? [{ id: 'workflows', later: true, label: 'Workflows', node: <Workflows workflows={workflows} runs={runsQ.data ?? []} /> }] : []),
             ...(bots.length
               ? [
                   {

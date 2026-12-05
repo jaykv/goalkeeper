@@ -1,6 +1,6 @@
 /** Small pieces integrations share, on top of Mastra's components. */
 import { Button } from '@mastra/playground-ui/components/Button';
-import { ArrowDown, ArrowUp, Check, Eye, EyeOff, LayoutList } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Eye, EyeOff, LayoutList } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { arrange, changeLayout, layoutsKept, useLayout } from './layout.ts';
 
@@ -63,6 +63,8 @@ export interface Section {
   /** What it is called while arranging. */
   label: string;
   node: ReactNode;
+  /** Kept below a "Show more" fold so the page opens calm. The person's choice to open it is remembered. */
+  later?: boolean;
 }
 
 /**
@@ -85,6 +87,17 @@ export function Sections({ page, sections, className = 'space-y-4' }: { page: st
     ids.splice(to, 0, ...ids.splice(at, 1));
     save(ids, hidden);
   };
+  const foldKey = `goalkeeper.more.${page}`;
+  const [more, setMore] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem(foldKey) === '1');
+  const openMore = (open: boolean) => {
+    setMore(open);
+    try {
+      localStorage.setItem(foldKey, open ? '1' : '0');
+    } catch {}
+  };
+  const first = all.filter(s => !s.later);
+  const rest = all.filter(s => s.later);
+  const list = arranging ? all : [...first, ...(more ? rest : [])];
   const toggle = (id: string) => save(all.map(s => s.id), hidden.includes(id) ? hidden.filter(h => h !== id) : [...hidden, id]);
   return (
     <div className={className}>
@@ -105,7 +118,7 @@ export function Sections({ page, sections, className = 'space-y-4' }: { page: st
           {arranging ? <Check size={13} /> : <LayoutList size={13} />} {arranging ? 'Done' : 'Arrange'}
         </button>
       </div>
-      {all.map((s, i) =>
+      {list.map((s, i) =>
         arranging ? (
           <div key={s.id} className={`rounded-xl border border-dashed border-border p-2 ${hidden.includes(s.id) ? 'opacity-50' : ''}`}>
             <div className="mb-2 flex items-center gap-1 text-xs">
@@ -125,6 +138,17 @@ export function Sections({ page, sections, className = 'space-y-4' }: { page: st
         ) : (
           <div key={s.id}>{s.node}</div>
         ),
+      )}
+      {!arranging && rest.length > 0 && (
+        <button
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+          onClick={() => openMore(!more)}
+          aria-expanded={more}
+          data-testid={`more-${page}`}
+        >
+          {more ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          {more ? 'Show less' : `Show ${rest.length} more: ${rest.map(s => s.label).join(', ')}`}
+        </button>
       )}
     </div>
   );
