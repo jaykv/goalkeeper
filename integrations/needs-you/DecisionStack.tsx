@@ -78,7 +78,7 @@ export function DecisionCard({ decision }: { decision: Decision }) {
           ))}
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" className="mr-auto" aria-expanded={later} onClick={() => setLater(!later)} data-testid="snooze">
           <AlarmClock size={14} /> Later
         </Button>

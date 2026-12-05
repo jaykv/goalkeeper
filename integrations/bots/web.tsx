@@ -263,6 +263,7 @@ function MeasureHistory({ checks }: { checks: Check[] }) {
 function BotPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const [pane, setPane] = useState<'about' | 'chat'>('about');
   const bots = useApi<BotView[]>('/bots');
   const decisions = useApi<Decision[]>('/decisions');
   const checks = useApi<Check[]>('/checks');
@@ -283,8 +284,16 @@ function BotPage() {
         </>
       }
     >
-      <div className="-m-4 flex h-[calc(100%+2rem)] min-h-0 flex-col-reverse lg:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="-m-4 flex h-[calc(100%+2rem)] min-h-0 flex-col lg:flex-row">
+        {/* On a narrow window the two halves take turns instead of squeezing each other. */}
+        <div className="flex shrink-0 gap-1 border-b border-border p-2 lg:hidden" role="tablist" aria-label="Bot page">
+          {(['about', 'chat'] as const).map(v => (
+            <button key={v} role="tab" aria-selected={pane === v} onClick={() => setPane(v)} className={`flex-1 rounded-md px-2 py-1 text-sm ${pane === v ? 'bg-muted font-medium' : 'text-muted-foreground'}`}>
+              {v === 'about' ? 'Goal and progress' : 'Conversation'}
+            </button>
+          ))}
+        </div>
+        <div className={`min-h-0 min-w-0 flex-1 flex-col lg:order-none lg:flex ${pane === 'chat' ? 'flex' : 'hidden'}`}>
           {bot.leadSessionId ? (
             <>
               <div className="flex min-h-0 flex-1 flex-col">
@@ -299,7 +308,7 @@ function BotPage() {
             </div>
           )}
         </div>
-        <aside className="max-h-[55%] shrink-0 overflow-auto border-t border-border p-3 lg:max-h-none lg:w-96 lg:border-l lg:border-t-0">
+        <aside className={`min-h-0 flex-1 overflow-auto p-3 lg:block lg:w-96 lg:flex-none lg:border-l lg:border-border ${pane === 'about' ? 'block' : 'hidden'}`}>
           <Sections
             page="bot"
             className="space-y-3"

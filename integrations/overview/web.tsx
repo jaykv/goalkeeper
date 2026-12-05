@@ -397,6 +397,91 @@ function Recent({ decisions, sessions }: { decisions: Decision[]; sessions: Sess
   );
 }
 
+/** Each repository's last two weeks: where agents work, and where it goes wrong. */
+function Repos({ repos, sessions, checks }: { repos: { id: string; name: string }[]; sessions: Session[]; checks: Check[] }) {
+  const today = startOfDay(Date.now());
+  const week = Date.now() - 7 * DAY;
+  const rows = repos
+    .map(r => {
+      const mine = sessions.filter(s => s.repoId === r.id && !s.hidden);
+      const ids = new Set(mine.map(s => s.id));
+      const days = Array.from({ length: DAYS }, (_, i) => {
+        const from = today - (DAYS - 1 - i) * DAY;
+        const ended = mine.filter(s => s.status !== 'working' && s.updatedAt >= from && s.updatedAt < from + DAY);
+        return { from, done: ended.filter(s => s.status !== 'failed').length, failed: ended.filter(s => s.status === 'failed').length };
+      });
+      const recent = mine.filter(s => s.updatedAt >= week);
+      return {
+        ...r,
+        days,
+        sessions: recent.length,
+        failed: recent.filter(s => s.status === 'failed').length,
+        held: checks.filter(c => ids.has(c.sessionId) && c.verdict === 'held' && c.createdAt >= week).length,
+        last: Math.max(0, ...mine.map(s => s.updatedAt)),
+      };
+    })
+    .filter(r => r.last)
+    .sort((a, b) => b.last - a.last);
+  if (!rows.length) return null;
+  const top = Math.max(1, ...rows.flatMap(r => r.days.map(d => d.done + d.failed)));
+  const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return (
+    <Card className="gk-viz space-y-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 className="flex-1 text-sm font-medium">Repositories</h2>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <i className="size-2.5 rounded-sm" style={{ background: 'var(--s1)' }} /> Finished
+        </span>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <i className="size-2.5 rounded-sm" style={{ background: 'var(--crit)' }} /> Failed
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[32rem] text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th className="py-1 text-left font-normal">Repository</th>
+              <th className="py-1 text-left font-normal">Last {DAYS} days</th>
+              <th className="py-1 text-right font-normal">This week</th>
+              <th className="py-1 text-right font-normal">Failed</th>
+              <th className="py-1 text-right font-normal">Held</th>
+              <th className="py-1 text-right font-normal">Last active</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="max-w-40 truncate py-1.5 pr-3">{r.name}</td>
+                <td className="py-1.5 pr-3">
+                  <span className="flex h-5 items-end gap-[2px]">
+                    {r.days.map(d => (
+                      <span
+                        key={d.from}
+                        className="flex h-full w-1.5 flex-col justify-end gap-px"
+                        title={`${day(d.from)}: ${d.done} finished, ${d.failed} failed`}
+                        aria-label={`${day(d.from)}: ${d.done} finished, ${d.failed} failed`}
+                        role="img"
+                      >
+                        {d.failed > 0 && <i className="block w-full rounded-t-[2px]" style={{ height: `${(d.failed / top) * 100}%`, background: 'var(--crit)' }} />}
+                        {d.done > 0 && <i className={`block w-full ${d.failed ? '' : 'rounded-t-[2px]'}`} style={{ height: `${(d.done / top) * 100}%`, background: 'var(--s1)' }} />}
+                        {!d.done && !d.failed && <i className="block h-px w-full bg-[var(--grid)]" />}
+                      </span>
+                    ))}
+                  </span>
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{r.sessions}</td>
+                <td className={`py-1.5 text-right tabular-nums ${r.failed ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>{r.failed}</td>
+                <td className="py-1.5 text-right tabular-nums text-muted-foreground">{r.held}</td>
+                <td className="whitespace-nowrap py-1.5 text-right text-xs text-muted-foreground">{ago(r.last)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
 function Overview() {
   const inProject = useInProject();
   const sessionsQ = useApi<Session[]>('/sessions', { interval: 5000 });
@@ -405,6 +490,7 @@ function Overview() {
   const checksQ = useApi<Check[]>('/checks', { interval: 10000 });
   const workflowsQ = useApi<Workflow[]>('/workflows', { interval: 10000 });
   const runsQ = useApi<Run[]>('/workflows/runs?limit=200', { interval: 5000 });
+  const reposQ = useApi<{ id: string; name: string }[]>('/repos', { interval: 30000 });
   const workflows = inProject(workflowsQ.data ?? []);
   const sessions = inProject(sessionsQ.data ?? []);
   const bots = inProject(botsQ.data ?? []);
@@ -479,6 +565,7 @@ function Overview() {
                 </div>
               ),
             },
+            ...((reposQ.data?.length ?? 0) > 1 ? [{ id: 'repos', label: 'Repositories', node: <Repos repos={reposQ.data!} sessions={sessions} checks={checks} /> }] : []),
             ...(workflows.length ? [{ id: 'workflows', label: 'Workflows', node: <Workflows workflows={workflows} runs={runsQ.data ?? []} /> }] : []),
             ...(bots.length
               ? [
