@@ -2,7 +2,7 @@
  * One page that says how things stand, for the person using it. Needs you is the only thing that
  * asks for you; everything else here is to understand what the agents did without reading it all.
  */
-import { every, waitingNow, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
+import { every, waitingNow, type Project, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
 import type { Run, Workflow } from '../workflows/api.ts';
 import { ago, Card, Empty, Page, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
@@ -12,6 +12,7 @@ import { Link } from 'react-router';
 import { Away, SeenKeeper } from './Away.tsx';
 import { Now } from './Now.tsx';
 import { Trends } from './Trends.tsx';
+import { ConnectionMap } from './Map.tsx';
 
 const DAY = 86_400_000;
 const DAYS = 14;
@@ -502,6 +503,7 @@ function Overview() {
   const workflowsQ = useApi<Workflow[]>('/workflows', { interval: 10000 });
   const runsQ = useApi<Run[]>('/workflows/runs?limit=200', { interval: 5000 });
   const reposQ = useApi<{ id: string; name: string }[]>('/repos', { interval: 30000 });
+  const projectsQ = useApi<Project[]>('/projects', { interval: 30000 });
   const workflows = inProject(workflowsQ.data ?? []);
   const sessions = inProject(sessionsQ.data ?? []);
   const bots = inProject(botsQ.data ?? []);
@@ -585,6 +587,7 @@ function Overview() {
               ),
             },
             ...((reposQ.data?.length ?? 0) > 1 ? [{ id: 'repos', label: 'Repositories', node: <Repos repos={reposQ.data!} sessions={sessions} checks={checks} /> }] : []),
+            { id: 'map', label: 'How it connects', node: <ConnectionMap projects={projectsQ.data ?? []} repos={reposQ.data ?? []} bots={bots} workflows={workflows} /> },
             ...(workflows.length ? [{ id: 'workflows', label: 'Workflows', node: <Workflows workflows={workflows} runs={runsQ.data ?? []} /> }] : []),
             ...(bots.length
               ? [
