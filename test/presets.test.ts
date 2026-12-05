@@ -5,7 +5,8 @@ import {
   TEST,
   fill,
 } from "../integrations/presets/presets.ts";
-import { writeFileSync } from "node:fs";
+import { symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { guessTestCommand } from "../integrations/presets/test-command.ts";
 import { checkWorkflow } from "../integrations/workflows/define.ts";
@@ -122,6 +123,18 @@ describe("role presets", () => {
     } finally {
       await kernel.stop();
     }
+  });
+
+  it("reads a repository's files without hanging on a pipe or an endless file", () => {
+    // A cloned repository is anyone's to fill: these would block or fill the server if read.
+    const d = gitRepo();
+    symlinkSync("/dev/zero", join(d, "package.json"));
+    execFileSync("mkfifo", [join(d, "Makefile")]);
+    writeFileSync(join(d, "go.mod"), "module x");
+    expect(guessTestCommand(d)?.command).toBe("go test ./...");
+    const big = gitRepo();
+    writeFileSync(join(big, "Makefile"), `${"#".repeat(2_000_000)}\ntest:\n\ttrue\n`);
+    expect(guessTestCommand(big)).toBeUndefined();
   });
 
   it("fills the test command from the repository, and runs its guess when none is given", async () => {

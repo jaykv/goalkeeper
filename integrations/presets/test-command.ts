@@ -1,5 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+
+const MAX_BYTES = 1_000_000;
 
 /**
  * The command that most likely runs a repository's tests, read from the files at its root, so a
@@ -7,10 +9,22 @@ import { join } from "node:path";
  * Undefined when nothing says.
  */
 export function guessTestCommand(dir: string): { command: string; from: string } | undefined {
-  const has = (file: string) => existsSync(join(dir, file));
-  const read = (file: string) => {
+  // A clone is anyone's to fill: a "package.json" that is a pipe or a link to /dev/zero must not
+  // hang or fill the server, so only ordinary files of a sensible size count.
+  const file = (name: string) => {
     try {
-      return readFileSync(join(dir, file), "utf8");
+      const stat = statSync(join(dir, name));
+      return stat.isFile() ? stat : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const has = (name: string) => !!file(name);
+  const read = (name: string) => {
+    const stat = file(name);
+    if (!stat || stat.size > MAX_BYTES) return "";
+    try {
+      return readFileSync(join(dir, name), "utf8").slice(0, MAX_BYTES);
     } catch {
       return "";
     }
