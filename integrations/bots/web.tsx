@@ -1,13 +1,14 @@
 import { every, type Bot, type Check, type Decision, type Project, type Session } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Labeled, Page, Problem, Sections } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
-import { Bot as BotIcon, Plus } from 'lucide-react';
+import { Bot as BotIcon, ClipboardPaste, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
 import { DecisionStack } from '../needs-you/DecisionStack.tsx';
 import type { Repo } from '../repos/api.ts';
 import { Chat } from '../sessions/Chat.tsx';
 import { Composer } from '../sessions/Composer.tsx';
+import { ShareButton } from '../universes/Share.tsx';
 
 type BotView = Bot & { status: string; needsYou: number };
 
@@ -52,7 +53,15 @@ function AllBots() {
   const inProject = useInProject();
   const bots = { data: found.data && inProject(found.data) };
   return (
-    <Page title="Bots" actions={<Button variant="primary" size="sm" render={<Link to="/bots/new" />}>New Bot</Button>}>
+    <Page
+      title="Bots"
+      actions={
+        <>
+          <Button variant="ghost" size="sm" render={<Link to="/share" />}><ClipboardPaste size={14} /> Paste a Bot</Button>
+          <Button variant="primary" size="sm" render={<Link to="/bots/new" />}>New Bot</Button>
+        </>
+      }
+    >
       {bots.data?.length === 0 && (
         <Empty icon={<BotIcon size={20} />} action={<Button size="sm" variant="primary" render={<Link to="/bots/new" />}><Plus size={14} /> New Bot</Button>}>
           Give a Bot a goal, not a backlog. It owns an outcome, such as "the service stays up", wakes on its own to work toward it, and asks you only when it must.
@@ -279,6 +288,7 @@ function BotPage() {
       title={<><Avatar id={bot.id} size={22} /> {bot.name}</>}
       actions={
         <>
+          <ShareButton collection="bots" id={bot.id} name={bot.name} />
           <Button size="sm" variant="ghost" onClick={() => confirm(`Delete ${bot.name}?`) && remove.mutate(undefined, { onSuccess: () => navigate('/bots') })}>Delete</Button>
           <Button size="sm" disabled={bot.status === 'Working'} onClick={() => wake.mutate('')}>Wake now</Button>
         </>

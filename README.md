@@ -166,6 +166,17 @@ go with your own locked copy and arrive as that universe's settings; a shared on
 needed instead. Not carried: anything signed in outside goalkeeper, such as the `claude` or `gh` CLI. An integration declares what of its records travels with `portable` in its
 `integration.json`.
 
+### Share one Bot or workflow
+
+**Share** on a Bot or workflow gives a link and a code (`gk1.bots.…`) that carry the thing itself:
+nothing is uploaded, and the part after `#` never reaches a server. It carries setup only. Secrets'
+values are blanked (the redact mod scrubs it through `ShareHook`), and memory, history, its
+repository and project, and a webhook's secret stay behind. Paste the link or code on **Add something
+shared** (`/share`, "Paste a Bot" on Bots and Workflows, or the palette) to see it whole first, then
+pick where it works. A Bot's measure command and wake schedule, and a workflow's being on, arrive off
+unless you tick them. Paste one to Keeper and it opens that page for you. Any integration's `portable`
+collection can be shared with `shareable()` from `integrations/universes/share.ts`.
+
 ## Keeper, the helper
 
 The mascot in the corner, on by default (Ctrl/⌘ J, or type anything in the palette and pick Ask Keeper). Tell it where you want to go or what to set up: it reads the

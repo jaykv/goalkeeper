@@ -2,7 +2,7 @@ import { every as everyText, type Project } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { api, defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import {
-  ArrowDown, Bot, Check, CircleDashed, Clock, FileText, GitFork, Globe, Hand, Loader2, Play, Plug, Plus, Repeat, ShieldCheck, Sparkles, Split, Square, Terminal, Trash2, Variable, Workflow as WorkflowIcon, X, Zap,
+  ArrowDown, Bot, Check, CircleDashed, ClipboardPaste, Clock, FileText, GitFork, Globe, Hand, Loader2, Play, Plug, Plus, Repeat, ShieldCheck, Sparkles, Split, Square, Terminal, Trash2, Variable, Workflow as WorkflowIcon, X, Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -10,6 +10,7 @@ import type { Repo } from '../repos/api.ts';
 import { RunGraph } from './graph.tsx';
 import { RunTimeline, StepMedians } from './timeline.tsx';
 import { needsInput } from './input.ts';
+import { ShareButton } from '../universes/Share.tsx';
 import type { Condition, Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow, WorkflowAction } from './api.ts';
 import type { Composing } from './compose.ts';
 
@@ -105,7 +106,15 @@ function Workflows() {
   const toggle = useSend<{ id: string; enabled: boolean }>(({ id, enabled }) => [`/workflows/${id}/enabled`, 'POST', { enabled }]);
   const live = list?.filter(w => w.recent[0]?.status === 'running' || w.recent[0]?.status === 'waiting').length ?? 0;
   return (
-    <Page title="Workflows" actions={<Button variant="primary" size="sm" render={<Link to="/workflows/new" />}><Plus size={14} /> New workflow</Button>}>
+    <Page
+      title="Workflows"
+      actions={
+        <>
+          <Button variant="ghost" size="sm" render={<Link to="/share" />}><ClipboardPaste size={14} /> Paste a workflow</Button>
+          <Button variant="primary" size="sm" render={<Link to="/workflows/new" />}><Plus size={14} /> New workflow</Button>
+        </>
+      }
+    >
       <div className="mx-auto max-w-4xl space-y-4">
         {!found.data ? (
           <Empty>Loading…</Empty>
@@ -375,6 +384,7 @@ function WorkflowPage() {
       title={<><WorkflowIcon size={15} /> {w.name}</>}
       actions={
         <>
+          <ShareButton collection="workflows" id={w.id} name={w.name} />
           <Button size="sm" variant="ghost" render={<Link to={`/workflows/${id}/edit`} />}>Edit</Button>
           <Button size="sm" variant="ghost" aria-label="Delete workflow" onClick={() => remove.mutate(undefined, { onSuccess: () => navigate('/workflows') })}><Trash2 size={14} /></Button>
         </>

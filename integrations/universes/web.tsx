@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Review } from './bundle.ts';
 import type { OutlineGroup } from './selection.ts';
+import { SharePage } from './Share.tsx';
 
 /** Everything on screen belongs to the universe being left, so start the page over. */
 async function enter(id: string) {
@@ -400,6 +401,10 @@ function Current() {
 
 export default defineWebIntegration({
   rail: [{ id: 'universes', label: 'Universes', icon: Orbit, to: '/universes', order: 9, placement: 'bottom' }],
-  routes: [{ path: '/universes', element: <Universes /> }],
+  routes: [
+    { path: '/universes', element: <Universes /> },
+    { path: '/share', element: <SharePage /> },
+  ],
+  commands: [{ id: 'share.paste', label: 'Add a shared Bot or workflow', group: 'Share', keywords: ['import', 'paste', 'share', 'code', 'link'], to: '/share' }],
   panel: [{ id: 'universes', order: -1, Component: Current }],
 });
