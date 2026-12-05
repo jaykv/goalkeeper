@@ -39,7 +39,7 @@ export function useAwaySince(): { since: number; fallback: boolean } {
   return since;
 }
 
-type Tone = 'done' | 'held' | 'failed' | 'waiting';
+type Tone = 'done' | 'held' | 'healed' | 'failed' | 'waiting';
 interface Mark {
   at: number;
   tone: Tone;
@@ -56,12 +56,13 @@ interface Lane {
 const TONE: Record<Tone, { word: string; fill: string }> = {
   done: { word: 'Finished', fill: 'var(--s1)' },
   held: { word: 'Change held', fill: 'var(--good)' },
+  healed: { word: 'Failed, then recovered', fill: 'var(--s1)' },
   failed: { word: 'Failed', fill: 'var(--crit)' },
   waiting: { word: 'Waiting for you', fill: '#e69a0a' },
 };
 
 /** What needs a person first, then what went wrong, then what went right. */
-const RANK: Record<Tone, number> = { waiting: 0, failed: 1, held: 2, done: 3 };
+const RANK: Record<Tone, number> = { waiting: 0, failed: 1, healed: 2, held: 3, done: 4 };
 
 /** Marks closer than 3% of the lane share one dot, with a count, so none hides another. */
 function cluster(marks: Mark[], since: number, now: number) {
@@ -75,6 +76,14 @@ function cluster(marks: Mark[], since: number, now: number) {
   for (const c of out) c.marks.sort((a, b) => RANK[a.tone] - RANK[b.tone]);
   return out;
 }
+
+/** Filled for an outcome; hollow for one that recovered, so it reads as fine but different. */
+const Dot = ({ tone, small }: { tone: Tone; small?: boolean }) => (
+  <i
+    className={`block shrink-0 rounded-full ${small ? 'size-2' : 'size-2.5 ring-2 ring-[var(--surface)]'} ${tone === 'healed' ? 'border-2' : ''}`}
+    style={tone === 'healed' ? { borderColor: TONE[tone].fill, background: 'var(--surface)' } : { background: TONE[tone].fill }}
+  />
+);
 
 const clock = (t: number) => {
   const d = new Date(t);
@@ -131,7 +140,10 @@ export function Away({ sessions, runs, checks, decisions, bots }: { sessions: Se
         ...askMarks(d => !d.botId && !(d.sessionId && inRun.has(d.sessionId))),
       ],
     },
-  ].filter(l => l.marks.length);
+  ]
+    .filter(l => l.marks.length)
+    // A failure that the same Bot or workflow later got past healed itself (your own sessions are unrelated to each other): worth knowing, not worth worry.
+    .map(l => (l.id === 'other' ? l : { ...l, marks: l.marks.map(m => (m.tone === 'failed' && l.marks.some(n => (n.tone === 'done' || n.tone === 'held') && n.at > m.at) ? { ...m, tone: 'healed' as const } : m)) }));
 
   const all = lanes.flatMap(l => l.marks);
   const count = (t: Tone) => all.filter(m => m.tone === t).length;
@@ -161,6 +173,7 @@ export function Away({ sessions, runs, checks, decisions, bots }: { sessions: Se
           {[
             count('done') && `${count('done')} finished`,
             count('held') && `${count('held')} ${count('held') === 1 ? 'change' : 'changes'} held`,
+            count('healed') && `${count('healed')} failed and recovered`,
             count('failed') && `${count('failed')} failed`,
             fresh && `${fresh} new for you`,
           ]
@@ -194,7 +207,7 @@ export function Away({ sessions, runs, checks, decisions, bots }: { sessions: Se
         ) : (
           <div className="space-y-1">
             {lanes.map(l => (
-              <div key={l.id} className="grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-3">
+              <div key={l.id} className="grid grid-cols-[minmax(0,6rem)_1fr] sm:grid-cols-[minmax(0,9rem)_1fr] items-center gap-3">
                 <Link to={l.to} className="truncate text-xs hover:underline">{l.name}</Link>
                 <div className="relative h-6">
                   <div className="absolute inset-x-0 top-1/2 h-px bg-[var(--grid)]" />
@@ -209,7 +222,7 @@ export function Away({ sessions, runs, checks, decisions, bots }: { sessions: Se
                         aria-label={c.marks.map(m => `${TONE[m.tone].word}: ${m.label}, ${clock(m.at)}`).join('; ')}
                       >
                         {c.marks.length === 1 ? (
-                          <i className="block size-2.5 rounded-full ring-2 ring-[var(--surface)]" style={{ background: TONE[top.tone].fill }} />
+                          <Dot tone={top.tone} />
                         ) : (
                           <i className="grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold not-italic tabular-nums text-white ring-2 ring-[var(--surface)]" style={{ background: TONE[top.tone].fill }}>
                             {c.marks.length}
@@ -218,7 +231,7 @@ export function Away({ sessions, runs, checks, decisions, bots }: { sessions: Se
                         <span className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max max-w-72 space-y-0.5 rounded-md border border-border bg-background px-2 py-1 text-left text-xs text-foreground shadow-md group-hover:block group-focus-visible:block ${c.x > 55 ? 'right-0' : 'left-0'}`}>
                           {c.marks.slice(0, 4).map((m, j) => (
                             <span key={j} className="flex items-center gap-1.5">
-                              <i className="block size-2 shrink-0 rounded-full" style={{ background: TONE[m.tone].fill }} />
+                              <Dot tone={m.tone} small />
                               <span className="truncate">{TONE[m.tone].word}: {m.label}</span>
                               <span className="shrink-0 text-muted-foreground">{clock(m.at)}</span>
                             </span>
@@ -231,7 +244,7 @@ export function Away({ sessions, runs, checks, decisions, bots }: { sessions: Se
                 </div>
               </div>
             ))}
-            <div className="grid grid-cols-[minmax(0,9rem)_1fr] gap-3 text-[11px] text-muted-foreground">
+            <div className="grid grid-cols-[minmax(0,6rem)_1fr] sm:grid-cols-[minmax(0,9rem)_1fr] gap-3 text-[11px] text-muted-foreground">
               <span />
               <div className="flex justify-between tabular-nums">
                 <span>{clock(since)}</span>
@@ -241,7 +254,7 @@ export function Away({ sessions, runs, checks, decisions, bots }: { sessions: Se
             <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground" aria-label="Legend">
               {(Object.keys(TONE) as Tone[]).filter(t => count(t)).map(t => (
                 <li key={t} className="flex items-center gap-1.5">
-                  <i className="block size-2.5 rounded-full" style={{ background: TONE[t].fill }} /> {TONE[t].word}
+                  <Dot tone={t} /> {TONE[t].word}
                 </li>
               ))}
             </ul>
