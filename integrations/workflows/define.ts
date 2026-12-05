@@ -103,6 +103,17 @@ export function checkWorkflow(body: any): Draft {
   };
 }
 
+/** The end of a command's output, cut at a line start so it never opens mid-word. */
+export function lastLines(text: string, max: number): string {
+  const trimmed = text.trimEnd();
+  if (trimmed.length <= max) return trimmed;
+  const tail = trimmed.slice(-max);
+  const start = tail.indexOf('\n');
+  // One long line: cut at a word instead.
+  const cut = start >= 0 && start < tail.length - 1 ? tail.slice(start + 1) : tail.slice(Math.max(0, tail.indexOf(' ') + 1));
+  return `…\n${cut}`;
+}
+
 /** `{{input}}`, `{{last}}`, `{{steps.<id>}}`, `{{round}}`, `{{best}}`. Unknown names are left as written. */
 export function render(template: string, values: { input: string; last: string; steps: Record<string, string>; round?: number; best?: string }): string {
   return template.replace(/\{\{\s*([a-z]+)(?:\.([a-z0-9-]+))?\s*\}\}/gi, (whole, name: string, key?: string) => {

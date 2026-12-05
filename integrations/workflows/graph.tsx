@@ -181,6 +181,8 @@ export function Trend({ state, direction }: { state: StepState; direction: 'up' 
   );
 }
 
+const done = (n: number) => `${n} ${n === 1 ? 'step' : 'steps'} done`;
+
 /** The figures under the graph: how long, how many agents, and what is waiting. */
 function Facts({ run }: { run: Run }) {
   const states = Object.values(run.steps);
@@ -188,7 +190,7 @@ function Facts({ run }: { run: Run }) {
   const waiting = states.filter(s => s.status === 'waiting').length;
   const facts = [
     `${short(took)}${run.endedAt ? '' : ' so far'}`,
-    `${states.filter(s => s.status === 'done').length} steps done`,
+    done(states.filter(s => s.status === 'done').length),
     `${run.sessionIds.length} agent ${run.sessionIds.length === 1 ? 'session' : 'sessions'}`,
     waiting && `${waiting} waiting on you`,
     states.some(s => s.status === 'failed') && `${states.filter(s => s.status === 'failed').length} failed`,

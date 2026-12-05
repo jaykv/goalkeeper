@@ -16,7 +16,7 @@ import { lastReply, type Sessions } from '../sessions/api.ts';
 import type { Store } from '../store/api.ts';
 import { WorkflowRunHook, type Run, type RunStatus, type Step, type StepState, type Workflow, type Workflows } from './api.ts';
 import type { CommandResult } from './command.ts';
-import { render } from './define.ts';
+import { lastLines, render } from './define.ts';
 
 export const LOOK_MODE = 'workflow-look';
 const OUTPUT_LIMIT = 8000;
@@ -201,7 +201,7 @@ export function createWorkflows(d: Deps): Workflows & {
       guard(runId);
       const result = await inWorkdir(runId, line, dir => d.runCommand(step.command, dir));
       if (result.ok) return tries ? `Passed after ${tries} ${tries === 1 ? 'fix' : 'fixes'}` : 'Passed';
-      const tail = result.output.slice(-1500);
+      const tail = lastLines(result.output, 1500);
       if (step.onFail === 'fix' && line.sessionId && tries < (step.attempts ?? 2)) {
         mark(runId, step.id, { note: `Failed; the agent is fixing it (${tries + 1} of ${step.attempts ?? 2})` });
         d.sessions.send(line.sessionId, `The check \`${step.command}\` failed:\n\n\`\`\`\n${tail}\n\`\`\`\n\nFix the cause. Do not change the check.`);
@@ -209,7 +209,7 @@ export function createWorkflows(d: Deps): Workflows & {
         continue;
       }
       if (step.onFail === 'continue') return `Failed, and the workflow carried on:\n${tail}`;
-      throw new Error(`\`${step.command}\` failed${tries ? ` after ${tries} ${tries === 1 ? 'fix' : 'fixes'}` : ''}: ${tail.slice(-400)}`);
+      throw new Error(`\`${step.command}\` failed${tries ? ` after ${tries} ${tries === 1 ? 'fix' : 'fixes'}` : ''}:\n${lastLines(tail, 400)}`);
     }
   }
 

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Decision } from '@goalkeeper/sdk';
 import type { Run } from '../integrations/workflows/api.ts';
-import { checkWorkflow, render } from '../integrations/workflows/define.ts';
+import { checkWorkflow, lastLines, render } from '../integrations/workflows/define.ts';
 import { gitRepo, product, until } from './helpers.ts';
 
 const score = (dir: string) => readFileSync(join(dir, 'score'), 'utf8').trim();
@@ -156,6 +156,13 @@ describe('workflows', () => {
     const optional = await call('POST', '/workflows', { name: 'Tidy', repoId, steps: [{ id: 't', kind: 'agent', title: 'Tidy', prompt: 'Tidy up. {{input}}' }] });
     expect((await call<Run>('POST', `/workflows/${optional.id}/run`, {})).status).toBe('running');
     await kernel.stop();
+  });
+
+  it('quotes the end of a failing check from a line start, never mid-word', () => {
+    const out = `${'x'.repeat(30)}/copies/abc/package.json\nnpm error enoent\nnpm error log`;
+    expect(lastLines(out, 40)).toBe('…\nnpm error enoent\nnpm error log');
+    expect(lastLines('short\n', 40)).toBe('short');
+    expect(lastLines('one long line of words with no breaks at all', 20)).toBe('…\nno breaks at all');
   });
 
   it('checks what it is given', () => {
