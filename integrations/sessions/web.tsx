@@ -122,7 +122,7 @@ function SessionPage() {
       actions={
         <>
           {session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
-          <div role="tablist" className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
+          <div role="tablist" className="flex min-w-0 gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]">
             {sessionTabs.map(t => (
               <button
                 key={t.id}

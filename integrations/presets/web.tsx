@@ -2,6 +2,7 @@
  * Pick how you work, and everything that runs by itself is set up for it at once. Shown under
  * Settings, and offered by Get started as the quickest way to a first Bot and workflow.
  */
+import { Link } from "react-router";
 import { ago, Button, Card, field, Labeled, Problem } from "@goalkeeper/sdk/ui";
 import { defineWebIntegration, useApi, useSend } from "@goalkeeper/sdk/web";
 import {
@@ -195,7 +196,7 @@ export function PresetPicker() {
   if (repos.data && !repos.data.length)
     return (
       <p className="text-sm text-muted-foreground">
-        Add a repository first: a preset's Bots and workflows work in one.
+        <Link to="/settings/repos" className="underline underline-offset-2 hover:text-foreground">Add a repository</Link> first: a preset's Bots and workflows work in one.
       </p>
     );
 
