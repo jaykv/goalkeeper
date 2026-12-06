@@ -16,6 +16,7 @@ import { lastReply, type Sessions } from '../sessions/api.ts';
 import type { Store } from '../store/api.ts';
 import { WorkflowRunHook, type Run, type RunStatus, type Step, type StepState, type Workflow, type Workflows } from './api.ts';
 import type { CommandResult } from './command.ts';
+import { decidePrompt, readAnswers, said } from './decide.ts';
 import { holds, lastLines, render } from './define.ts';
 import type { HttpReply, HttpRequest } from './http.ts';
 
@@ -211,6 +212,41 @@ export function createWorkflows(d: Deps): Workflows & {
     const at = values(runId, line, round);
     const filled = Object.fromEntries(Object.entries(step.with).map(([k, v]) => [k, render(v, at)]));
     return d.act(step.action, filled, run(runId).workflow);
+  }
+
+  /**
+   * Typed questions answered by a look-only agent: it changes nothing, and the run's own session
+   * never sees the question. A reply that is not usable is asked about once more.
+   */
+  async function decide(runId: string, step: Extract<Step, { kind: 'decide' }>, line: Line, round: Round | undefined, key: string): Promise<string> {
+    const r = run(runId);
+    const wf = r.workflow;
+    const context = render(step.context, values(runId, line, round));
+    const session = d.sessions.create({
+      prompt: decidePrompt(context, step.questions),
+      repoId: wf.repoId,
+      projectId: wf.projectId,
+      runner: step.runner ?? wf.runner,
+      model: step.model,
+      mode: LOOK_MODE,
+      title: `${wf.name}: ${step.title}`,
+      parentId: r.sessionId,
+      from: line.sessionId ?? line.from,
+    });
+    track(runId, session.id);
+    remember(runId, key, { sessionId: session.id });
+    mark(runId, step.id, { sessionId: session.id });
+    await settle(runId, session.id);
+    let answers;
+    try {
+      answers = readAnswers(lastReply(d.sessions.events(session.id)), step.questions);
+    } catch (error) {
+      d.sessions.send(session.id, `That could not be read: ${message(error)}. Reply again with only the JSON object, every question answered.`);
+      await settle(runId, session.id);
+      answers = readAnswers(lastReply(d.sessions.events(session.id)), step.questions);
+    }
+    mark(runId, step.id, { note: said(answers) });
+    return JSON.stringify({ answers });
   }
 
   /** A folder holding the line's work so far, or a fresh copy of the repository. */
@@ -443,13 +479,14 @@ export function createWorkflows(d: Deps): Workflows & {
         : step.kind === 'set' ? set(runId, step, line, round)
         : step.kind === 'branch' ? await branch(runId, step, line, round)
         : step.kind === 'action' ? await action(runId, step, line, round)
+        : step.kind === 'decide' ? await decide(runId, step, line, round, key)
         : '';
       const kept = clip(output);
       patch(runId, r => ({ ...r, outputs: { ...r.outputs, [step.id]: kept }, last: line.main ? kept : r.last }));
       line.last = kept;
       remember(runId, key, { done: true, output: kept, sessionId: line.sessionId });
       const said = run(runId).steps[step.id]?.note;
-      const keepNote = (step.kind === 'http' || step.kind === 'branch' || step.kind === 'run') && said;
+      const keepNote = (step.kind === 'http' || step.kind === 'branch' || step.kind === 'run' || step.kind === 'decide') && said;
       mark(runId, step.id, { status: 'done', endedAt: Date.now(), note: keepNote ? said : step.kind === 'repeat' || step.kind === 'approval' ? output : output.split('\n')[0]!.slice(0, 160) });
       return kept;
     } catch (error) {

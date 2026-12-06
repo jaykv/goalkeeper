@@ -3,11 +3,11 @@
  * Branches fork and join, a loop shows its measure round by round, and the node waiting on you
  * stands out. Hover a node for its note; click it to jump to its card below.
  */
-import { Bot, FileText, GitFork, Globe, Hand, Plug, Repeat, ShieldCheck, Split, Terminal, Variable } from 'lucide-react';
+import { Bot, FileText, GitFork, Globe, Hand, Plug, Repeat, Scale, ShieldCheck, Split, Terminal, Variable } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Run, Step, StepState, StepStatus } from './api.ts';
 
-const ICON: Record<Step['kind'], typeof Bot> = { agent: Bot, check: ShieldCheck, approval: Hand, parallel: GitFork, repeat: Repeat, report: FileText, run: Terminal, http: Globe, set: Variable, branch: Split, action: Plug };
+const ICON: Record<Step['kind'], typeof Bot> = { agent: Bot, check: ShieldCheck, approval: Hand, parallel: GitFork, repeat: Repeat, report: FileText, run: Terminal, http: Globe, set: Variable, branch: Split, action: Plug, decide: Scale };
 
 const TONE: Record<StepStatus | 'idle', string> = {
   idle: 'border-border bg-background text-muted-foreground',

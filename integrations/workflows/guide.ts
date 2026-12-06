@@ -14,6 +14,8 @@ At most ${MAX_STEPS} steps in all. Each step is {kind, title, ...}; its id is ma
 Steps that use a model:
 - agent {prompt, readOnly?, runner?, model?, fallback?}: an agent's turn. Agent steps build one change together in the run's own session; readOnly looks without changing anything.
 
+- decide {context, questions: {name: question}, runner?, model?}: a judgement without a turn. A look-only agent answers named questions about context (a template) with probabilities, and changes nothing. A question is {type: choice, instructions, options: {name: what it means}} | {type: score, instructions, levels: [lowest first]} | {type: boolean, instructions, criteria?: {true?, false?}}. Its output is {"answers": {name: …}}: a choice gives .choice and .probabilities, a score gives .score (the weighted level) and .probabilities, a boolean gives .probability that it is true. It never decides yes or no itself: follow it with a branch on a threshold, such as {{steps.judge.answers.risky.probability}} above 0.7.
+
 Deterministic steps (no model; prefer these whenever the work is mechanical):
 - run {command, onFail?: stop|continue}: a shell command in the work so far. What it prints is the output. It reads data as environment variables, never spliced into the command: $INPUT, $LAST, $STEP_<ID> (id upper-cased, dashes as _), $VAR_<NAME>.
 - check {command, onFail: stop|fix|continue, attempts?}: a command that must pass (exit 0). fix hands a failure back to the agent and checks again.

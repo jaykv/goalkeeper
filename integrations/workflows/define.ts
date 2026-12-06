@@ -1,10 +1,11 @@
 /** Checking a workflow a person (or Keeper) wrote, and the starting points offered for one. */
 import { EVENTS, HTTP_METHODS, TESTS, type Condition, type HttpMethod, type Step, type Trigger, type Workflow } from './api.ts';
+import { checkQuestions } from './decide.ts';
 
 export const MAX_STEPS = 40;
 export const MAX_ROUNDS = 20;
 /** What may go inside a branch, loop or path: everything but another parallel or repeat. */
-export const NESTED: Step['kind'][] = ['agent', 'check', 'approval', 'report', 'run', 'http', 'set', 'branch', 'action'];
+export const NESTED: Step['kind'][] = ['agent', 'check', 'approval', 'report', 'run', 'http', 'set', 'branch', 'action', 'decide'];
 /** Steps that never start a model. */
 export const DETERMINISTIC: Step['kind'][] = ['check', 'run', 'http', 'set', 'branch', 'action'];
 const NAME = /^[a-z_][a-z0-9_]{0,39}$/i;
@@ -149,6 +150,16 @@ export function checkSteps(raw: unknown, nested = false, used = new Set<string>(
         if (!/^[a-z0-9-]+\.[a-z0-9-]+$/.test(action)) throw new Error(`${where}: an action is named <integration>.<verb>, such as slack.post`);
         return { id, kind, title, action, with: fields(input.with, where) };
       }
+      case 'decide':
+        return {
+          id,
+          kind,
+          title,
+          context: text(input.context, `${where} context`),
+          questions: checkQuestions(input.questions, where),
+          ...(word(input.runner) && { runner: word(input.runner) }),
+          ...(word(input.model) && { model: word(input.model) }),
+        };
       default:
         throw new Error(`${where}: no step kind "${kind}"`);
     }

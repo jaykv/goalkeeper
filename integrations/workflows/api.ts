@@ -49,7 +49,28 @@ export type Step =
   /** Takes one path or the other on a value: no agent decides. */
   | { id: string; kind: 'branch'; title: string; when: Condition; then: Step[]; else?: Step[] }
   /** Something another integration does, such as posting to Slack: `GET /workflows/actions` lists them. */
-  | { id: string; kind: 'action'; title: string; action: string; with: Record<string, string> };
+  | { id: string; kind: 'action'; title: string; action: string; with: Record<string, string> }
+  /**
+   * A judgement, not a turn: named, typed questions about `context`, answered by a look-only agent with
+   * full probabilities. It never says yes or no itself; a branch on a threshold you wrote does that.
+   * The shape is the Standard Agents spec's decision request (standardagentspec.org).
+   */
+  | { id: string; kind: 'decide'; title: string; context: string; questions: Record<string, Question>; runner?: string; model?: string };
+
+/** One question for a decide step. */
+export type Question =
+  /** Which of the named options; each value says what it means. */
+  | { type: 'choice'; instructions: string; options: Record<string, string> }
+  /** Where on an ordered rubric, from 0. */
+  | { type: 'score'; instructions: string; levels: string[] }
+  /** How likely the statement in `instructions` is true. */
+  | { type: 'boolean'; instructions: string; criteria?: { true?: string; false?: string } };
+
+/** What a decide step outputs for each question; probabilities are numbers from 0 to 1. */
+export type DecideAnswer =
+  | { type: 'choice'; choice: string; probabilities: Record<string, number> }
+  | { type: 'score'; score: number; probabilities: Record<string, number> }
+  | { type: 'boolean'; probability: number };
 
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 export type HttpMethod = (typeof HTTP_METHODS)[number];

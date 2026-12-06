@@ -3,6 +3,7 @@ import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalke
 import { api, defineWebIntegration, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import {
   ArrowDown, Bot, Check, CircleDashed, ClipboardPaste, Clock, FileText, GitFork, Globe, Hand, Loader2, Play, Plug, Plus, Repeat, ShieldCheck, Sparkles, Split, Square, Terminal, Trash2, Variable, Workflow as WorkflowIcon, X, Zap,
+  Scale,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -42,6 +43,7 @@ const KIND: Record<Step['kind'], { label: string; icon: typeof Bot; blurb: strin
   set: { label: 'Set values', icon: Variable, blurb: 'Name or pick out values for later steps' },
   branch: { label: 'If', icon: Split, blurb: 'One path or another, by a value' },
   action: { label: 'Action', icon: Plug, blurb: 'Something another integration does' },
+  decide: { label: 'Decide', icon: Scale, blurb: 'A model judges typed questions; a branch acts on the answer' },
 };
 /** Steps that never start a model: shown as such, so a workflow's cost is plain at a glance. */
 const DETERMINISTIC = new Set<Step['kind']>(['check', 'run', 'http', 'set', 'branch', 'action']);
@@ -252,6 +254,7 @@ function Node({ step, state, children }: { step: Step; state?: StepState; childr
     : step.kind === 'http' ? `${step.method} ${step.url}`
     : step.kind === 'set' ? Object.entries(step.values).map(([k, v]) => `${k} = ${v}`).join(' · ')
     : step.kind === 'branch' ? `If ${step.when.value} ${TEST_WORDS[step.when.is]}${step.when.to !== undefined ? ` ${step.when.to}` : ''}`
+    : step.kind === 'decide' ? Object.entries(step.questions).map(([n, q]) => `${n} (${q.type === 'boolean' ? 'how likely' : q.type})`).join(' · ')
     : step.kind === 'action' ? `${step.action}${Object.keys(step.with).length ? ` · ${Object.entries(step.with).map(([k, v]) => `${k}: ${v}`).join(' · ')}` : ''}`
     : `${step.branches.length} branches at once${step.pick === 'measure' ? `; the best by \`${step.measure?.command}\` wins` : step.pick === 'you' ? '; you pick one' : ''}`;
   return (
@@ -262,6 +265,7 @@ function Node({ step, state, children }: { step: Step; state?: StepState; childr
           <p className="flex items-center gap-1.5 text-sm font-medium">
             <Icon size={13} className="text-muted-foreground" /> {step.title}
             {DETERMINISTIC.has(step.kind) && <span className="rounded bg-muted px-1 text-[10px] font-normal text-muted-foreground" title="Runs the same way every time; no model">no model</span>}
+            {step.kind === 'decide' && <span className="rounded bg-muted px-1 text-[10px] font-normal text-muted-foreground" title="A model gives probabilities and changes nothing; a branch acts on them">judged</span>}
             {state?.endedAt && state.startedAt && <span className="text-xs font-normal text-muted-foreground">· {Math.max(1, Math.round((state.endedAt - state.startedAt) / 1000))} s</span>}
           </p>
           <p className="line-clamp-2 text-xs text-muted-foreground">{detail}</p>
@@ -479,6 +483,36 @@ function Webhook({ id }: { id: string }) {
 
 // ---------- Building one ----------
 
+/** Questions are edited as JSON: the shapes differ, and the guide says each in one line. */
+function DecideFields({ step, up }: { step: Extract<Step, { kind: 'decide' }>; up: (patch: Partial<Step>) => void }) {
+  const [text, setText] = useState(() => JSON.stringify(step.questions, null, 2));
+  const [bad, setBad] = useState('');
+  return (
+    <>
+      <textarea className={field} rows={2} placeholder="What to judge: {{last}}, {{steps.<id>}}" value={step.context} onChange={e => up({ context: e.target.value })} aria-label="Context" />
+      <textarea
+        className={`${field} font-mono text-xs`}
+        rows={6}
+        aria-label="Questions"
+        value={text}
+        onChange={e => {
+          setText(e.target.value);
+          try {
+            up({ questions: JSON.parse(e.target.value) });
+            setBad('');
+          } catch {
+            setBad('Not JSON yet');
+          }
+        }}
+      />
+      <p className="text-xs text-muted-foreground">
+        {bad || 'Each question: {"type": "boolean", "instructions"}, {"type": "choice", "instructions", "options": {"name": "meaning"}} or {"type": "score", "instructions", "levels": ["lowest", …]}.'} Its answers are{' '}
+        <code>{`{{steps.${step.id}.answers.<name>.probability}}`}</code>, <code>.choice</code> or <code>.score</code>: add an If after it to act on them.
+      </p>
+    </>
+  );
+}
+
 let made = 0;
 const fresh = (kind: Step['kind']): Step => {
   const id = `${kind}-${Date.now().toString(36).slice(-3)}${made++}`;
@@ -494,6 +528,7 @@ const fresh = (kind: Step['kind']): Step => {
     case 'set': return { id, kind, title: 'Set values', values: { name: '{{last}}' } };
     case 'branch': return { id, kind, title: 'If', when: { value: '{{last}}', is: 'not-empty' }, then: [fresh('report')] };
     case 'action': return { id, kind, title: 'Action', action: '', with: {} };
+    case 'decide': return { id, kind, title: 'Decide', context: '{{last}}', questions: { risky: { type: 'boolean', instructions: 'This change could break something people rely on.' } } };
   }
 };
 
@@ -645,6 +680,8 @@ function StepFields({ step, set }: { step: Step; set: (s: Step) => void }) {
       );
     case 'action':
       return <ActionFields step={step} up={up} />;
+    case 'decide':
+      return <DecideFields step={step} up={up} />;
     case 'parallel':
       return (
         <>
