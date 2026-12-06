@@ -93,7 +93,7 @@ export function ConnectionMap({ projects, repos, bots, workflows }: { projects: 
           </table>
         ) : (
           <div className="overflow-x-auto">
-            <svg viewBox={`0 0 ${W} ${H}`} className="min-w-[36rem]" width="100%" role="img" aria-label={`${groups.length} projects, ${used.length} repositories, ${workers.length} Bots and workflows, connected`} onMouseLeave={() => setFocus(undefined)}>
+            <svg viewBox={`0 0 ${W} ${H}`} className="min-w-[36rem]" width="100%" role="group" aria-label={`${groups.length} projects, ${used.length} repositories, ${workers.length} Bots and workflows, connected`} onMouseLeave={() => setFocus(undefined)}>
               {edges.map(([a, b]) => (
                 <path key={a + b} d={path(node.get(a)!, node.get(b)!)} fill="none" stroke={edgeLit(a, b) && focus ? 'var(--s1)' : 'var(--axis)'} strokeWidth={edgeLit(a, b) && focus ? 2 : 1.25} opacity={edgeLit(a, b) ? 1 : 0.25} />
               ))}

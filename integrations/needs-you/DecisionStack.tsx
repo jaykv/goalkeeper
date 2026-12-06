@@ -85,7 +85,7 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
             </label>
           ))}
           <label className="flex items-center gap-2 rounded-lg border border-border px-3 py-2">
-            <input type="radio" name={decision.id} checked={choice === ''} onChange={() => setChoice('')} />
+            <input type="radio" name={decision.id} aria-label="Answer in your own words" checked={choice === ''} onChange={() => setChoice('')} />
             <input className={field} placeholder="Other" aria-label="Other answer" value={other} onFocus={() => setChoice('')} onChange={e => setOther(e.target.value)} />
           </label>
         </fieldset>

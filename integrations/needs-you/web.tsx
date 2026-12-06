@@ -127,17 +127,20 @@ function NeedsYou() {
               return (
                 <Fragment key={d.id}>
                 {heading && (
-                  <p className="flex items-center gap-2 px-2 pb-0.5 pt-3 text-xs font-medium">
+                  <h2 className="flex items-center gap-2 px-2 pb-0.5 pt-3 text-xs font-medium">
                     {source(d)}
-                    <span className="font-normal text-muted-foreground">{open.filter(x => source(x) === source(d)).length}</span>
-                  </p>
+                    <span className="font-normal text-muted-foreground">
+                      {open.filter(x => source(x) === source(d)).length}
+                      <span className="sr-only"> waiting</span>
+                    </span>
+                  </h2>
                 )}
                 <button
                   onClick={() => setChosen(d.id)}
-                  aria-current={i === at}
+                  aria-current={i === at ? 'true' : undefined}
                   className={`flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors ${i === at ? 'bg-muted' : 'hover:bg-card'}`}
                 >
-                  <Icon size={14} className="mt-0.5 shrink-0 text-muted-foreground" aria-label={label} role="img" />
+                  <Icon size={14} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{d.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">

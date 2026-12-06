@@ -88,6 +88,14 @@ export function Shell() {
 
   return (
     <SlotsContext.Provider value={slots}>
+      {/* For keyboards and screen readers: past the rail and the list, straight to the page. */}
+      <a
+        href="#main"
+        onClick={e => (e.preventDefault(), document.getElementById('main')?.focus())}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background"
+      >
+        Skip to the page
+      </a>
       <div className={`flex h-full gap-1 p-1.5 ${flat ? 'flex-col' : ''}`}>
         <nav
           className={`flex shrink-0 items-center gap-1 ${flat ? 'h-10 flex-row overflow-x-auto px-1' : 'w-10 flex-col py-1'} ${layout.rail === 'right' || layout.rail === 'bottom' ? 'order-last' : ''}`}
@@ -116,7 +124,7 @@ export function Shell() {
               ))}
             </aside>
           )}
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col overflow-hidden outline-none">
             <Routes>
               {slots.routes.map(route => (
                 <Route key={route.path} path={route.path} element={route.element} />
