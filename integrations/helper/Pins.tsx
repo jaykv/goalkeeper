@@ -47,8 +47,9 @@ function PinCard({ pin, onClose }: { pin: Drawn; onClose: () => void }) {
       aria-label={pin.title}
       data-keeper
       data-testid="keeper-pin"
-      className={`${saved.place ? 'fixed' : ''} pointer-events-auto z-30 w-80 overflow-hidden rounded-xl border border-border bg-background shadow-lg`}
-      style={saved.place ? { left: saved.place.x, top: saved.place.y } : undefined}
+      className={`${saved.place ? 'fixed' : ''} pointer-events-auto z-30 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-background shadow-lg`}
+      // A place kept from a wider window is pulled back on screen, so the card can always be reached.
+      style={saved.place ? { left: Math.max(0, Math.min(saved.place.x, window.innerWidth - 80)), top: Math.max(0, Math.min(saved.place.y, window.innerHeight - 40)) } : undefined}
     >
       <header onPointerDown={drag} className="flex cursor-grab touch-none select-none items-center gap-1.5 border-b border-border bg-card px-2 py-1 active:cursor-grabbing">
         <GripHorizontal size={14} className="text-muted-foreground" />
