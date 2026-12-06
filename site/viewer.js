@@ -184,6 +184,12 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+/** Text with `backticked` parts as code, still as text nodes only. */
+export function inline(text) {
+  const parts = String(text).split(/`([^`\n]+)`/);
+  return parts.map((part, i) => (i % 2 ? el('code', { class: 'tick' }, part) : part)).filter(p => p !== '');
+}
+
 function stepList(steps, nested = false) {
   return el(
     'ol',
@@ -196,7 +202,7 @@ function stepList(steps, nested = false) {
         s.kind && el('span', { class: 'muted' }, ` · ${s.kind}`),
         s.command && el('code', { class: 'cmd' }, s.command),
         s.url && el('code', { class: 'cmd' }, s.url),
-        s.prompt && el('details', {}, el('summary', {}, 'What it is told'), el('p', { class: 'prompt' }, s.prompt)),
+        s.prompt && el('details', {}, el('summary', {}, 'What it is told'), el('p', { class: 'prompt' }, inline(s.prompt))),
         s.steps.length > 0 && stepList(s.steps, true),
       ),
     ),
@@ -266,7 +272,7 @@ function render(root, shared) {
       el('p', { class: 'kicker' }, `Shared ${view.label}`),
       el('h1', {}, view.name),
       view.facts.length > 0 && el('p', { class: 'facts' }, view.facts.map(f => el('span', { class: 'chip' }, f))),
-      view.lines.map(l => el('div', { class: 'line' }, el('h3', {}, l.title), el(l.raw ? 'pre' : 'p', {}, l.text))),
+      view.lines.map(l => el('div', { class: 'line' }, el('h3', {}, l.title), l.raw ? el('pre', {}, l.text) : el('p', {}, inline(l.text)))),
       view.steps.length > 0 && el('div', { class: 'line' }, el('h3', {}, 'Steps'), stepList(view.steps)),
       view.runs.length > 0 &&
         el('div', { class: 'runs' }, el('h3', {}, 'Runs on your machine'), view.runs.map(r => el('code', { class: 'cmd' }, r))),

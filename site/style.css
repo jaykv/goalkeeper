@@ -66,3 +66,4 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 .open { border-color: var(--accent); }
 .problem { color: var(--warn); margin: 0.4rem 0 0; font-size: 0.88rem; }
 .problem:empty { display: none; }
+.tick { font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); border-radius: 4px; padding: 0.05rem 0.3rem; }
