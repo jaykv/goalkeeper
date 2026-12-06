@@ -4,7 +4,7 @@ import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 export { isolation } from '../repos/sandbox.ts';
 import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
-import { ProvidersService } from '../providers/api.ts';
+import { costOf, ProvidersService, type ModelFacts } from '../providers/api.ts';
 import { SessionsService, transcript, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
 
 const KEYS: Record<string, string> = {
@@ -28,7 +28,7 @@ const mastraHooks = (mods: ToolHooks) => ({
   },
 });
 
-export async function runMastra(request: RunRequest, model: any, hidden?: Hidden): Promise<{ usage?: { inputTokens?: number; outputTokens?: number } }> {
+export async function runMastra(request: RunRequest, model: any, hidden?: Hidden, facts?: ModelFacts): Promise<{ usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number } }> {
   const { session, readOnly, emit, signal } = request;
   const workspace = new Workspace({
     id: `session-${session.id}`,
@@ -93,7 +93,8 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
     }
     flush();
     const used = await stream.totalUsage.catch(() => undefined);
-    return { usage: used && { inputTokens: used.inputTokens, outputTokens: used.outputTokens } };
+    const costUsd = used && costOf({ inputTokens: used.inputTokens, outputTokens: used.outputTokens, cachedInputTokens: used.cachedInputTokens }, facts);
+    return { usage: used && { inputTokens: used.inputTokens, outputTokens: used.outputTokens, ...(costUsd !== undefined && { costUsd }) } };
   } finally {
     await mcp?.disconnect();
     await workspace.destroy();
@@ -126,7 +127,7 @@ const setup: ServerSetup = ctx => {
       const id = request.session.model ?? models()[0]?.id;
       const model = id && (providers.resolve(id) ?? fromEnv().find(m => m.id === id)?.id);
       if (!model) throw new Error(`The model "${id}" is no longer configured`);
-      return runMastra(request, model, hiddenFrom(ctx.privatePaths));
+      return runMastra(request, model, hiddenFrom(ctx.privatePaths), providers.facts(id));
     },
   };
   ctx.use(SessionsService).registerRunner(runner);

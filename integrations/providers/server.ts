@@ -1,6 +1,6 @@
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { StoreService } from '../store/api.ts';
-import { ProvidersService, type Provider, type PublicProvider } from './api.ts';
+import { FACT_NUMBERS, ProvidersService, type ModelFacts, type Provider, type PublicProvider } from './api.ts';
 
 const asRecord = (value: unknown): Record<string, string> => {
   if (value === undefined || value === null) return {};
@@ -52,6 +52,38 @@ async function call(provider: Provider, path: string, body?: unknown): Promise<a
   }
 }
 
+/** Facts for the listed models only: non-negative numbers and a yes/no for images. */
+export function parseFacts(value: unknown, models: string[]): Record<string, ModelFacts> {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'facts must be an object keyed by model id');
+  const out: Record<string, ModelFacts> = {};
+  for (const [model, given] of Object.entries(value as Record<string, any>)) {
+    if (!models.includes(model)) throw new HttpError(400, `"${model}" is not one of this provider's models`);
+    if (!given || typeof given !== 'object' || Array.isArray(given)) throw new HttpError(400, `facts for "${model}" must be an object`);
+    const facts: ModelFacts = {};
+    for (const key of FACT_NUMBERS) {
+      if (given[key] === undefined || given[key] === null || given[key] === '') continue;
+      const n = Number(given[key]);
+      if (!Number.isFinite(n) || n < 0) throw new HttpError(400, `${key} for "${model}" must be a number of 0 or more`);
+      facts[key] = n;
+    }
+    if (given.supportsImages !== undefined) facts.supportsImages = given.supportsImages === true;
+    if (Object.keys(facts).length) out[model] = facts;
+  }
+  return out;
+}
+
+const PRICES = ['inputPrice', 'outputPrice', 'cachedPrice'];
+const withLimits = (given: Record<string, ModelFacts>, kept: Record<string, ModelFacts>) => {
+  const out: Record<string, ModelFacts> = {};
+  for (const model of new Set([...Object.keys(given), ...Object.keys(kept)])) {
+    const limits = Object.fromEntries(Object.entries(kept[model] ?? {}).filter(([k]) => !PRICES.includes(k)));
+    const merged = { ...limits, ...given[model] };
+    if (Object.keys(merged).length) out[model] = merged;
+  }
+  return out;
+};
+
 const listModels = async (provider: Provider): Promise<string[]> =>
   ((await call(provider, '/models')).data ?? []).map((m: { id: string }) => m.id).filter(Boolean);
 
@@ -74,13 +106,18 @@ const setup: ServerSetup = ctx => {
     const headers = body.headers === undefined ? (kept?.headers ?? {}) : asRecord(body.headers);
     const models = body.models === undefined ? (saved?.models ?? []) : body.models;
     if (!Array.isArray(models) || models.some(m => typeof m !== 'string' || !m.trim())) throw new HttpError(400, 'models must be a list of model ids');
+    const listed = models.map((m: string) => m.trim());
+    const keptFacts = Object.fromEntries(Object.entries(saved?.facts ?? {}).filter(([m]) => listed.includes(m)));
+    // The form sends prices only: limits brought in from a model list stay.
+    const facts = body.facts === undefined ? keptFacts : withLimits(parseFacts(body.facts, listed), keptFacts);
     return {
       id,
       baseUrl,
       auth: body.auth === 'x-api-key' ? 'x-api-key' : 'bearer',
       apiKey: body.apiKey ? String(body.apiKey) : kept?.apiKey,
       headers,
-      models: models.map((m: string) => m.trim()),
+      models: listed,
+      ...(Object.keys(facts).length && { facts }),
     };
   }
 
@@ -94,6 +131,40 @@ const setup: ServerSetup = ctx => {
       // The key goes in headers ourselves, so that either auth scheme is sent as chosen.
       return { providerId: provider.id, modelId, url: provider.baseUrl, apiKey: provider.auth === 'bearer' ? provider.apiKey : undefined, headers: requestHeaders(provider) };
     },
+    facts(id) {
+      const slash = id.indexOf('/');
+      return providers.get(id.slice(0, slash))?.facts?.[id.slice(slash + 1)];
+    },
+  });
+
+  /**
+   * Every model as a Standard Agents model definition: `provider` is a name, never a key or an
+   * address, so the list is safe to hand around.
+   */
+  ctx.route('GET', '/providers/models', () => ({
+    models: providers.all().flatMap(p => p.models.map(m => ({ name: `${p.id}/${m}`, provider: p.id, model: m, ...p.facts?.[m] }))),
+  }));
+  /** Takes prices and limits from such a list, for models already set up; reports the rest. */
+  ctx.route('POST', '/providers/models', ({ body }) => {
+    if (!Array.isArray(body?.models)) throw new HttpError(400, 'Send { models: [...] }, as GET /providers/models gives them');
+    const skipped: string[] = [];
+    const byProvider = new Map<string, Record<string, unknown>>();
+    for (const entry of body.models) {
+      const provider = typeof entry?.provider === 'string' ? providers.get(entry.provider) : undefined;
+      if (!provider || !provider.models.includes(entry.model)) {
+        skipped.push(String(entry?.name ?? entry?.model ?? '?'));
+        continue;
+      }
+      byProvider.set(provider.id, { ...(byProvider.get(provider.id) ?? {}), [entry.model]: entry });
+    }
+    let updated = 0;
+    for (const [id, given] of byProvider) {
+      const provider = providers.get(id)!;
+      const facts = { ...provider.facts, ...parseFacts(given, provider.models) };
+      updated += Object.keys(given).length;
+      providers.put({ ...provider, facts });
+    }
+    return { updated, skipped };
   });
 
   ctx.route('GET', '/providers', () => providers.all().map(shown));

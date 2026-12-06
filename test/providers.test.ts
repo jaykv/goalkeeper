@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Session } from '@goalkeeper/sdk';
 // @ts-expect-error plain JavaScript
 import { filterReply, filterRequest } from '../integrations/browser-use/proxy.mjs';
+import { costOf } from '../integrations/providers/api.ts';
 import { discoverIntegrations, Kernel } from '../packages/server/src/kernel.ts';
 import { gitRepo, root, tmp, until } from './helpers.ts';
 
@@ -70,6 +71,30 @@ describe('a custom provider', () => {
       await expect(p.call('POST', '/providers', { name: 'x', baseUrl: bad, models: ['m'] }), bad).rejects.toThrow();
     }
     await p.kernel.stop();
+  });
+
+  it('keeps prices and limits per model, and trades them as Standard Agents model definitions', async () => {
+    const p = await server();
+    await p.call('POST', '/providers', { name: 'local', baseUrl, apiKey: 'sk-test', models: ['tiny'], facts: { tiny: { inputPrice: '2', outputPrice: 8 } } });
+    await expect(p.call('POST', '/providers', { name: 'local', baseUrl, models: ['tiny'], facts: { tiny: { inputPrice: -1 } } })).rejects.toThrow('0 or more');
+    await expect(p.call('POST', '/providers', { name: 'local', baseUrl, models: ['tiny'], facts: { other: { inputPrice: 1 } } })).rejects.toThrow('not one of');
+    const exported = await p.call('GET', '/providers/models');
+    expect(exported).toEqual({ models: [{ name: 'local/tiny', provider: 'local', model: 'tiny', inputPrice: 2, outputPrice: 8 }] });
+    expect(JSON.stringify(exported)).not.toContain('sk-test');
+
+    const brought = await p.call('POST', '/providers/models', { models: [{ provider: 'local', model: 'tiny', inputPrice: 3, maxContextTokens: 128000 }, { name: 'gone/x', provider: 'gone', model: 'x' }] });
+    expect(brought).toEqual({ updated: 1, skipped: ['gone/x'] });
+    // The form sends prices only; the limit brought in stays.
+    await p.call('POST', '/providers', { name: 'local', baseUrl, models: ['tiny'], facts: { tiny: { inputPrice: 1 } } });
+    expect((await p.call('GET', '/providers'))[0].facts).toEqual({ tiny: { maxContextTokens: 128000, inputPrice: 1 } });
+    await p.kernel.stop();
+  });
+
+  it('works out what a turn cost from its tokens', () => {
+    expect(costOf({ inputTokens: 1_000_000, outputTokens: 500_000 }, { inputPrice: 3, outputPrice: 15 })).toBe(10.5);
+    expect(costOf({ inputTokens: 1_000_000, cachedInputTokens: 500_000 }, { inputPrice: 2, cachedPrice: 0.2 })).toBeCloseTo(1.1);
+    expect(costOf({ inputTokens: 10 }, { maxContextTokens: 5 })).toBeUndefined();
+    expect(costOf({}, { inputPrice: 1 })).toBeUndefined();
   });
 
   it('runs a Mastra agent that edits the repository', async () => {

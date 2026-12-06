@@ -5,6 +5,24 @@ import type { PublicProvider } from './api.ts';
 
 const list = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 
+/** `model: input / output / cached`, USD per million tokens, one model a line. */
+export const parsePrices = (text: string) =>
+  Object.fromEntries(
+    text
+      .split('\n')
+      .filter(l => l.includes(':'))
+      .map(l => {
+        const [input, output, cached] = l.slice(l.indexOf(':') + 1).split('/').map(n => n.trim());
+        return [l.slice(0, l.indexOf(':')).trim(), { inputPrice: input || undefined, outputPrice: output || undefined, cachedPrice: cached || undefined }];
+      }),
+  );
+
+const showPrices = (p: PublicProvider) =>
+  Object.entries(p.facts ?? {})
+    .filter(([, f]) => f.inputPrice !== undefined || f.outputPrice !== undefined)
+    .map(([m, f]) => `${m}: ${f.inputPrice ?? ''} / ${f.outputPrice ?? ''}${f.cachedPrice !== undefined ? ` / ${f.cachedPrice}` : ''}`)
+    .join('\n');
+
 /** `Name: value`, one a line. */
 const parseHeaders = (text: string) =>
   Object.fromEntries(
@@ -30,6 +48,7 @@ function Row({ provider, onEdit }: { provider: PublicProvider; onEdit: () => voi
       <p className="truncate text-xs text-muted-foreground">
         {provider.baseUrl} · {provider.models.join(', ')} · {provider.hasKey ? 'key saved' : 'no key'}
         {provider.check?.ok === false && ' · check failed'}
+        {Object.values(provider.facts ?? {}).some(f => f.inputPrice !== undefined) && ' · prices set'}
       </p>
       {provider.check?.error && <p className="text-xs text-muted-foreground">{provider.check.error}</p>}
       {message.data && <p className="text-xs">It answered: {message.data.reply || '(nothing)'}</p>}
@@ -38,7 +57,7 @@ function Row({ provider, onEdit }: { provider: PublicProvider; onEdit: () => voi
   );
 }
 
-const EMPTY = { name: '', baseUrl: '', apiKey: '', auth: 'bearer', headers: '', models: '' };
+const EMPTY = { name: '', baseUrl: '', apiKey: '', auth: 'bearer', headers: '', models: '', prices: '' };
 
 function Models() {
   const providers = useApi<PublicProvider[]>('/providers');
@@ -53,7 +72,13 @@ function Models() {
     headers: form.headers.trim() ? parseHeaders(form.headers) : undefined,
   });
   const test = useSend<void, { models: string[] }>(() => ['/providers/test', 'POST', body()]);
-  const save = useSend<boolean>(force => ['/providers', 'POST', { ...body(), models: list(form.models), force }]);
+  const prices = () => {
+    const given = parsePrices(form.prices);
+    const models = list(form.models);
+    // Prices for a model no longer listed are dropped, not refused.
+    return Object.fromEntries(Object.entries(given).filter(([m]) => models.includes(m)));
+  };
+  const save = useSend<boolean>(force => ['/providers', 'POST', { ...body(), models: list(form.models), facts: prices(), force }]);
   const submit = (force: boolean) => save.mutate(force, { onSuccess: () => (setForm(EMPTY), test.reset()) });
   return (
     <div className="space-y-3">
@@ -65,7 +90,7 @@ function Models() {
         <Row
           key={p.id}
           provider={p}
-          onEdit={() => (save.reset(), setForm({ ...EMPTY, name: p.id, baseUrl: p.baseUrl, auth: p.auth, models: p.models.join(', ') }))}
+          onEdit={() => (save.reset(), setForm({ ...EMPTY, name: p.id, baseUrl: p.baseUrl, auth: p.auth, models: p.models.join(', '), prices: showPrices(p) }))}
         />
       ))}
       <Card className="space-y-2">
@@ -80,6 +105,9 @@ function Models() {
         </Labeled>
         <Labeled label="Extra headers, one Name: value a line (optional)"><textarea className={field} rows={2} value={form.headers} onChange={set('headers')} /></Labeled>
         <Labeled label="Model ids"><input className={field} value={form.models} onChange={set('models')} placeholder="qwen3-coder, llama-4" data-testid="provider-models" /></Labeled>
+        <Labeled label="Prices, so Spend can count them: model: input / output / cached, USD per million tokens, one a line (optional)">
+          <textarea className={field} rows={2} value={form.prices} onChange={set('prices')} placeholder="qwen3-coder: 0.4 / 1.6" data-testid="provider-prices" />
+        </Labeled>
         {test.data && (
           <div className="flex flex-wrap gap-1">
             {test.data.models.slice(0, 60).map(m => (
