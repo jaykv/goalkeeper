@@ -64,7 +64,13 @@ const setup: ServerSetup = ctx => {
         throw new HttpError(400, 'The pattern is not a regular expression');
       }
     }
-    return store.put({ id: randomUUID(), kind, text: requireString(body, 'text'), pattern, projectId: body.projectId || undefined, createdAt: Date.now() });
+    return store.put({ id: randomUUID(), kind, text: requireString(body, 'text'), pattern, projectId: body.projectId || undefined, locked: kind === 'principle' || kind === 'goal' ? body.locked === true || undefined : undefined, createdAt: Date.now() });
+  });
+  ctx.route('POST', '/principles/:id/lock', ({ params, body }) => {
+    const found = store.get(params.id!);
+    if (!found) throw new HttpError(404, 'No such principle');
+    if (found.kind === 'forbid' || found.kind === 'protect') throw new HttpError(409, 'Rules are always locked');
+    return store.put({ ...found, locked: body?.locked === true || undefined });
   });
   ctx.route('DELETE', '/principles/:id', ({ params }) => store.delete(params.id!));
 };

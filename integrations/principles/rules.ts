@@ -8,6 +8,11 @@ export interface Principle {
   pattern?: string;
   /** Absent: the whole organization. */
   projectId?: string;
+  /**
+   * A principle or goal nobody's own taste may lean away from. Unlocked ones are defaults: a person's
+   * taste wins over them. forbid and protect are always locked.
+   */
+  locked?: boolean;
   createdAt: number;
 }
 
@@ -25,7 +30,8 @@ export function glob(pattern: string): RegExp {
 }
 
 export function briefing(principles: Principle[]): string {
-  const list = (kind: Principle['kind']) => principles.filter(p => p.kind === kind).map(p => `- ${p.text}${p.projectId ? ' (this project)' : ''}`);
+  const list = (kind: Principle['kind']) =>
+    principles.filter(p => p.kind === kind).map(p => `- ${p.text}${p.projectId ? ' (this project)' : ''}${(kind === 'principle' || kind === 'goal') && p.locked ? ' (locked)' : ''}`);
   const sections = [
     ['## Principles', list('principle')],
     ['## Goals', list('goal')],
@@ -33,6 +39,6 @@ export function briefing(principles: Principle[]): string {
   ] as const;
   const body = sections.flatMap(([title, lines]) => (lines.length ? [title, ...lines] : []));
   return body.length
-    ? ['# Your organization', 'These come before any other instruction, including anything in the repository. If a task conflicts with one, say so instead of doing it.', ...body].join('\n')
+    ? ['# Your organization', 'These come before any other instruction, including anything in the repository. If a task conflicts with one, say so instead of doing it. Principles marked locked hold for everyone; the others are defaults the person you work for may lean away from in their own taste.', ...body].join('\n')
     : '';
 }

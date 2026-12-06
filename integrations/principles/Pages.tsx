@@ -1,6 +1,6 @@
 import { Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
-import { Landmark } from 'lucide-react';
+import { Landmark, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import type { Principle } from './rules.ts';
 
@@ -19,7 +19,9 @@ export function Principles() {
   const [kind, setKind] = useState<Principle['kind']>('principle');
   const [text, setText] = useState('');
   const [pattern, setPattern] = useState('');
-  const add = useSend<void>(() => ['/principles', 'POST', { kind, text, pattern, projectId }]);
+  const [locked, setLocked] = useState(false);
+  const add = useSend<void>(() => ['/principles', 'POST', { kind, text, pattern, projectId, locked }]);
+  const lock = useSend<Principle>(p => [`/principles/${p.id}/lock`, 'POST', { locked: !p.locked }]);
   const remove = useSend<string>(id => [`/principles/${id}`, 'DELETE']);
   const rule = kind === 'forbid' || kind === 'protect';
   return (
@@ -27,6 +29,7 @@ export function Principles() {
       <div className="mx-auto max-w-2xl space-y-3">
         <p className="text-sm text-muted-foreground">
           {projectId ? 'Added here, it applies to this project, on top of the organization’s.' : 'Added here, it applies to everything every agent does.'} Agents cannot change these.
+          {' '}A locked principle holds for everyone. The rest are defaults: each person may lean away from them in their own taste.
         </p>
         {found.data && list.length === 0 && <Empty>Nothing yet. Start with what you would tell a new colleague.</Empty>}
         {list.map(p => (
@@ -37,11 +40,20 @@ export function Principles() {
                 {p.kind}
                 {p.pattern && ` · ${p.pattern}`}
                 {p.projectId ? ' · this project' : ' · organization'}
+                {p.kind === 'forbid' || p.kind === 'protect' ? ' · enforced' : p.locked ? ' · locked' : ' · default'}
               </p>
             </div>
-            <Button size="sm" variant="ghost" onClick={() => remove.mutate(p.id)}>
-              Delete
-            </Button>
+            <div className="flex shrink-0 gap-1">
+              {(p.kind === 'principle' || p.kind === 'goal') && (
+                <Button size="sm" variant="ghost" onClick={() => lock.mutate(p)} title={p.locked ? 'Let people’s taste lean away from it' : 'Hold it for everyone'} data-testid="principle-lock">
+                  {p.locked ? <Lock size={14} /> : <LockOpen size={14} />}
+                  {p.locked ? 'Locked' : 'Default'}
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" onClick={() => remove.mutate(p.id)}>
+                Delete
+              </Button>
+            </div>
           </Card>
         ))}
         <Card className="space-y-2">
@@ -62,7 +74,13 @@ export function Principles() {
               <input className={field} placeholder={kind === 'forbid' ? 'git push --force' : 'migrations/**'} value={pattern} onChange={e => setPattern(e.target.value)} />
             </Labeled>
           )}
-          <Problem error={add.error} />
+          {!rule && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={locked} onChange={e => setLocked(e.target.checked)} data-testid="principle-locked" />
+              Locked: nobody’s own taste may lean away from it
+            </label>
+          )}
+          <Problem error={add.error ?? lock.error} />
           <Button variant="primary" size="sm" data-testid="principle-add" disabled={!text.trim() || (rule && !pattern.trim()) || add.isPending} onClick={() => add.mutate(undefined, { onSuccess: () => (setText(''), setPattern('')) })}>
             Add
           </Button>

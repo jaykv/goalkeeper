@@ -272,6 +272,23 @@ top of every agent's briefing; a project can add its own. Two kinds are enforced
 
 Agents have no way to edit these, and every change to them is in the provenance record.
 
+A principle or goal is **locked** (it holds for everyone) or a **default** (a person's own taste may
+lean away from it). Forbid and protect are always locked.
+
+### Forks and your taste
+
+Agents do not only stop at go/no-go. At a fork in the implementation, a choice where reasonable
+people would go different ways, an agent calls `fork_ask` with two to four options, a trade-off for
+each and the one it leans to. It lands in Needs you and the agent keeps working on the rest; your
+answer reaches it through `fork_check`, or as your next message once its turn ends.
+
+**Your taste** in the rail holds your own leanings. They are told to agents working for you, after
+the organization's locked principles and ahead of its defaults and the codebase's conventions. Any
+answered fork can be kept as taste in one step, so that kind of question stops coming. You set how
+often agents stop to ask (often, when it matters, rarely): rarely is close to letting agents churn,
+often is close to pairing. The page counts how often you chose something other than the agent's
+lean: the part of the work that is yours.
+
 ## Provenance
 
 On by default. Every session, who asked for it, the exact briefing each agent got, every tool call
@@ -482,7 +499,8 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `dreams` | Journals, checked notes, insights and proposed skills |
 | `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
 | `provenance` | The tamper-evident record above |
-| `principles` | Organization principles, goals and enforced rules |
+| `principles` | Organization principles, goals and enforced rules; each principle locked or a default |
+| `taste` | Forks: agents ask at real implementation choices; your own taste, told to your agents; how often you chose differently from them |
 | `workflows` | Agent steps, checks, your approval, parallel branches and repeat-until-better loops, started by hand, schedule or event |
 | `agent-plugins` | agent-plugins.org skills and MCP servers |
 | `artifacts` | Documents agents publish for people |
@@ -515,6 +533,7 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - Session sharing, teams, accounts, billing.
 - The interface polls every second or two.
 - Search by meaning covers notes and playbooks, not Wiki pages, and needs an embeddings endpoint: no model runs inside goalkeeper.
+- Taste is one person's: there are no accounts, so a team cannot yet see whose taste leans away from which default.
 - Hooks are server-side. The interface has slots to add to, but no way to wrap or replace what is there.
 
 ## Tested, and not
@@ -537,6 +556,10 @@ reading them, a Slack action, and an agent drafting a workflow that is checked a
 A decide step is tested with the scripted agent answering, including a first answer that does not fit,
 and a branch acting on it. Not yet tried: describing a workflow to a real model, or a decide step
 answered by a real model.
+
+Forks are tested with the scripted agent asking, a person answering with another option, and the
+answer arriving as the next message. Not yet tried: whether a real model asks at the right moments,
+and how often, at each of the three settings.
 
 Role presets and Needs you rules are tested with the scripted agent: applying, switching, keeping and removing a preset, and a rule filing away a report but never an approval. Not yet tried: a preset's Bots and workflows with a real model, a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry

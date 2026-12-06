@@ -1,0 +1,9 @@
+{
+  "id": "taste",
+  "name": "Forks and your taste",
+  "description": "Agents stop at real implementation choices and ask you, with options and the one they lean to. Your answers can become your taste: told only to agents working for you, above the organization's defaults and below its locked rules.",
+  "category": "Goals and loops",
+  "requires": ["store", "sessions", "needs-you"],
+  "optional": ["principles"],
+  "portable": [{ "collection": "taste", "label": "Your taste" }]
+}
