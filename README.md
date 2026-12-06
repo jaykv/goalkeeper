@@ -97,6 +97,20 @@ when the Mastra agent is chosen; Bots and triggers use the first.
 
 `GOALKEEPER_MASTRA_MODEL=provider/model`, with that provider's key, uses Mastra's model router.
 
+Each model can carry prices (USD per million tokens: input, output, cached) for the Spend card when
+the agent reports tokens but not cost, and limits. `GET /api/providers/models` gives the list as
+[Standard Agents](https://standardagentspec.org) model definitions, with no keys or addresses, and
+`POST /api/providers/models` brings prices and limits back in for models already set up.
+
+### Standard Agents
+
+The `runner-standard-agents` integration (off by default) runs agents hosted on any runtime that
+implements the Standard Agents thread API: set `STANDARD_AGENTS_URL` (the API prefix) and
+`STANDARD_AGENTS_TOKEN`. Its agents are picked like models. A session keeps one thread on the
+runtime, and Stop stops the run there. The agent works on the runtime, not in your repository, with
+its own tools: goalkeeper sees what it reports and cannot refuse a call first, so mods only hear about
+tool calls after they ran. The token is only sent over https, or to this machine.
+
 ### Fallbacks
 
 Settings → Fallbacks. When a try fails, its message is read as rate limited or overloaded, timed
@@ -179,8 +193,11 @@ nothing is uploaded, and the part after `#` never reaches a server. It carries s
 values are blanked (the redact mod scrubs it through `ShareHook`), and memory, history, its
 repository and project, and a webhook's secret stay behind. Paste the link or code on **Add something
 shared** (`/share`, "Paste a Bot" on Bots and Workflows, or the palette) to see it whole first, then
-pick where it works. A Bot's measure command and wake schedule, and a workflow's being on, arrive off
-unless you tick them. Paste one to Keeper and it opens that page for you. Any integration's `portable`
+pick where it works. **What it will do** lists every command it runs, address it calls, action it
+takes and agent it asks for, and nothing is added until you tick that you read it. A code also says
+its version (it goes up when you share it again after a change), when it was made, a name if the
+sharer typed one, and which integrations it needs; codes from before that still open. A Bot's measure
+command and wake schedule, and a workflow's being on, arrive off unless you tick them. Paste one to Keeper and it opens that page for you. Any integration's `portable`
 collection can be shared with `shareable()` from `integrations/universes/share.ts`.
 
 The link opens a **public page** (`site/`, published to GitHub Pages by `.github/workflows/pages.yml`)
@@ -428,6 +445,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `store`, `repos`, `sessions` | Records; repositories and clones; composer, session list, chat, restore to before a message |
 | `session-progress`, `-shell`, `-code`, `-editor`, `-browser` | The tool tabs |
 | `runner-claude-code`, `runner-mastra`, `providers` | What does the work, and on which models |
+| `runner-standard-agents` | Agents on a Standard Agents runtime, over its thread API. Off until its address and token are set |
 | `browser-use` | A real browser for agents ([agent-browser](https://github.com/vercel-labs/agent-browser)), with screenshots and video. Off by default |
 | `bots`, `needs-you`, `checks`, `ask` | Goals, the decision inbox, measurement, a read-only mode |
 | `board`, `board-bots` | Channels and threads for you and your agents; Bots report there |
@@ -493,6 +511,6 @@ Not yet tried: describing a workflow to a real model.
 
 Role presets and Needs you rules are tested with the scripted agent: applying, switching, keeping and removing a preset, and a rule filing away a report but never an approval. Not yet tried: a preset's Bots and workflows with a real model, a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
-collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake, the public share page served from real GitHub Pages (tested in Chromium from a local static server).
+collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake, the public share page served from real GitHub Pages (tested in Chromium from a local static server), a real Standard Agents runtime (tested with a stand-in for its thread API; the WebSocket stream itself is not exercised).
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

@@ -9,6 +9,9 @@
  * Bringing one in shows it whole first; what runs commands or wakes on its own arrives off unless the
  * person says to keep it.
  */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { HttpError, requireString, type IntegrationContext, type Portable } from '@goalkeeper/sdk/server';
 import { every } from '@goalkeeper/sdk';
@@ -36,11 +39,85 @@ const MAX_BYTES = 200_000;
 /** Found anywhere in what was pasted: a bare code, a link carrying one, a chat message around it. */
 export const CODE = /gk1\.([a-z][a-z0-9-]*)\.([A-Za-z0-9_-]+)/;
 
+/**
+ * About the share itself, after the Standard Agents spec's package metadata: which version of the
+ * thing this is, when it was made, who says they made it, and what it needs where it lands. Every
+ * field is optional, so codes from before it still open.
+ */
+export interface About {
+  /** Goes up each time the thing is shared after a change. */
+  version?: number;
+  madeAt?: number;
+  /** A name the sharer typed. Nothing checks it. */
+  author?: string;
+  /** Integrations and agents it uses: `slack`, `runner:standard-agents`. */
+  requires?: string[];
+}
+
 export interface Shared {
   format: typeof SHARE_FORMAT;
   kind: string;
   item: Record<string, any>;
+  about?: About;
 }
+
+/** One thing it will do where it lands, said plainly. */
+export interface Disclosure {
+  what: 'runs' | 'calls' | 'does' | 'uses';
+  detail: string;
+}
+
+const host = (url: string) => {
+  try {
+    return new URL(url).host || url;
+  } catch {
+    return url;
+  }
+};
+
+/**
+ * Everything in it that acts outside goalkeeper or picks an agent, found anywhere in the record: the
+ * commands it runs, the addresses it calls, the actions it takes and the agents it asks for. A
+ * person sees all of it before adding, as the spec asks of a composed agent's hooks.
+ */
+export function discloses(item: Record<string, any>): { disclosures: Disclosure[]; requires: string[] } {
+  const disclosures: Disclosure[] = [];
+  const requires = new Set<string>();
+  const seen = new Set<string>();
+  const add = (what: Disclosure['what'], detail: string) => {
+    if (seen.has(`${what}:${detail}`)) return;
+    seen.add(`${what}:${detail}`);
+    disclosures.push({ what, detail });
+  };
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== 'object') return;
+    const o = value as Record<string, any>;
+    if (typeof o.command === 'string' && o.command.trim()) add('runs', o.command.trim());
+    if (o.kind === 'http' && typeof o.url === 'string') add('calls', `${o.method ?? 'GET'} ${host(o.url)}`);
+    if (o.kind === 'action' && typeof o.action === 'string') {
+      add('does', o.action);
+      requires.add(o.action.split('.')[0]!);
+    }
+    if (typeof o.runner === 'string' && o.runner) {
+      add('uses', o.runner);
+      requires.add(`runner:${o.runner}`);
+    }
+    Object.values(o).forEach(walk);
+  };
+  walk(item);
+  return { disclosures, requires: [...requires].sort() };
+}
+
+const cleanAbout = (about: any): About | undefined => {
+  if (!about || typeof about !== 'object' || Array.isArray(about)) return undefined;
+  const out: About = {};
+  if (Number.isInteger(about.version) && about.version > 0) out.version = about.version;
+  if (Number.isFinite(about.madeAt)) out.madeAt = about.madeAt;
+  if (typeof about.author === 'string' && about.author.trim()) out.author = about.author.trim().slice(0, 60);
+  if (Array.isArray(about.requires)) out.requires = about.requires.filter((r: unknown) => typeof r === 'string').map((r: string) => r.slice(0, 80)).slice(0, 30);
+  return Object.keys(out).length ? out : undefined;
+};
 
 /** Fields that only mean something on the machine they were made on. */
 const LOCAL = ['id', 'createdAt', 'repoId', 'repoIds', 'projectId'];
@@ -72,8 +149,8 @@ export function forShare(record: Record<string, any>, part: Portable): { item: R
   return { item, left };
 }
 
-export function encode(kind: string, item: Record<string, any>): string {
-  const shared: Shared = { format: SHARE_FORMAT, kind, item };
+export function encode(kind: string, item: Record<string, any>, about?: About): string {
+  const shared: Shared = { format: SHARE_FORMAT, kind, item, ...(about && { about }) };
   return `gk1.${kind}.${gzipSync(JSON.stringify(shared)).toString('base64url')}`;
 }
 
@@ -91,7 +168,8 @@ export function decode(text: string): Shared {
   }
   // Whatever it says, it lands as new here.
   for (const field of LOCAL) delete shared.item[field];
-  return shared;
+  const about = cleanAbout(shared.about);
+  return { format: shared.format, kind: shared.kind, item: shared.item, ...(about && { about }) };
 }
 
 /** A field as a person would say it, where we know how; otherwise the raw value, which is exact. */
@@ -142,19 +220,32 @@ export function shareable(ctx: IntegrationContext, owner: Owner): void {
   const part = ctx.manifest.portable?.find(p => p.collection === owner.collection);
   if (!part) throw new Error(`${ctx.manifest.id} does not declare "${owner.collection}" portable`);
   const base = `/share/${owner.collection}`;
-  const read = (body: any) => {
+  const opened = (body: any) => {
     const shared = decode(requireString(body, 'text'));
     if (shared.kind !== owner.collection) throw new HttpError(400, `This is not one of ${part.label}`);
-    return shared.item;
+    return shared;
   };
+  const read = (body: any) => opened(body).item;
+  /** The version each record was last shared at, and what it was then. */
+  const versionsFile = join(ctx.dataDir, `share-versions-${owner.collection}.json`);
+  const versions = (): Record<string, { version: number; hash: string }> => (existsSync(versionsFile) ? JSON.parse(readFileSync(versionsFile, 'utf8')) : {});
   ctx.route('POST', `${base}/make`, ({ body }) => {
-    const { item, left } = forShare(owner.get(requireString(body, 'id')), part);
+    const id = requireString(body, 'id');
+    const { item, left } = forShare(owner.get(id), part);
     const scrubbed = ctx.hooks.filterSync(ShareHook, { collection: owner.collection, item }).item;
-    return { code: encode(owner.collection, scrubbed), left };
+    const hash = createHash('sha256').update(JSON.stringify(scrubbed)).digest('hex');
+    const known = versions();
+    const last = known[id];
+    const version = !last ? 1 : last.hash === hash ? last.version : last.version + 1;
+    if (last?.hash !== hash) writeFileSync(versionsFile, JSON.stringify({ ...known, [id]: { version, hash } }), { mode: 0o600 });
+    const author = typeof body.author === 'string' && body.author.trim() ? body.author.trim().slice(0, 60) : undefined;
+    const { requires } = discloses(scrubbed);
+    const about: About = { version, madeAt: Date.now(), ...(author && { author }), requires: [ctx.manifest.id, ...requires] };
+    return { code: encode(owner.collection, scrubbed, about), left, version };
   });
   ctx.route('POST', `${base}/review`, ({ body }) => {
-    const item = read(body);
-    return { kind: owner.collection, label: part.label, item, asks: asks(item, part), risky: part.risky };
+    const { item, about } = opened(body);
+    return { kind: owner.collection, label: part.label, item, asks: asks(item, part), risky: part.risky, about, ...discloses(item) };
   });
   ctx.route('POST', `${base}/add`, ({ body }) => {
     const keep = Array.isArray(body.keep) ? body.keep.map(String) : [];

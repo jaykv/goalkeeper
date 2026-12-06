@@ -11,7 +11,7 @@ import { ArrowLeft, Check, Copy, Link2, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
-import type { Ask } from './share.ts';
+import type { About, Ask, Disclosure } from './share.ts';
 
 const CODE = /gk1\.([a-z][a-z0-9-]*)\.([A-Za-z0-9_-]+)/;
 /** This goalkeeper's own paste page for a code. */
@@ -45,14 +45,18 @@ function CopyButton({ text, label, primary }: { text: string; label: string; pri
   );
 }
 
+const AUTHOR_KEY = 'goalkeeper.shareAuthor';
+
 /** For a page's header: `collection` is the record's kind, as in `/share/<collection>/…`. */
 export function ShareButton({ collection, id, name }: { collection: string; id: string; name: string }) {
   const [open, setOpen] = useState(false);
   const link = useShareLink();
   const box = useRef<HTMLDivElement>(null);
+  const [author, setAuthor] = useState(() => localStorage.getItem(AUTHOR_KEY) ?? '');
+  const signed = author.trim();
   const made = useQuery({
-    queryKey: ['share', collection, id],
-    queryFn: () => api<{ code: string; left: string[] }>(`/share/${collection}/make`, 'POST', { id }),
+    queryKey: ['share', collection, id, signed],
+    queryFn: () => api<{ code: string; left: string[]; version?: number }>(`/share/${collection}/make`, 'POST', { id, author: signed || undefined }),
     enabled: open,
     staleTime: 0,
     gcTime: 0,
@@ -77,7 +81,17 @@ export function ShareButton({ collection, id, name }: { collection: string; id: 
             Anyone you send the link to can read it in their browser, even without goalkeeper, and add their own copy. It carries the setup only:
             secrets are blanked, and its memory, history and repository stay here. Nothing is uploaded: it lives in the link.
           </p>
+          <Labeled label="Your name on it (optional)">
+            <input
+              className={field}
+              value={author}
+              maxLength={60}
+              placeholder="Shown to whoever opens it"
+              onChange={e => (setAuthor(e.target.value), localStorage.setItem(AUTHOR_KEY, e.target.value))}
+            />
+          </Labeled>
           <Problem error={made.error} />
+          {made.data?.version && <p className="text-xs text-muted-foreground">Version {made.data.version}: it goes up when you share it again after a change.</p>}
           {made.data && (
             <>
               <textarea readOnly aria-label="Share code" className={`${field} h-20 resize-none font-mono text-[11px] leading-tight`} value={made.data.code} onFocus={e => e.currentTarget.select()} />
@@ -105,6 +119,36 @@ interface Reviewed {
   item: Record<string, any>;
   asks: Ask[];
   risky?: string;
+  about?: About;
+  disclosures?: Disclosure[];
+  requires?: string[];
+}
+
+const DOES: Record<Disclosure['what'], string> = { runs: 'Runs on your machine', calls: 'Calls', does: 'Does', uses: 'Asks for the agent' };
+
+/** Everything it will do outside goalkeeper, in one place, read before it can be added. */
+function Discloses({ shown, runners, read, onRead }: { shown: Reviewed; runners: { id: string; unavailable: string | null }[]; read: boolean; onRead: (v: boolean) => void }) {
+  const list = shown.disclosures ?? [];
+  const missing = (shown.requires ?? []).filter(r => r.startsWith('runner:') && !runners.some(x => x.id === r.slice(7) && !x.unavailable)).map(r => r.slice(7));
+  if (!list.length) return null;
+  return (
+    <Card className="space-y-2 text-sm">
+      <p className="font-medium">What it will do</p>
+      <ul className="space-y-1" data-testid="share-discloses">
+        {list.map(d => (
+          <li key={`${d.what}:${d.detail}`} className="flex gap-2">
+            <span className="shrink-0 text-xs text-muted-foreground">{DOES[d.what]}</span>
+            <code className="break-all rounded bg-muted px-1 font-mono text-xs">{d.detail}</code>
+          </li>
+        ))}
+      </ul>
+      {missing.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">Not set up here: {missing.join(', ')}. It uses the agent you pick below instead.</p>}
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={read} onChange={e => onRead(e.target.checked)} data-testid="share-read" />
+        I have read what it will do
+      </label>
+    </Card>
+  );
 }
 
 const NAMES: Record<string, string> = { bots: 'Bot', workflows: 'workflow' };
@@ -141,6 +185,11 @@ function Preview({ shown, starter = false }: { shown: Reviewed; starter?: boolea
       <div data-testid="share-preview" className="space-y-2">
         <p className="text-xs uppercase tracking-wide text-muted-foreground">{starter ? 'Starter' : 'Shared'} {NAMES[kind] ?? shown.label}</p>
         <p className="text-lg font-medium">{item.name}</p>
+        {shown.about && (shown.about.version || shown.about.author) && (
+          <p className="text-xs text-muted-foreground">
+            {[shown.about.version && `Version ${shown.about.version}`, shown.about.author && `shared by ${shown.about.author}`, shown.about.madeAt && new Date(shown.about.madeAt).toLocaleDateString()].filter(Boolean).join(' · ')}
+          </p>
+        )}
         {kind === 'bots' ? (
           <>
             {line('Goal', item.goal)}
@@ -175,6 +224,7 @@ export function SharePage() {
   const fromGallery = params.get('from') === 'gallery' && !!params.get('code');
   const hasGallery = useCommands().some(c => c.id === 'gallery.open');
   const [keep, setKeep] = useState<string[]>([]);
+  const [read, setRead] = useState(false);
   const [choice, setChoice] = useState({ repoId: '', projectId: '', runner: '' });
   const [added, setAdded] = useState<Error | null>(null);
   const [adding, setAdding] = useState(false);
@@ -193,6 +243,8 @@ export function SharePage() {
     enabled: !!found,
     retry: false,
   });
+  // Another code: what was read was about the last one.
+  useEffect(() => setRead(false), [found?.[0]]);
   // A shared link is read once; keep the address bar plain after that.
   useEffect(() => {
     if (location.hash.includes('gk1.')) history.replaceState(null, '', location.pathname + location.search);
@@ -243,6 +295,7 @@ export function SharePage() {
           <>
             <Preview shown={shown} starter={fromGallery} />
             {shown.risky && <p className="text-xs text-amber-700 dark:text-amber-400">Read it first: it {shown.risky}. It arrives switched off.</p>}
+            <Discloses shown={shown} runners={runners.data ?? []} read={read} onRead={setRead} />
             {shown.asks.length > 0 && (
               <Card className="space-y-2 text-sm">
                 <p className="font-medium">Off unless you say so</p>
@@ -279,7 +332,7 @@ export function SharePage() {
             </div>
             {repos.data && !choosable.length && <p className="text-sm text-muted-foreground">Add a repository first: a {single} works in one.</p>}
             <Problem error={added} />
-            <Button variant="primary" disabled={adding || !repoId} onClick={add}>
+            <Button variant="primary" disabled={adding || !repoId || (!!shown.disclosures?.length && !read)} onClick={add}>
               Add this {single}
             </Button>
           </>

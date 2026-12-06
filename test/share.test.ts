@@ -1,6 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { decode, encode } from '../integrations/universes/share.ts';
+import { decode, discloses, encode } from '../integrations/universes/share.ts';
 import { gitRepo, product } from './helpers.ts';
+
+describe('what a share code says about itself', () => {
+  it('lists everything a workflow will do outside goalkeeper, and what it needs', () => {
+    const { disclosures, requires } = discloses({
+      runner: 'standard-agents',
+      steps: [
+        { kind: 'check', command: 'npm test' },
+        { kind: 'http', method: 'POST', url: 'https://hooks.example.com/x?token=abc' },
+        { kind: 'branch', then: [{ kind: 'action', action: 'slack.post', with: {} }], else: [{ kind: 'check', command: 'npm test' }] },
+        { kind: 'repeat', measure: { command: 'node score.js' }, steps: [] },
+      ],
+    });
+    expect(disclosures).toEqual([
+      { what: 'uses', detail: 'standard-agents' },
+      { what: 'runs', detail: 'npm test' },
+      { what: 'calls', detail: 'POST hooks.example.com' },
+      { what: 'does', detail: 'slack.post' },
+      { what: 'runs', detail: 'node score.js' },
+    ]);
+    expect(requires).toEqual(['runner:standard-agents', 'slack']);
+  });
+
+  it('carries a version that rises only when the thing changed, a name, and what it needs; old codes still open', async () => {
+    const here = await product(() => {});
+    const repo = await here.call('POST', '/repos', { path: gitRepo() });
+    const bot = await here.call('POST', '/bots', { name: 'B', repoId: repo.id, runner: 'scripted', goal: 'g', measure: 'm', metricCommand: 'echo 1', intervalMinutes: 0, may: 'x', askFirst: 'y' });
+    const first = await here.call('POST', '/share/bots/make', { id: bot.id, author: '  Jay  ' });
+    expect(first.version).toBe(1);
+    expect(decode(first.code).about).toMatchObject({ version: 1, author: 'Jay', requires: ['bots', 'runner:scripted'] });
+    expect((await here.call('POST', '/share/bots/make', { id: bot.id })).version).toBe(1);
+    const wf = await here.call('POST', '/workflows', { name: 'W', repoId: repo.id, trigger: { kind: 'manual' }, steps: [{ id: 'a', kind: 'run', title: 'A', command: 'echo a' }] });
+    expect((await here.call('POST', '/share/workflows/make', { id: wf.id })).version).toBe(1);
+    await here.call('POST', `/workflows/${wf.id}`, { ...wf, steps: [{ id: 'a', kind: 'run', title: 'A', command: 'echo b' }] });
+    expect((await here.call('POST', '/share/workflows/make', { id: wf.id })).version).toBe(2);
+    const review = await here.call('POST', '/share/bots/review', { text: first.code });
+    expect(review.about.author).toBe('Jay');
+    expect(review.disclosures).toHaveLength(2);
+    expect(review.disclosures).toEqual(expect.arrayContaining([{ what: 'runs', detail: 'echo 1' }, { what: 'uses', detail: 'scripted' }]));
+    // Made before codes said anything about themselves.
+    const old = encode('bots', { name: 'Old', goal: 'g' });
+    expect(decode(old).about).toBeUndefined();
+    expect((await here.call('POST', '/share/bots/review', { text: old })).item.name).toBe('Old');
+  });
+});
 
 describe('sharing one Bot or workflow as a code', () => {
   it('shares a Bot without its secrets, memory or local places, and adds it here only as shown', async () => {
