@@ -6,6 +6,7 @@ import { Avatar, type BotView } from './Avatar.tsx';
 
 const AllBots = lazyPart(() => import('./Pages.tsx'), 'AllBots');
 const NewBot = lazyPart(() => import('./NewBot.tsx'), 'NewBot');
+const EditBot = lazyPart(() => import('./NewBot.tsx'), 'EditBot');
 const BotPage = lazyPart(() => import('./Pages.tsx'), 'BotPage');
 
 function BotList() {
@@ -40,6 +41,7 @@ export default defineWebIntegration({
     { path: '/bots', element: <AllBots /> },
     { path: '/bots/new', element: <NewBot /> },
     { path: '/bots/:id', element: <BotPage /> },
+    { path: '/bots/:id/edit', element: <EditBot /> },
   ],
   panel: [{ id: 'bots', order: 10, Component: BotList }],
 });

@@ -66,6 +66,17 @@ describe('a new Bot earns its trust', () => {
     await kernel.stop();
   });
 
+  it('takes a changed brief, keeps what it learned, and is told what changed', async () => {
+    const { call, kernel } = await product(() => {});
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'D', repoId, runner: 'scripted', goal: 'g', measure: 'm', intervalMinutes: 30, supervised: false });
+    const changed = await call('POST', `/bots/${bot.id}/brief`, { name: 'D', repoId, runner: 'scripted', goal: 'Fewer failed checkouts', measure: 'Under 1%', intervalMinutes: 60 });
+    expect(changed).toMatchObject({ goal: 'Fewer failed checkouts', intervalMinutes: 60, supervised: false, createdAt: bot.createdAt });
+    expect(changed.memory.at(-1)).toMatch(/changed its brief \(goal, measure\)/);
+    await expect(call('POST', `/bots/${bot.id}/brief`, { name: 'D', repoId, runner: 'scripted', goal: 'g', measure: 'm', intervalMinutes: 2 })).rejects.toThrow('5 minutes');
+    await kernel.stop();
+  });
+
   it('runs on its own when the person says so up front', async () => {
     const { call, kernel } = await product(() => {});
     const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });

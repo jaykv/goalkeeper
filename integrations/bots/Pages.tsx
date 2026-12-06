@@ -224,7 +224,8 @@ export function BotPage() {
                     <p><b>How you know</b> {bot.measure}</p>
                     {bot.process && <p><b>How you do it</b> {bot.process}</p>}
                     <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
-                    <div className="pt-1">
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      <Button size="sm" variant="ghost" render={<Link to={`/bots/${bot.id}/edit`} />}>Change the brief</Button>
                       <Button size="sm" variant="ghost" disabled={bot.status === 'Working' || sayBack.isPending} onClick={() => sayBack.mutate(undefined)}>
                         Hear its job back
                       </Button>

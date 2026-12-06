@@ -9,6 +9,8 @@ export interface Bots {
   list(): Bot[];
   create(input: NewBot): Bot;
   remove(id: string): void;
+  /** A person rewrote its brief; its memory and history stay. */
+  update(id: string, input: NewBot): Bot;
   /** Throws if it is still working. The note is what a person asked of it. */
   wake(id: string, note?: string): Session;
   /** Its first session: it says its job back and asks about real cases, and changes nothing. */

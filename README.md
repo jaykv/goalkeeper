@@ -49,6 +49,8 @@ first person as you type. With "Say its job back to me first" its first session 
 restates the job and asks up to three questions grounded in real cases, in Needs you, and changes
 nothing. A scheduled Bot then earns its schedule: each run waits until you have read the last, and
 after three, Needs you asks whether it may run on its own (its changes still always wait for you).
+**Change the brief** on a Bot page reopens the same form; what it learned stays, and its memory
+notes which parts of the brief you changed.
 
 ## Deploy it
 

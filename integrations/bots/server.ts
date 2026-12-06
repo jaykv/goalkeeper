@@ -6,7 +6,7 @@ import { ReposService } from '../repos/api.ts';
 import { SessionsService, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { LEAD_INSTRUCTIONS } from './plan.ts';
-import { BotsService } from './api.ts';
+import { BotsService, type NewBot } from './api.ts';
 import { createBots } from './service.ts';
 import { shareable } from '../universes/share.ts';
 
@@ -30,7 +30,8 @@ const setup: ServerSetup = ctx => {
   ctx.onDispose(() => clearInterval(timer));
 
   ctx.route('GET', '/bots', () => bots.list());
-  const create = (body: any) => {
+  /** What a person wrote, checked: the same rules for a new Bot and for a changed brief. */
+  const brief = (body: any): NewBot => {
     const interval = Number(body.intervalMinutes ?? 0);
     if (!Number.isFinite(interval) || interval < 0 || (interval > 0 && interval < 5)) {
       throw new HttpError(400, 'Wake every 5 minutes or more, or 0 for only when asked');
@@ -40,7 +41,7 @@ const setup: ServerSetup = ctx => {
     const projects = ctx.optional(ProjectsService);
     const projectId = projects ? body.projectId || undefined : undefined;
     if (projectId && !projects!.get(projectId).repoIds.includes(repoId)) throw new HttpError(400, 'That repository is not part of this project');
-    return bots.create({
+    return {
       name: requireString(body, 'name'),
       repoId,
       projectId,
@@ -56,12 +57,17 @@ const setup: ServerSetup = ctx => {
       investigators: Math.min(3, Math.max(0, Math.trunc(Number(body.investigators) || 0))),
       // A new Bot earns its schedule: checked run by run until you let it go on its own.
       supervised: body.supervised !== false,
-    });
+    };
   };
+  const create = (body: any) => bots.create(brief(body));
   ctx.route('POST', '/bots', ({ body }) => {
     const bot = create(body);
     if (body.sayBack === true) bots.sayBack(bot.id);
     return bot;
+  });
+  ctx.route('POST', '/bots/:id/brief', ({ params, body }) => {
+    const was = bots.get(params.id!);
+    return bots.update(was.id, brief({ ...body, supervised: body.supervised ?? was.supervised !== false }));
   });
   ctx.route('POST', '/bots/:id/say-back', ({ params }) => bots.sayBack(params.id!));
   shareable(ctx, {

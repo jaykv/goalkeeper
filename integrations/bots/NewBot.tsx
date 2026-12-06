@@ -7,7 +7,8 @@ import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui'
 import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Lightbulb, MessageSquareQuote, ShieldCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import type { BotView } from './Avatar.tsx';
 import type { Repo } from '../repos/api.ts';
 import { goalHint, numberHint, readBack } from './hints.ts';
 
@@ -53,20 +54,37 @@ function Check({ checked, onChange, label, detail }: { checked: boolean; onChang
   );
 }
 
-export function NewBot() {
+/** The same brief, filled in from a Bot you already have. */
+export function EditBot() {
+  const { id = '' } = useParams();
+  const bots = useApi<BotView[]>('/bots', { interval: false });
+  const bot = bots.data?.find(b => b.id === id);
+  if (!bot) return <Page title="Change the brief"><p className="text-sm text-muted-foreground">{bots.data ? 'No such Bot.' : 'Loading…'}</p></Page>;
+  return <NewBot editing={bot} />;
+}
+
+export function NewBot({ editing }: { editing?: BotView } = {}) {
   const all = useApi<Repo[]>('/repos');
   const projects = useApi<Project[]>('/projects');
   const current = useProject();
   const runners = useApi<{ id: string; label: string; unavailable: string | null; models?: { id: string; label: string }[] }[]>('/runners');
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    name: '', repoId: '', runner: '', model: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
-    may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0',
-  });
-  const [supervised, setSupervised] = useState(true);
-  const [sayBack, setSayBack] = useState(true);
+  const [form, setForm] = useState(() =>
+    editing
+      ? {
+          name: editing.name, repoId: editing.repoId, runner: editing.runner, model: editing.model ?? '', goal: editing.goal, measure: editing.measure,
+          process: editing.process ?? '', metricCommand: editing.metric?.command ?? '', metricDirection: editing.metric?.direction ?? 'up',
+          may: editing.may, askFirst: editing.askFirst, intervalMinutes: String(editing.intervalMinutes), investigators: String(editing.investigators ?? 0),
+        }
+      : {
+          name: '', repoId: '', runner: '', model: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
+          may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0',
+        },
+  );
+  const [supervised, setSupervised] = useState(editing ? editing.supervised !== false : true);
+  const [sayBack, setSayBack] = useState(!editing);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }));
-  const [chosen, setChosen] = useState<string>();
+  const [chosen, setChosen] = useState<string | undefined>(editing ? (editing.projectId ?? '') : undefined);
   const project = projects.data?.find(p => p.id === (chosen ?? current));
   const repos = { data: project ? all.data?.filter(r => project.repoIds.includes(r.id)) : all.data };
   const repoId = repos.data?.find(r => r.id === form.repoId)?.id ?? repos.data?.[0]?.id ?? '';
@@ -74,10 +92,11 @@ export function NewBot() {
   const models = runners.data?.find(r => r.id === runner)?.models ?? [];
   const interval = Number(form.intervalMinutes);
   const create = useSend<void, Bot>(() => [
-    '/bots',
+    editing ? `/bots/${editing.id}/brief` : '/bots',
     'POST',
     { ...form, model: form.model || undefined, projectId: project?.id, repoId, runner, intervalMinutes: interval, supervised, sayBack },
   ]);
+  const again = useSend<string>(id => [`/bots/${id}/say-back`, 'POST']);
   const input = (key: keyof typeof form, label: string, placeholder = '') => (
     <Labeled label={label}>
       <input className={field} value={form[key]} onChange={set(key)} placeholder={placeholder} />
@@ -86,7 +105,7 @@ export function NewBot() {
   const lines = readBack({ ...form, intervalMinutes: interval, supervised });
   const ready = !!(form.name.trim() && form.goal.trim() && form.measure.trim() && repoId && runner);
   return (
-    <Page title="New Bot">
+    <Page title={editing ? `Change ${editing.name}'s brief` : 'New Bot'}>
       <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-6">
           <p className="text-sm text-muted-foreground">
@@ -183,8 +202,8 @@ export function NewBot() {
             <Check
               checked={sayBack}
               onChange={setSayBack}
-              label="Say its job back to me first"
-              detail="Its first session only talks: it restates the goal and asks about real cases you have handled. Nothing changes until you have read it."
+              label={editing ? 'Say its job back to me after saving' : 'Say its job back to me first'}
+              detail="That session only talks: it restates the goal and asks about real cases you have handled. Nothing changes until you have read it."
             />
             <Check
               checked={supervised}
@@ -195,8 +214,16 @@ export function NewBot() {
           </Step>
           <div className="pl-9">
             <Problem error={create.error} />
-            <Button variant="primary" disabled={!ready || create.isPending} onClick={() => create.mutate(undefined, { onSuccess: bot => navigate(`/bots/${bot.id}`) })}>
-              {sayBack ? 'Create and hear it back' : 'Create Bot'}
+            <Button
+              variant="primary"
+              disabled={!ready || create.isPending || again.isPending}
+              onClick={() =>
+                create.mutate(undefined, {
+                  onSuccess: bot => (editing && sayBack ? again.mutate(bot.id, { onSettled: () => navigate(`/bots/${bot.id}`) }) : navigate(`/bots/${bot.id}`)),
+                })
+              }
+            >
+              {editing ? (sayBack ? 'Save and hear it back' : 'Save the brief') : sayBack ? 'Create and hear it back' : 'Create Bot'}
             </Button>
           </div>
         </div>

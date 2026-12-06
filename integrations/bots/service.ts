@@ -375,6 +375,14 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
       })),
     get,
     create: (input: NewBot) => bots.put({ ...input, id: randomUUID(), memory: [], createdAt: Date.now() }),
+    /** A person rewrote its brief. What it learned stays; it is told the brief changed. */
+    update(id: string, input: NewBot) {
+      const was = get(id);
+      const changed = (['goal', 'process', 'measure', 'may', 'askFirst'] as const).filter(k => (was[k] ?? '') !== (input[k] ?? ''));
+      const next = bots.put({ ...was, ...input, supervised: input.supervised, trial: input.supervised ? was.trial : undefined });
+      if (changed.length) remember(id, [`A person changed its brief (${changed.join(', ')}) ${new Date().toISOString().slice(0, 10)}`]);
+      return bots.get(id) ?? next;
+    },
     sayBack(id: string) {
       const bot = get(id);
       if (busy(id)) throw new HttpError(409, `${bot.name} is still working`);
