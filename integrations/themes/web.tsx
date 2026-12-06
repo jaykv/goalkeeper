@@ -4,7 +4,8 @@ import { DEFAULT_LAYOUT, keepLayoutsWith, setLayout, type Layout } from '@goalke
 import { Palette } from 'lucide-react';
 import { useTheme } from '@mastra/playground-ui/components/ThemeProvider';
 import { useEffect, useRef, useState } from 'react';
-import { css, FONTS, TOKENS, themeSchema, type Theme } from './theme.ts';
+import { css, FONTS, TOKENS } from './look.ts';
+import type { Theme } from './theme.ts';
 
 interface Themes {
   /** Light, dark or as the system is, kept with the universe; unset until first chosen. */
@@ -199,8 +200,10 @@ function Editor({ start }: { start: Theme & { builtin: boolean } }) {
       {text && (
         <Button
           size="sm"
-          onClick={() => {
+          onClick={async () => {
             try {
+              // The schema loads only when someone pastes a theme.
+              const { themeSchema } = await import('./theme.ts');
               setTheme({ id: theme.id, ...themeSchema.parse(JSON.parse(text)) });
               setText('');
               setWrong(undefined);

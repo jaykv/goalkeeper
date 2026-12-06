@@ -2,15 +2,8 @@
 import { z } from 'zod';
 import { DEFAULT_LAYOUT } from '../../packages/sdk/src/layout.ts';
 
-export const TOKENS = ['background', 'foreground', 'sidebar', 'card', 'muted', 'muted-foreground', 'border'] as const;
-
-export const FONTS = {
-  default: '',
-  system: 'system-ui, sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
-  mono: 'ui-monospace, Menlo, Consolas, monospace',
-  readable: '"Atkinson Hyperlegible", Verdana, sans-serif',
-} as const;
+import { FONTS, TOKENS } from './look.ts';
+export { css, FONTS, TOKENS } from './look.ts';
 
 // Only plain colour notations: a value goes into a style sheet, where url() would fetch.
 const colour = z.string().regex(/^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab)\([\d.%\s,/+-]+\))$/, 'is not a colour such as #1a1a1a or oklch(0.7 0.1 200)');
@@ -79,26 +72,3 @@ export const PRESETS: Theme[] = [
   preset('focus', { name: 'Focus', width: 52, layout: { ...DEFAULT_LAYOUT, panel: 'hidden', rail: 'bottom' } }),
 ];
 
-const block = (palette: Theme['light']) =>
-  Object.entries(palette)
-    .map(([token, value]) => `--${token}:${value};`)
-    .join('');
-
-export function css(theme: Theme): string {
-  const rules = [
-    theme.font !== 'default' && `--font-body:${FONTS[theme.font]};--font-sans:${FONTS[theme.font]};`,
-    theme.corners !== 1 && ['md:6', 'lg:10', 'xl:14', '2xl:16'].map(r => r.split(':')).map(([name, px]) => `--radius-${name}:${Number(px) * theme.corners}px;`).join(''),
-    theme.density !== 1 && `--spacing:${(0.25 * theme.density).toFixed(4)}rem;`,
-    theme.width !== 42 && `--container-2xl:${theme.width}rem;`,
-  ]
-    .filter(Boolean)
-    .join('');
-  return [
-    rules && `html:root:root{${rules}}`,
-    Object.keys(theme.light).length && `html:root:root{${block(theme.light)}}`,
-    Object.keys(theme.dark).length && `html.dark:root:root{${block(theme.dark)}}`,
-    theme.font !== 'default' && `body{font-family:${FONTS[theme.font]}}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
