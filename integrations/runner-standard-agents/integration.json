@@ -1,0 +1,12 @@
+{
+  "id": "runner-standard-agents",
+  "name": "Standard Agents runner",
+  "description": "Runs agents hosted on a Standard Agents runtime (standardagentspec.org), over its thread API. They work away from your repositories and bring their own tools.",
+  "extra": true,
+  "category": "Agents and models",
+  "requires": ["sessions"],
+  "env": [
+    { "name": "STANDARD_AGENTS_URL", "description": "The runtime's API address, for example https://agents.example.com/api", "required": true },
+    { "name": "STANDARD_AGENTS_TOKEN", "description": "A bearer token the runtime accepts", "required": true, "secret": true }
+  ]
+}
