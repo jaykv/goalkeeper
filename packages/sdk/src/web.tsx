@@ -1,6 +1,6 @@
 /** The browser half of the integration contract: slots the shell renders and integrations fill. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createContext, createElement, lazy, Suspense, useContext, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { Session } from './primitives.ts';
 
 export interface RailItem {
@@ -65,6 +65,21 @@ export interface WebIntegration {
 }
 
 export const defineWebIntegration = (integration: WebIntegration) => integration;
+
+/**
+ * A component that loads the first time it shows: give its file's import and its export's name.
+ * Keep pages and settings in a file of their own and name them here, so the first load carries only
+ * what every page needs. Parts named from the same file share one download.
+ */
+export function lazyPart<M extends Record<string, unknown>, K extends keyof M & string>(
+  load: () => Promise<M>,
+  name: K,
+): M[K] extends ComponentType<infer P> ? ComponentType<P> : never {
+  const Part = lazy(() => load().then(m => ({ default: m[name] as ComponentType<any> })));
+  const Loaded = (props: any) => createElement(Suspense, { fallback: null }, createElement(Part, props));
+  Loaded.displayName = name;
+  return Loaded as any;
+}
 
 /** Everything contributed by the integrations that are switched on. */
 export const SlotsContext = createContext<Required<WebIntegration> | null>(null);

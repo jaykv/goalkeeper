@@ -1,6 +1,6 @@
+import { Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { MarkdownRenderer } from '@mastra/playground-ui/components/MarkdownRenderer';
 import { ChevronRight, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Composer } from './Composer.tsx';
@@ -30,7 +30,7 @@ function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => vo
       </div>
     );
   }
-  if (event.type === 'text') return <div className="text-sm"><MarkdownRenderer>{withoutPlan(event.text)}</MarkdownRenderer></div>;
+  if (event.type === 'text') return <div className="text-sm"><Markdown>{withoutPlan(event.text)}</Markdown></div>;
   if (event.type === 'error') return <p className="text-sm text-red-700 dark:text-red-400">{event.text}</p>;
   const Icon = stepIcon(event.verb);
   const label = (
@@ -136,7 +136,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
           )}
           {session.data.partial && (
             <div className="text-sm">
-              <MarkdownRenderer>{session.data.partial.split('```json')[0]!}</MarkdownRenderer>
+              <Markdown>{session.data.partial.split('```json')[0]!}</Markdown>
             </div>
           )}
           {chatBlocks.map(({ id, Component }) => (

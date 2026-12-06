@@ -1,7 +1,7 @@
 /** Small pieces integrations share, on top of Mastra's components. */
 import { Button } from '@mastra/playground-ui/components/Button';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Eye, EyeOff, LayoutList } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
 import { arrange, changeLayout, layoutsKept, useLayout } from './layout.ts';
 
 export const Page = ({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) => (
@@ -57,6 +57,16 @@ export const ago = (at: number) => {
 };
 
 export { Button };
+
+// Markdown brings a parser and most of the UI kit's menus with it: loaded the first time any shows.
+const MarkdownRenderer = lazy(() => import('@mastra/playground-ui/components/MarkdownRenderer').then(m => ({ default: m.MarkdownRenderer })));
+
+/** Mastra's markdown renderer, loaded on first use; until then the text shows as written. */
+export const Markdown = (props: ComponentProps<typeof MarkdownRenderer>) => (
+  <Suspense fallback={<div className={`whitespace-pre-wrap ${props.className ?? ''}`}>{props.children}</div>}>
+    <MarkdownRenderer {...props} />
+  </Suspense>
+);
 
 export interface Section {
   id: string;

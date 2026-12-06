@@ -19,8 +19,6 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/, priority: 3 },
-            { name: 'ui-kit', test: /node_modules[\\/](@base-ui|@floating-ui|@mastra[\\/]playground-ui)/, priority: 2 },
-            { name: 'markdown', test: /node_modules[\\/](micromark|mdast|hast|unified|unist|vfile|remark|rehype|property-information|@lezer[\\/](common|highlight))/, priority: 1 },
           ],
         },
       },

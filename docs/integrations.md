@@ -65,6 +65,18 @@ export default defineWebIntegration({
 });
 ```
 
+Every integration's `web.tsx` loads with the app, so keep it small. Put pages and settings in a file
+of their own (`Pages.tsx` by convention) and name them with `lazyPart`: they download the first time
+they show. Keep in `web.tsx` only what every page shows, such as a panel entry or an overlay.
+
+```tsx
+import { defineWebIntegration, lazyPart } from '@goalkeeper/sdk/web';
+
+const Hello = lazyPart(() => import('./Pages.tsx'), 'Hello');
+```
+
+For markdown, use `Markdown` from `@goalkeeper/sdk/ui`: it loads the renderer on first use.
+
 ## Server context
 
 | Call | Use |

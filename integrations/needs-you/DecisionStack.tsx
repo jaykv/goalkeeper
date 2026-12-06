@@ -1,8 +1,7 @@
 /** One decision at a time, ready to make. */
 import type { Decision } from '@goalkeeper/sdk';
-import { ago, Button, Card, Empty, field, Problem } from '@goalkeeper/sdk/ui';
+import { ago, Button, Card, Empty, field, Problem, Markdown } from '@goalkeeper/sdk/ui';
 import { useSend } from '@goalkeeper/sdk/web';
-import { MarkdownRenderer } from '@mastra/playground-ui/components/MarkdownRenderer';
 import { AlarmClock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -55,7 +54,7 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
         )}
       </div>
       <div className="max-h-52 overflow-auto text-sm">
-        <MarkdownRenderer>{decision.detail}</MarkdownRenderer>
+        <Markdown>{decision.detail}</Markdown>
       </div>
       {decision.evidence.length > 0 && (
         <dl className="space-y-1 rounded-lg border border-border p-2 text-xs">

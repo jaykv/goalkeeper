@@ -1,0 +1,109 @@
+/** The palette itself: loaded the first time it opens, so the first page load doesn't carry it. */
+import { waitingNow, type Decision, type Session } from '@goalkeeper/sdk';
+import { runCommand, useApi, useCommands, type Command } from '@goalkeeper/sdk/web';
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from '@mastra/playground-ui/components/Command';
+import { Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+
+interface BotSummary {
+  id: string;
+  name: string;
+  goal?: string;
+}
+type DecisionSummary = Pick<Decision, 'id' | 'title' | 'status' | 'snoozedUntil'>;
+
+export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: boolean; setOpen: (open: boolean) => void; resolvedTheme?: string }) {
+  const [search, setSearch] = useState('');
+  const commands = useCommands();
+  // With Keeper on, whatever you type can go to it instead: the palette's way out when nothing fits.
+  const keeper = commands.find(c => c.id === 'keeper.ask');
+  const navigate = useNavigate();
+  // Read only while open, so a closed palette costs nothing.
+  const sessions = useApi<Session[]>('/sessions', { enabled: open, interval: false });
+  const bots = useApi<BotSummary[]>('/bots', { enabled: open, interval: false });
+  const decisions = useApi<DecisionSummary[]>('/decisions', { enabled: open, interval: false });
+
+  const go = (to: string) => () => (setOpen(false), navigate(to));
+  const item = (key: string, label: string, icon: ReactNode, run: () => void, hint?: string, keywords: string[] = []) => (
+    <CommandItem key={key} value={`${label} ${key}`} keywords={keywords} onSelect={run}>
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {hint && <CommandShortcut className="truncate">{hint}</CommandShortcut>}
+    </CommandItem>
+  );
+  const open_ = (decisions.data ?? []).filter(d => waitingNow(d));
+
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen} title="Go anywhere" description="Type to find a page, Bot, session or action">
+      <CommandInput placeholder={keeper ? 'Go to, do, or ask Keeper…' : 'Go to, open, or do…'} value={search} onValueChange={setSearch} />
+      <CommandList>
+        {!(keeper && search.trim().length > 2) && <CommandEmpty>Nothing matches.</CommandEmpty>}
+        {open_.length > 0 && (
+          <CommandGroup heading="Needs you">
+            {open_.slice(0, 5).map(d => item(`decision-${d.id}`, d.title, <Inbox size={14} />, go('/needs-you'), 'decide'))}
+          </CommandGroup>
+        )}
+        {groups(commands).map(([heading, list]) => (
+          <CommandGroup key={heading} heading={heading}>
+            {list.map(c =>
+              item(
+                c.id,
+                c.id === 'theme.toggle' ? (resolvedTheme === 'dark' ? 'Switch to light' : 'Switch to dark') : c.label,
+                c.id.startsWith('settings.') ? <Settings size={14} /> : <ChevronRight size={14} />,
+                () => (setOpen(false), void runCommand(c, { navigate })),
+                heading === 'Go to' ? undefined : c.id,
+                c.keywords,
+              ),
+            )}
+          </CommandGroup>
+        ))}
+        {keeper && search.trim().length > 2 && (
+          <CommandGroup heading="Keeper" forceMount>
+            <CommandItem
+              value={`ask keeper ${search}`}
+              forceMount
+              onSelect={() => (setOpen(false), setSearch(''), window.dispatchEvent(new CustomEvent('goalkeeper:keeper', { detail: { text: search.trim() } })))}
+            >
+              <MessageCircle size={14} />
+              <span className="min-w-0 flex-1 truncate">Ask Keeper: {search.trim()}</span>
+            </CommandItem>
+          </CommandGroup>
+        )}
+        {(bots.data?.length ?? 0) > 0 && (
+          <CommandGroup heading="Bots">
+            {bots.data!.map(b => item(`bot-${b.id}`, b.name, <Bot size={14} />, go(`/bots/${b.id}`), b.goal))}
+          </CommandGroup>
+        )}
+        {(sessions.data?.length ?? 0) > 0 && (
+          <CommandGroup heading="Sessions">
+            {sessions.data!.slice(0, 30).map(s =>
+              item(
+                `session-${s.id}`,
+                s.title,
+                s.status === 'working' ? <LoaderCircle size={14} className="animate-spin" /> : <CircleCheck size={14} />,
+                go(`/sessions/${s.id}`),
+                s.status,
+              ),
+            )}
+          </CommandGroup>
+        )}
+      </CommandList>
+    </CommandDialog>
+  );
+}
+
+/** Go to first, then Do, then the rest by heading. */
+function groups(commands: Command[]): [string, Command[]][] {
+  const by = new Map<string, Command[]>([['Go to', []], ['Do', []]]);
+  for (const c of commands) by.set(c.group ?? 'Do', [...(by.get(c.group ?? 'Do') ?? []), c]);
+  return [...by].filter(([, list]) => list.length);
+}
