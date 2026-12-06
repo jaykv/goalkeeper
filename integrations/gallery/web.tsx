@@ -5,7 +5,8 @@
 import { every } from '@goalkeeper/sdk';
 import { Button, Card, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi } from '@goalkeeper/sdk/web';
-import { Bot, Workflow } from 'lucide-react';
+import { Bot, Check, Link2, Workflow } from 'lucide-react';
+import { useShareLink } from '../universes/Share.tsx';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { Kind, Role } from './gallery.ts';
@@ -32,9 +33,11 @@ function when(kind: Kind, item: Record<string, any>) {
 function Entry({ entry, roles }: { entry: Listed['entries'][number]; roles: Role[] }) {
   const Icon = entry.kind === 'bots' ? Bot : Workflow;
   const navigate = useNavigate();
+  const link = useShareLink();
+  const [copied, setCopied] = useState(false);
   const noModel = entry.kind === 'workflows' && kinds(entry.item.steps).every(k => DETERMINISTIC.has(k));
   return (
-    <Card className="flex flex-col gap-2">
+    <Card className="flex min-w-0 flex-col gap-2">
       <div className="flex items-start gap-2">
         <Icon size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
@@ -47,10 +50,25 @@ function Entry({ entry, roles }: { entry: Listed['entries'][number]; roles: Role
       </div>
       <p className="flex-1 text-sm text-muted-foreground">{entry.blurb}</p>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs text-muted-foreground">{entry.roles.map(r => roles.find(x => x.id === r)?.name ?? r).join(' · ')}</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{entry.roles.map(r => roles.find(x => x.id === r)?.name ?? r).join(' · ')}</span>
+        <span className="flex shrink-0 items-center gap-1">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={`Copy public link to ${entry.name}`}
+          title="Copy public link: anyone can see it, and add it to their own goalkeeper"
+          onClick={async () => {
+            await navigator.clipboard?.writeText(link(entry.code)).catch(() => undefined);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+        >
+          {copied ? <Check size={14} /> : <Link2 size={14} />}
+        </Button>
         <Button size="sm" aria-label={`Look at ${entry.name}`} onClick={() => navigate(`/share?from=gallery&code=${encodeURIComponent(entry.code)}`)}>
           Look
         </Button>
+        </span>
       </div>
     </Card>
   );
@@ -94,7 +112,7 @@ export function Gallery() {
               return list.length ? (
                 <section key={kind} className="space-y-2">
                   <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{kind === 'bots' ? 'Bots' : 'Workflows'}</h2>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {list.map(e => <Entry key={e.id} entry={e} roles={data.roles} />)}
                   </div>
                 </section>
