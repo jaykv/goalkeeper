@@ -20,7 +20,8 @@ const read = (): Record<string, { place?: Place; folded?: boolean }> => {
 };
 
 function PinCard({ pin, onClose }: { pin: Drawn; onClose: () => void }) {
-  const [saved, setSaved] = useState(() => read()[pin.id] ?? {});
+  // On a phone a new pin arrives folded to its bar, so it does not cover the page it sits on.
+  const [saved, setSaved] = useState(() => read()[pin.id] ?? (window.matchMedia('(max-width: 640px)').matches ? { folded: true } : {}));
   const keep = (next: typeof saved) => {
     setSaved(next);
     localStorage.setItem(KEY, JSON.stringify({ ...read(), [pin.id]: next }));
