@@ -19,6 +19,8 @@ export default defineConfig({
     bots: screen('/bots', 'integrations/bots/web.tsx', 'see "The service stays up"'),
     bot: screen('/bots', 'integrations/bots/web.tsx', 'tap "The service stays up"', 'see "How you know"'),
     'share-bot': screen('/bots', 'integrations/universes/Share.tsx', 'tap "The service stays up"', 'tap "Share"', 'see "Copy link"'),
+    gallery: screen('/gallery', 'integrations/gallery/web.tsx', 'see "Starter gallery"', 'see "Dependency security"', 'see "Is the site up?"'),
+    'gallery-look': screen('/gallery', 'integrations/gallery/web.tsx', 'tap "Look at Weekly status"', 'see "Shared workflow"', 'see "Read the week"'),
     'paste-shared': screen('/share', 'integrations/universes/Share.tsx', 'see "Add something shared"', 'see "Paste a shared Bot or workflow"'),
     'new-bot': screen('/bots/new', 'integrations/bots/web.tsx', 'see "Describe the outcome it owns"'),
     'needs-you': screen('/needs-you', 'integrations/needs-you/web.tsx', 'see "Needs you"'),

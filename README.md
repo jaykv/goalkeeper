@@ -32,6 +32,12 @@ platform and SRE, product and design, data team, open-source maintainer. What a 
 ordinary Bot, workflow or rule, yours to change. Switching to another takes away what the last one
 made that is still there, never what you made yourself; or keep it all as your own.
 
+Or pick just one. The **Starter gallery** (`/gallery`, linked from Get started, the palette and
+Keeper) lists ready-made Bots and workflows by role: every preset's, each once, and a few more such as
+a dependency security Bot and a no-model uptime check. **Look** opens one as a share code on Add
+something shared, so it is seen whole and placed like anything pasted. Your repository's test command
+is filled in where one is needed. Entries are data in `integrations/gallery/gallery.ts`.
+
 **Needs you rules** (Settings → Needs you rules) file away reports you would only skim, such as a
 Bot with nothing to do, as read and count them. A rule only ever acknowledges a report: anything that
 asks you to approve or choose always reaches you.
@@ -412,8 +418,8 @@ the shell (`packages/web/src/Shell.tsx`) have no product features. Turn them on 
 Settings → Integrations; it applies at once and is refused while a session is working.
 
 A new setup starts with only the core on: sessions (with the progress and code tabs), Needs you and
-its rules, Overview, Bots, checks, workflows, GitHub and GitLab, the first-run guide, presets, themes,
-the command palette, models, and the quiet safeguards (secrets, redact, watchdog). Everything else is an `extra` and starts off; one click under Settings →
+its rules, Overview, Bots, checks, workflows, GitHub and GitLab, the first-run guide, presets, the starter gallery,
+themes, the command palette, models, and the quiet safeguards (secrets, redact, watchdog). Everything else is an `extra` and starts off; one click under Settings →
 Integrations turns it on, along with anything off that it needs. A choice you made before stays.
 
 | Integration | Adds |
@@ -437,6 +443,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `artifacts` | Documents agents publish for people |
 | `generative-ui` | Live panels in the chat |
 | `universes` | Switch, move and share whole setups |
+| `gallery` | Ready-made Bots and workflows by role, added through the share preview |
 | `themes` | Colours, type, spacing and where things sit |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |

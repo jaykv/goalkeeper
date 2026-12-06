@@ -8,7 +8,7 @@ import { workflowGuide } from '../workflows/guide.ts';
  */
 export const READS = [
   '/projects', '/repos', '/bots', '/sessions', '/decisions', '/principles', '/knowledge', '/automations', '/workflows',
-  '/themes', '/universes', '/artifacts', '/plugins', '/secrets', '/providers', '/runners', '/integrations',
+  '/themes', '/universes', '/gallery', '/artifacts', '/plugins', '/secrets', '/providers', '/runners', '/integrations',
 ];
 
 interface Change {

@@ -477,6 +477,15 @@ function FirstStep({ onCreated }: { onCreated: () => void }) {
         </div>
       )}
       {shown === 'presets' && Presets && <Presets />}
+      {integrations.on('gallery') && (
+        <p className="text-xs text-muted-foreground">
+          Or start from one ready-made:{' '}
+          <Link className="underline" to="/gallery">
+            browse the starter gallery
+          </Link>
+          .
+        </p>
+      )}
       {shown !== 'presets' && (
         <div className="grid gap-2 sm:grid-cols-2">
           <Labeled label="Repository">

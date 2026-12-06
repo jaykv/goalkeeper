@@ -1,0 +1,8 @@
+{
+  "id": "gallery",
+  "name": "Starter gallery",
+  "description": "Ready-made Bots and workflows for common roles, to start from on day one. Each opens as a share code: you see it whole and pick where it works before anything is added.",
+  "category": "Make it yours",
+  "requires": ["universes"],
+  "optional": ["repos", "bots", "workflows"]
+}

@@ -7,9 +7,9 @@ import { every, type Project } from '@goalkeeper/sdk';
 import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { api, useApi, useProject } from '@goalkeeper/sdk/web';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Copy, Link2, Share2 } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Link2, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import type { Ask } from './share.ts';
 
@@ -117,7 +117,7 @@ function Steps({ steps, depth = 0 }: { steps: any[]; depth?: number }) {
     <ol className={`space-y-0.5 ${depth ? 'mt-0.5 border-l border-border pl-3' : 'list-decimal pl-5'}`}>
       {steps.map((s, i) => (
         <li key={s.id ?? i} className="text-sm">
-          {s.title} <span className="text-xs text-muted-foreground">· {s.kind}{s.command ? `: ${s.command}` : ''}{s.measure?.command ? ` · measured by ${s.measure.command}` : ''}</span>
+          {s.title} <span className="text-xs text-muted-foreground">· {s.kind}{s.command ? `: ${s.command}` : ''}{s.url ? `: ${s.method ?? 'GET'} ${s.url}` : ''}{s.measure?.command ? ` · measured by ${s.measure.command}` : ''}</span>
           {s.kind === 'branch' && <Steps steps={[...(s.then ?? []), ...(s.else ?? [])]} depth={depth + 1} />}
           {s.kind === 'repeat' && <Steps steps={s.steps ?? []} depth={depth + 1} />}
           {s.kind === 'parallel' && (s.branches ?? []).map((b: any[], j: number) => <Steps key={j} steps={b} depth={depth + 1} />)}
@@ -171,6 +171,8 @@ export function SharePage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [text, setText] = useState(() => params.get('code') ?? decodeURIComponent(location.hash.slice(1)));
+  // Opened from the starter gallery: the code is ours, so the paste box stays out of the way.
+  const fromGallery = params.get('from') === 'gallery' && !!params.get('code');
   const [keep, setKeep] = useState<string[]>([]);
   const [choice, setChoice] = useState({ repoId: '', projectId: '', runner: '' });
   const [added, setAdded] = useState<Error | null>(null);
@@ -219,6 +221,11 @@ export function SharePage() {
   return (
     <Page title="Add something shared">
       <div className="mx-auto max-w-xl space-y-3">
+        {fromGallery ? (
+          <Link to="/gallery" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft size={14} /> Starter gallery
+          </Link>
+        ) : (
         <Labeled label="Paste a shared Bot or workflow: its link or its code">
           <textarea
             autoFocus={!text}
@@ -228,6 +235,7 @@ export function SharePage() {
             onChange={e => setText(e.target.value)}
           />
         </Labeled>
+        )}
         {text.trim() && !found && <p className="text-sm text-muted-foreground">That has no share code in it. A code starts with gk1.</p>}
         <Problem error={reviewed.error} />
         {shown && (
