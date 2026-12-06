@@ -60,7 +60,7 @@ function StatusLine({ host }: { host: HostInfo }) {
   }
   if (!status.signedIn && status.via === 'token') {
     return (
-      <div className="space-y-1 text-xs text-amber-800 dark:text-amber-400">
+      <div className="space-y-1 text-xs text-amber-800 [overflow-wrap:anywhere] dark:text-amber-400">
         <p>
           <CircleAlert size={12} className="mr-1 inline align-[-2px]" />
           No working token. {status.signIn}, under <Link className="underline" to="/settings/integrations">Integrations</Link>.
@@ -71,7 +71,7 @@ function StatusLine({ host }: { host: HostInfo }) {
   }
   if (!status.signedIn) {
     return (
-      <div className="space-y-1 text-xs text-amber-800 dark:text-amber-400">
+      <div className="space-y-1 text-xs text-amber-800 [overflow-wrap:anywhere] dark:text-amber-400">
         <p>
           <CircleAlert size={12} className="mr-1 inline align-[-2px]" />
           Not signed in. Run <code className="rounded bg-muted px-1">{status.signIn}</code> on the server, or set a token under{' '}
@@ -102,7 +102,7 @@ function CodeHostsSettings() {
       {hosts.data && !hosts.data.length && <Empty>No code host is switched on. Turn on GitHub, GitLab, Gitea or Bitbucket under Integrations.</Empty>}
       <div className="grid gap-2 sm:grid-cols-2">
         {hosts.data?.map(host => (
-          <Card key={host.id} className="space-y-1">
+          <Card key={host.id} className="min-w-0 space-y-1">
             <p className="text-sm font-medium">{host.name}</p>
             <p className="text-xs text-muted-foreground">
               Opens {host.change.noun}s ({host.change.short} {host.change.ref}12){' '}
@@ -126,7 +126,7 @@ function CodeHostsSettings() {
                 </p>
               </div>
               <select
-                className={`${field} !w-52 shrink-0`}
+                className={`${field} !w-36 shrink-0 sm:!w-52`}
                 aria-label={`Code host for ${repo.name}`}
                 value={repo.chosen ? (repo.hostId ?? 'none') : ''}
                 onChange={e => choose.mutate({ repoId: repo.repoId, host: e.target.value })}
