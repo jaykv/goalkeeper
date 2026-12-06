@@ -131,7 +131,7 @@ export function describe({ kind, item }) {
     line('It asks first before', item.askFirst);
     view.facts.push(item.intervalMinutes ? `Wakes ${every(item.intervalMinutes)}` : 'Wakes when asked');
     if (item.investigators) view.facts.push(`${item.investigators} investigators`);
-    if (item.runner) view.facts.push(`Made for ${item.runner}`);
+    if (item.runner) view.facts.push(`Made for ${item.runner}${item.model ? ` (${item.model})` : ''}`);
     if (item.metric?.command) view.runs.push(item.metric.command);
   } else if (kind === 'workflows') {
     line('What it does', item.description);

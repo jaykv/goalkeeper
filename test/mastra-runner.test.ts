@@ -46,9 +46,10 @@ describe('the Mastra runner', () => {
     expect(events.filter(e => e.type === 'delta').map(e => e.text)).toEqual(['All ', 'done.']);
     events.splice(0, events.length, ...events.filter(e => e.type !== 'delta'));
     expect(events).toEqual([
+      { type: 'progress', label: 'Running echo from-sandbox' },
       expect.objectContaining({ type: 'step', verb: 'execute_command', target: 'echo from-sandbox' }),
       { type: 'text', text: 'All done.' },
     ]);
-    expect(events[0].output).toContain('from-sandbox');
+    expect(events[1].output).toContain('from-sandbox');
   });
 });

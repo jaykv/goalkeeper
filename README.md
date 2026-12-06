@@ -111,6 +111,10 @@ runtime, and Stop stops the run there. The agent works on the runtime, not in yo
 its own tools: goalkeeper sees what it reports and cannot refuse a call first, so mods only hear about
 tool calls after they ran. The token is only sent over https, or to this machine.
 
+While a turn runs, a session's status line says what the agent is about to do ("Writing Share.tsx",
+"Searching for TODO"), from Claude Code, Mastra, ACP agents, or a Standard Agents tool's own
+`progressArgument`. It is never kept in the chat; the step that follows is.
+
 ### Fallbacks
 
 Settings → Fallbacks. When a try fails, its message is read as rate limited or overloaded, timed
@@ -194,7 +198,11 @@ values are blanked (the redact mod scrubs it through `ShareHook`), and memory, h
 repository and project, and a webhook's secret stay behind. Paste the link or code on **Add something
 shared** (`/share`, "Paste a Bot" on Bots and Workflows, or the palette) to see it whole first, then
 pick where it works. **What it will do** lists every command it runs, address it calls, action it
-takes and agent it asks for, and nothing is added until you tick that you read it. A code also says
+takes and agent and model it asks for, every point where it waits for you (approvals, a branch you
+pick, what a Bot must ask first) and every limit on how long it keeps going (rounds, fix attempts), and
+nothing is added until you tick that you read it. A fallback chain a step names travels by name; if
+there is none by that name here, the preview says so. A model travels with its agent: pick another
+agent on adding and the agent's own default model is used. A code also says
 its version (it goes up when you share it again after a change), when it was made, a name if the
 sharer typed one, and which integrations it needs; codes from before that still open. A Bot's measure
 command and wake schedule, and a workflow's being on, arrive off unless you tick them. Paste one to Keeper and it opens that page for you. Any integration's `portable`
@@ -287,6 +295,11 @@ it arrives. Say what to change and it drafts again; nothing is saved until you p
   times, and the round is kept only if every reading beats every reading before it. Otherwise the
   files are put back. It stops after a number of rounds that did not help.
 - **Report:** to Needs you, as an artifact, or to the board.
+- **Decide:** named, typed questions about some text (`{{steps.<id>}}` usually): pick one of a few
+  options, a score on a scale, or how likely something is. A look-only agent answers with the whole
+  probability for each, never a bare yes or no, and changes nothing; an If on a threshold you wrote
+  acts on it, as `{{steps.<id>.answers.<name>.probability}}`. The shape follows the Standard Agents
+  spec's decision request. Up to eight questions; an answer that does not fit is asked for once more.
 
 Steps that need no model (marked "no model", and run the same way every time):
 
@@ -391,7 +404,7 @@ Every layer of the app, including each tool call an agent makes, can be hooked f
 ## How a Bot works
 
 1. You write its **goal**, **how you know**, what it may do and what it must **ask first**.
-   Optionally a **measure**: a command of yours that prints a number.
+   Optionally a **measure**: a command of yours that prints a number, and a **model** for its agent.
 2. On each wake (by hand or on an interval) a read-only lead session inspects the code and plans,
    optionally after independent investigators have each looked for something different.
 3. It delegates at most three tasks, each to its own session, stating what each should improve.
@@ -507,7 +520,9 @@ branches into an artifact, a branch picked by measure and by a person, branches 
 change so far, an approval inside a loop answered after a restart, an agent cut off by a restart carrying on, a step's own fallback chain,
 event and webhook triggers, a web call, values picked out of its JSON, an If both ways and a command
 reading them, a Slack action, and an agent drafting a workflow that is checked and never saved by it.
-Not yet tried: describing a workflow to a real model.
+A decide step is tested with the scripted agent answering, including a first answer that does not fit,
+and a branch acting on it. Not yet tried: describing a workflow to a real model, or a decide step
+answered by a real model.
 
 Role presets and Needs you rules are tested with the scripted agent: applying, switching, keeping and removing a preset, and a rule filing away a report but never an approval. Not yet tried: a preset's Bots and workflows with a real model, a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry

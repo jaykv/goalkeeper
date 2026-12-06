@@ -137,7 +137,7 @@ describe('a mod', () => {
 describe('a refused tool call', () => {
   it('is not shown as having run', () => {
     const events: any[] = [];
-    const parser = createParser('/w', e => events.push(e));
+    const parser = createParser('/w', e => e.type !== 'progress' && events.push(e));
     parser.line(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command: 'rm x' } }] } }));
     parser.line(JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', is_error: true, content: 'PreToolUse:Bash hook error: no' }] } }));
     expect(events).toMatchObject([{ verb: 'Refused', target: 'rm x' }]);

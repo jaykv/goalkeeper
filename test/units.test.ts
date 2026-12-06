@@ -42,7 +42,7 @@ describe('a Bot plan', () => {
 describe('Claude Code output', () => {
   it('becomes text and steps', () => {
     const events: any[] = [];
-    const parser = createParser('/w', e => events.push(e));
+    const parser = createParser('/w', e => e.type !== 'progress' && events.push(e));
     parser.line('{"type":"system","subtype":"init","session_id":"abc"}');
     parser.line('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Read","input":{"file_path":"/w/a.ts"}}]}}');
     parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"1","content":"body"}]}}');

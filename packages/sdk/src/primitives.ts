@@ -68,6 +68,8 @@ export interface Bot {
   /** Where it works from, and where its measure runs. */
   repoId: string;
   runner: string;
+  /** The runner's model; unset is the runner's own default. */
+  model?: string;
   goal: string;
   /** How you know the goal is being met, in words. */
   measure: string;

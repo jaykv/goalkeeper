@@ -100,16 +100,17 @@ function NewBot() {
   const all = useApi<Repo[]>('/repos');
   const projects = useApi<Project[]>('/projects');
   const current = useProject();
-  const runners = useApi<{ id: string; label: string; unavailable: string | null }[]>('/runners');
+  const runners = useApi<{ id: string; label: string; unavailable: string | null; models?: { id: string; label: string }[] }[]>('/runners');
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', repoId: '', runner: '', goal: '', measure: '', metricCommand: '', metricDirection: 'up', may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0' });
+  const [form, setForm] = useState({ name: '', repoId: '', runner: '', model: '', goal: '', measure: '', metricCommand: '', metricDirection: 'up', may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0' });
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }));
   const [chosen, setChosen] = useState<string>();
   const project = projects.data?.find(p => p.id === (chosen ?? current));
   const repos = { data: project ? all.data?.filter(r => project.repoIds.includes(r.id)) : all.data };
   const repoId = repos.data?.find(r => r.id === form.repoId)?.id ?? repos.data?.[0]?.id ?? '';
   const runner = form.runner || runners.data?.find(r => !r.unavailable)?.id || '';
-  const create = useSend<void, Bot>(() => ['/bots', 'POST', { ...form, projectId: project?.id, repoId, runner, intervalMinutes: Number(form.intervalMinutes) }]);
+  const models = runners.data?.find(r => r.id === runner)?.models ?? [];
+  const create = useSend<void, Bot>(() => ['/bots', 'POST', { ...form, model: form.model || undefined, projectId: project?.id, repoId, runner, intervalMinutes: Number(form.intervalMinutes) }]);
   const input = (key: keyof typeof form, label: string, placeholder = '') => (
     <Labeled label={label}>
       <input className={field} value={form[key]} onChange={set(key)} placeholder={placeholder} />
@@ -136,12 +137,22 @@ function NewBot() {
           </select>
         </Labeled>
         <Labeled label="Agent">
-          <select className={field} value={runner} onChange={set('runner')}>
+          <select className={field} value={runner} onChange={e => setForm(f => ({ ...f, runner: e.target.value, model: '' }))}>
             {runners.data?.filter(r => !r.unavailable).map(r => (
               <option key={r.id} value={r.id}>{r.label}</option>
             ))}
           </select>
         </Labeled>
+        {!!models.length && (
+          <Labeled label="Model">
+            <select className={field} value={form.model} onChange={set('model')}>
+              <option value="">Its default model</option>
+              {models.map(m => (
+                <option key={m.id} value={m.id}>{m.label}</option>
+              ))}
+            </select>
+          </Labeled>
+        )}
         <Labeled label="Goal">
           <textarea className={field} rows={2} value={form.goal} onChange={set('goal')} placeholder="Keep the app smooth as it changes" />
         </Labeled>

@@ -23,6 +23,45 @@ describe('what a share code says about itself', () => {
     expect(requires).toEqual(['runner:standard-agents', 'slack']);
   });
 
+  it('carries the whole setup: each agent and model, fallback chains, where it waits for you and when it stops', () => {
+    const { disclosures, requires } = discloses({
+      askFirst: 'merging',
+      steps: [
+        { kind: 'agent', title: 'Build', runner: 'claude-code', model: 'claude-opus-5-5', fallback: 'cheap' },
+        { kind: 'check', title: 'Tests', command: 'npm test', onFail: 'fix', attempts: 3 },
+        { kind: 'repeat', title: 'Faster', rounds: 5, patience: 2, measure: { command: 'node bench.js' }, steps: [] },
+        { kind: 'parallel', title: 'Designs', pick: 'you', branches: [] },
+        { kind: 'approval', title: 'Ship it', merge: true },
+      ],
+    });
+    expect(disclosures).toEqual(expect.arrayContaining([
+      { what: 'asks', detail: 'Before merging' },
+      { what: 'uses', detail: 'claude-code · claude-opus-5-5' },
+      { what: 'uses', detail: 'fallback chain cheap' },
+      { what: 'stops', detail: '"Tests": the agent tries to fix a failure up to 3 times' },
+      { what: 'stops', detail: '"Faster": at most 5 rounds, or after 2 in a row that did not help' },
+      { what: 'asks', detail: '"Designs": you pick the branch that wins' },
+      { what: 'asks', detail: '"Ship it": waits for your yes, then merges or pushes' },
+    ]));
+    expect(requires).toEqual(['fallback:cheap', 'runner:claude-code']);
+  });
+
+  it("keeps a Bot's model when it arrives on the same agent, and drops it for another agent", async () => {
+    const here = await product(() => {});
+    const repo = await here.call('POST', '/repos', { path: gitRepo() });
+    const bot = await here.call('POST', '/bots', { name: 'B', repoId: repo.id, runner: 'scripted', model: 'big', goal: 'g', measure: 'm', intervalMinutes: 0, may: '', askFirst: '' });
+    expect(bot.model).toBe('big');
+    const { code } = await here.call('POST', '/share/bots/make', { id: bot.id });
+    const review = await here.call('POST', '/share/bots/review', { text: code });
+    expect(review.item.model).toBe('big');
+    expect(review.disclosures).toContainEqual({ what: 'uses', detail: 'scripted · big' });
+    const same = await here.call('POST', '/share/bots/add', { text: code, repoId: repo.id, runner: 'scripted' });
+    const other = await here.call('POST', '/share/bots/add', { text: code, repoId: repo.id, runner: 'another' });
+    const list = await here.call('GET', '/bots');
+    expect(list.find((b: any) => b.id === same.id).model).toBe('big');
+    expect(list.find((b: any) => b.id === other.id).model).toBeUndefined();
+  });
+
   it('carries a version that rises only when the thing changed, a name, and what it needs; old codes still open', async () => {
     const here = await product(() => {});
     const repo = await here.call('POST', '/repos', { path: gitRepo() });
@@ -37,8 +76,8 @@ describe('what a share code says about itself', () => {
     expect((await here.call('POST', '/share/workflows/make', { id: wf.id })).version).toBe(2);
     const review = await here.call('POST', '/share/bots/review', { text: first.code });
     expect(review.about.author).toBe('Jay');
-    expect(review.disclosures).toHaveLength(2);
-    expect(review.disclosures).toEqual(expect.arrayContaining([{ what: 'runs', detail: 'echo 1' }, { what: 'uses', detail: 'scripted' }]));
+    expect(review.disclosures).toHaveLength(3);
+    expect(review.disclosures).toEqual(expect.arrayContaining([{ what: 'runs', detail: 'echo 1' }, { what: 'uses', detail: 'scripted' }, { what: 'asks', detail: 'Before y' }]));
     // Made before codes said anything about themselves.
     const old = encode('bots', { name: 'Old', goal: 'g' });
     expect(decode(old).about).toBeUndefined();

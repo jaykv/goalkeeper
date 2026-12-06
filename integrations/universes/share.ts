@@ -63,7 +63,8 @@ export interface Shared {
 
 /** One thing it will do where it lands, said plainly. */
 export interface Disclosure {
-  what: 'runs' | 'calls' | 'does' | 'uses';
+  /** `asks`: a point where it waits for you. `stops`: a limit on how long it keeps going. */
+  what: 'runs' | 'calls' | 'does' | 'uses' | 'asks' | 'stops';
   detail: string;
 }
 
@@ -100,9 +101,19 @@ export function discloses(item: Record<string, any>): { disclosures: Disclosure[
       requires.add(o.action.split('.')[0]!);
     }
     if (typeof o.runner === 'string' && o.runner) {
-      add('uses', o.runner);
+      add('uses', typeof o.model === 'string' && o.model ? `${o.runner} · ${o.model}` : o.runner);
       requires.add(`runner:${o.runner}`);
     }
+    if (typeof o.fallback === 'string' && o.fallback) {
+      add('uses', `fallback chain ${o.fallback}`);
+      requires.add(`fallback:${o.fallback}`);
+    }
+    const title = typeof o.title === 'string' ? `"${o.title}"` : 'A step';
+    if (o.kind === 'approval') add('asks', `${title}: waits for your yes${o.merge ? ', then merges or pushes' : ''}`);
+    if (o.kind === 'parallel' && o.pick === 'you') add('asks', `${title}: you pick the branch that wins`);
+    if (typeof o.askFirst === 'string' && o.askFirst.trim()) add('asks', `Before ${o.askFirst.trim()}`);
+    if (o.kind === 'repeat' && Number.isFinite(o.rounds)) add('stops', `${title}: at most ${o.rounds} rounds${o.patience ? `, or after ${o.patience} in a row that did not help` : ''}`);
+    if (o.kind === 'check' && o.onFail === 'fix') add('stops', `${title}: the agent tries to fix a failure up to ${o.attempts ?? 2} times`);
     Object.values(o).forEach(walk);
   };
   walk(item);

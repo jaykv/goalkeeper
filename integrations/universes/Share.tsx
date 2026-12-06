@@ -124,12 +124,15 @@ interface Reviewed {
   requires?: string[];
 }
 
-const DOES: Record<Disclosure['what'], string> = { runs: 'Runs on your machine', calls: 'Calls', does: 'Does', uses: 'Asks for the agent' };
+const DOES: Record<Disclosure['what'], string> = { runs: 'Runs on your machine', calls: 'Calls', does: 'Does', uses: 'Asks for', asks: 'Waits for you', stops: 'Stops' };
 
 /** Everything it will do outside goalkeeper, in one place, read before it can be added. */
 function Discloses({ shown, runners, read, onRead }: { shown: Reviewed; runners: { id: string; unavailable: string | null }[]; read: boolean; onRead: (v: boolean) => void }) {
   const list = shown.disclosures ?? [];
   const missing = (shown.requires ?? []).filter(r => r.startsWith('runner:') && !runners.some(x => x.id === r.slice(7) && !x.unavailable)).map(r => r.slice(7));
+  const wanted = (shown.requires ?? []).filter(r => r.startsWith('fallback:')).map(r => r.slice(9));
+  const chains = useApi<{ chains: { id: string }[] }>('/fallbacks', { interval: false, enabled: wanted.length > 0 });
+  const noChain = wanted.filter(id => !chains.data?.chains.some(c => c.id === id));
   if (!list.length) return null;
   return (
     <Card className="space-y-2 text-sm">
@@ -143,6 +146,7 @@ function Discloses({ shown, runners, read, onRead }: { shown: Reviewed; runners:
         ))}
       </ul>
       {missing.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">Not set up here: {missing.join(', ')}. It uses the agent you pick below instead.</p>}
+      {noChain.length > 0 && !chains.isLoading && <p className="text-xs text-amber-700 dark:text-amber-400">No fallback chain here named {noChain.join(', ')}: its turns use whichever chain matches.</p>}
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={read} onChange={e => onRead(e.target.checked)} data-testid="share-read" />
         I have read what it will do
@@ -199,7 +203,7 @@ function Preview({ shown, starter = false }: { shown: Reviewed; starter?: boolea
             <p className="text-xs text-muted-foreground">
               {item.intervalMinutes ? `Wakes ${every(item.intervalMinutes)}` : 'Wakes when asked'}
               {item.investigators ? ` · ${item.investigators} investigators` : ''}
-              {item.runner ? ` · made for ${item.runner}` : ''}
+              {item.runner ? ` · made for ${item.runner}${item.model ? ` (${item.model})` : ''}` : ''}
             </p>
           </>
         ) : kind === 'workflows' ? (
