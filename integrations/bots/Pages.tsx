@@ -222,7 +222,7 @@ export function BotPage() {
                   <Card className="space-y-1 text-sm">
                     <p><b>Goal</b> {bot.goal}</p>
                     <p><b>How you know</b> {bot.measure}</p>
-                    {bot.process && <p><b>How you do it</b> {bot.process}</p>}
+                    {bot.process && <p className="whitespace-pre-line"><b>How you do it</b>{bot.processMode === 'exact' ? ' (followed exactly)' : ''} {bot.process}</p>}
                     <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
                     <div className="flex flex-wrap gap-1 pt-1">
                       <Button size="sm" variant="ghost" render={<Link to={`/bots/${bot.id}/edit`} />}>Change the brief</Button>

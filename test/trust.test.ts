@@ -27,15 +27,30 @@ describe('a new Bot earns its trust', () => {
       process: 'I run the e2e suite, then click through checkout by hand', sayBack: true, intervalMinutes: 30,
     });
     expect(bot.supervised).toBe(true);
-    const said = await until(async () => (await call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Release Bot says its job back'));
+    const sayBack = async (n: number) =>
+      until(async () => {
+        const found = (await call<Decision[]>('GET', '/decisions')).filter(d => d.title === "Is this Release Bot's job?");
+        return found.length === n ? found.find(d => d.status === 'open') : undefined;
+      });
+    const said = await sayBack(1);
     expect(said.detail).toContain('never break checkout');
+    expect(said.options?.map(o => o.label)).toEqual(['Yes, go ahead', 'Ask me more first']);
     const decisions = await call<Decision[]>('GET', '/decisions');
-    expect(decisions.find(d => d.kind === 'choose')?.title).toContain('March');
+    expect(decisions.find(d => d.title.includes('March'))).toBeTruthy();
     const sessions = await call<Session[]>('GET', '/sessions');
     expect(sessions.map(s => s.mode)).toEqual(['restate']);
     expect(prompts[0]).toContain('click through checkout by hand');
     const [after] = await call('GET', '/bots');
     expect(after.memory).toContain('checkout tests live in e2e/');
+
+    // A correction goes back into the same conversation, and it says the job back again.
+    await call('POST', `/decisions/${said.id}`, { resolution: 'Payments matter more than the checkout page' });
+    const again = await sayBack(2);
+    expect(prompts.at(-1)).toContain('Not quite: Payments matter more');
+    expect((await call<Session[]>('GET', '/sessions')).length).toBe(1);
+    await call('POST', `/decisions/${again.id}`, { resolution: 'Yes, go ahead' });
+    const [ready] = await call('GET', '/bots');
+    expect(ready.memory).toEqual(expect.arrayContaining(['A person corrected its understanding: Payments matter more than the checkout page', 'A person confirmed it has understood its job']));
     await kernel.stop();
   });
 
@@ -100,7 +115,7 @@ describe('the new Bot brief', () => {
     expect(lines).toEqual([
       'I own one outcome: Releases never break checkout.',
       'I know it is working when zero failed checkouts.',
-      'Today you run e2e then click through. I will follow that, and say so when a shorter way gets there.',
+      'I start from your process as you described it, and say so when a shorter way gets to the goal.',
       'On my own I may delegate.',
       'I ask you before merging.',
       'I wake every hour, but each run waits until you have read the last one. After a few, I ask whether I may go on alone.',

@@ -45,9 +45,13 @@ asks you to approve or choose always reaches you.
 **Briefing a new Bot** follows the order that makes automation work: what it is for (a goal with a
 number, not a step; the form says when a goal reads like a task), how you do it today in your own
 words, its limits, how it checks itself, and only last when it runs. The brief is read back in the
-first person as you type. With "Say its job back to me first" its first session only talks: it
-restates the job and asks up to three questions grounded in real cases, in Needs you, and changes
-nothing. A scheduled Bot then earns its schedule: each run waits until you have read the last, and
+first person as you type. The process step offers prompts for what a good brain-dump covers (steps,
+what you watch for, tools, how you check it, where information and feedback come from, which source
+wins, IDs that link records) and asks whether to follow it exactly or find a better way. With "Say
+its job back to me first" its first session only talks: it restates the job and asks up to three
+questions grounded in real cases, in Needs you, and changes nothing. "Is this its job?" takes "Yes,
+go ahead", "Ask me more first", or your own correction, which goes back to the same conversation
+until it is right. A scheduled Bot then earns its schedule: each run waits until you have read the last, and
 after three, Needs you asks whether it may run on its own (its changes still always wait for you).
 **Change the brief** on a Bot page reopens the same form; what it learned stays, and its memory
 notes which parts of the brief you changed.

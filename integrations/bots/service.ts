@@ -9,7 +9,7 @@ import type { Projects } from '../projects/api.ts';
 import type { Repos } from '../repos/api.ts';
 import { lastReply, type Sessions } from '../sessions/api.ts';
 import type { Store } from '../store/api.ts';
-import { INVESTIGATE_INSTRUCTIONS, KEEP_CHECKING, LENSES, ON_ITS_OWN, parsePlan, RESTATE_INSTRUCTIONS, TRIAL_RUNS } from './plan.ts';
+import { ASK_MORE, ASK_MORE_NOTE, GO_AHEAD, INVESTIGATE_INSTRUCTIONS, KEEP_CHECKING, LENSES, ON_ITS_OWN, parsePlan, RESTATE_INSTRUCTIONS, TRIAL_RUNS } from './plan.ts';
 
 const MAX_OPEN_DECISIONS = 5;
 const MEMORY_LIMIT = 50;
@@ -32,6 +32,9 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
   const bots = store.collection<Bot>('bots');
   /** Which check belongs to which delegated session. */
   const pending = store.collection<{ id: string; checkId?: string; expectation: string; note?: string }>('delegations');
+
+  /** Open "Is this its job?" questions, and the say-back session each answer goes back to. */
+  const confirms = store.collection<{ id: string; botId: string; sessionId: string }>('say-backs');
 
   /** Wake-ups waiting for their investigators to finish. */
   const rounds = store.collection<{ id: string; botId: string; sessionIds: string[]; note?: string }>('investigations');
@@ -62,7 +65,10 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     [
       `# ${bot.name}`,
       `Goal: ${bot.goal}`,
-      bot.process && `How it is done today, in the person's words (the goal comes first; take a shorter way if there is one): ${bot.process}`,
+      bot.process &&
+        (bot.processMode === 'exact'
+          ? `How it is done today. Follow this process as written; suggest changes, but do not take shortcuts without asking: ${bot.process}`
+          : `How it is done today, in the person's words (the goal comes first; take a shorter way if there is one): ${bot.process}`),
       `How you know: ${bot.measure}`,
       bot.may && `You may: ${bot.may}`,
       bot.askFirst && `Ask first: ${bot.askFirst}`,
@@ -196,18 +202,24 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     }
     // A follow-up question that started nothing is answered in the chat, not in your inbox.
     const followUp = sessions.events(lead.id).filter(e => e.type === 'user').length > 1;
-    if (followUp && !plan.delegate.length) return;
+    // Saying it back is a loop: each correction gets a fresh say-back, until the person says go ahead.
     if (restating) {
-      inbox.add({
-        kind: 'read',
-        title: `${bot.name} says its job back`,
-        detail: `${plan.report || 'It said nothing back.'}\n\nIf this is wrong, open the Bot and tell it. Its schedule waits until you have read this.`,
+      const asked = inbox.add({
+        kind: 'choose',
+        title: `Is this ${bot.name}'s job?`,
+        detail: `${plan.report || 'It said nothing back.'}\n\nIf it got something wrong, write what, and it will say the job back again. Its schedule waits until you say go ahead.`,
         botId: bot.id,
         sessionId: lead.id,
+        options: [
+          { id: GO_AHEAD, label: GO_AHEAD, recommended: true },
+          { id: ASK_MORE, label: ASK_MORE },
+        ],
         evidence: [{ label: 'Before', value: 'any work: nothing has been changed' }],
       });
+      confirms.put({ id: asked.id, botId: bot.id, sessionId: lead.id });
       return;
     }
+    if (followUp && !plan.delegate.length) return;
     inbox.add({
       kind: 'read',
       title: `${bot.name} report`,
@@ -344,7 +356,27 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     bots.put({ ...get(bot.id), trial: { decisionId: asked.id, askedAt: looked } });
   }
 
+  /** The person's answer to "Is this its job?": go ahead, or back to the same conversation. */
+  function confirmed(said: { id: string; botId: string; sessionId: string }, answer: string) {
+    confirms.delete(said.id);
+    if (answer === 'dismiss') return;
+    if (answer === GO_AHEAD) {
+      remember(said.botId, ['A person confirmed it has understood its job']);
+      return;
+    }
+    if (answer !== ASK_MORE) remember(said.botId, [`A person corrected its understanding: ${answer}`]);
+    const note = answer === ASK_MORE ? ASK_MORE_NOTE : `Not quite: ${answer}\n\nSay the job back again with this in mind.`;
+    try {
+      sessions.send(said.sessionId, note, true);
+    } catch {
+      // Its conversation is gone; start a fresh say-back with what it now remembers.
+      if (bots.get(said.botId) && !busy(said.botId)) lead(get(said.botId), note, undefined, 'restate');
+    }
+  }
+
   const resolved = (decision: Decision) => {
+    const said = confirms.get(decision.id);
+    if (said) return confirmed(said, decision.resolution ?? 'dismiss');
     const bot = decision.botId ? bots.get(decision.botId) : undefined;
     if (bot?.trial?.decisionId === decision.id) {
       const free = decision.resolution === ON_ITS_OWN;

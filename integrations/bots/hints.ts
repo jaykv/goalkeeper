@@ -25,10 +25,29 @@ const when = (minutes: number) => {
   return `every ${minutes} min`;
 };
 
+/** What a good brain-dump of the process covers. Each starts a line the person finishes. */
+export const COVER = [
+  { label: 'Steps', start: 'The steps I take:' },
+  { label: 'What I watch for', start: 'What I watch out for:' },
+  { label: 'Tools', start: 'The apps and tools I use:' },
+  { label: 'How I check it', start: 'How I check it was done right:' },
+  { label: 'Where the information comes from', start: 'Where I get the information:' },
+  { label: 'When sources disagree', start: 'When two sources disagree, I trust:' },
+  { label: 'Where feedback comes from', start: 'Where I hear how it went:' },
+  { label: 'IDs that link records', start: 'The IDs that tie my records together:' },
+];
+
+/** Starts a new line for one of the things to cover, unless it is already there. */
+export function cover(process: string, start: string): string {
+  if (process.includes(start)) return process;
+  return `${process.trimEnd()}${process.trim() ? '\n' : ''}${start} `;
+}
+
 export interface Brief {
   goal: string;
   measure: string;
   process: string;
+  processMode?: string;
   may: string;
   askFirst: string;
   intervalMinutes: number;
@@ -41,7 +60,10 @@ export function readBack(b: Brief): string[] {
   return [
     b.goal.trim() ? `I own one outcome: ${clip(b.goal)}.` : 'I do not know what I am for yet.',
     b.measure.trim() ? `I know it is working when ${clip(b.measure).replace(/^./, c => c.toLowerCase())}.` : 'I cannot tell yet whether it is working.',
-    b.process.trim() && `Today you ${clip(b.process).replace(/^(i|we)\s+/i, '')}. I will follow that, and say so when a shorter way gets there.`,
+    b.process.trim() &&
+      (b.processMode === 'exact'
+        ? 'I follow your process exactly as you described it, and only suggest changes.'
+        : 'I start from your process as you described it, and say so when a shorter way gets to the goal.'),
     b.may.trim() && `On my own I may ${clip(b.may)}.`,
     b.askFirst.trim() && `I ask you before ${clip(b.askFirst)}.`,
     b.intervalMinutes

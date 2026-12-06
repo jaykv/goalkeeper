@@ -73,6 +73,8 @@ export interface Bot {
   goal: string;
   /** How the person does the job today, in their words. The goal wins where a shorter way exists. */
   process?: string;
+  /** "exact": follow the process as written and only suggest changes. Unset: it may find a shorter way. */
+  processMode?: 'exact';
   /** How you know the goal is being met, in words. */
   measure: string;
   /** A command a person wrote that prints a number. Only people set it, never an agent. */

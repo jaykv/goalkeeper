@@ -56,6 +56,21 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         insights: [{ title: 'No measure is set', detail: 'Nothing shows whether the change helped.' }],
       })}\n\`\`\``,
     });
+  } else if (session.mode === 'restate') {
+    emit({
+      type: 'text',
+      text: `Here is your job as I understand it.\n\`\`\`json\n${JSON.stringify({
+        report:
+          'You want cash from customers to arrive on time: under 5 invoices overdue at month end. Each Monday I pull unpaid invoices, chase anything past 14 days, and trust the bank feed over the billing tool. I never email a customer a second reminder or change an invoice without asking you. First I would list every invoice past 14 days.',
+        decisions: [
+          {
+            title: 'Last month a customer paid but still got a reminder. What should have stopped it?',
+            detail: 'The bank feed showed the payment a day before the billing tool did.',
+            options: [{ label: 'Check the bank feed first', recommended: true }, { label: 'Wait a day after the due date' }],
+          },
+        ],
+      })}\n\`\`\``,
+    });
   } else if (session.mode === 'lead') {
     emit({
       type: 'text',

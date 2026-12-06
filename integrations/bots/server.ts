@@ -49,6 +49,7 @@ const setup: ServerSetup = ctx => {
       model: typeof body.model === 'string' && body.model.trim() ? body.model.trim() : undefined,
       goal: requireString(body, 'goal'),
       process: typeof body.process === 'string' && body.process.trim() ? body.process.trim() : undefined,
+      processMode: body.processMode === 'exact' ? 'exact' : undefined,
       measure: requireString(body, 'measure'),
       metric: command ? { command, direction: body.metricDirection === 'down' ? 'down' : 'up' } : undefined,
       may: String(body.may ?? ''),

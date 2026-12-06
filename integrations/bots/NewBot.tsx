@@ -6,11 +6,11 @@ import type { Bot, Project } from '@goalkeeper/sdk';
 import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Lightbulb, MessageSquareQuote, ShieldCheck } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { BotView } from './Avatar.tsx';
 import type { Repo } from '../repos/api.ts';
-import { goalHint, numberHint, readBack } from './hints.ts';
+import { COVER, cover, goalHint, numberHint, readBack } from './hints.ts';
 
 const SCHEDULES = [
   { value: '0', label: 'Only when I ask' },
@@ -72,15 +72,17 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
   const [form, setForm] = useState(() =>
     editing
       ? {
+          processMode: editing.processMode ?? '',
           name: editing.name, repoId: editing.repoId, runner: editing.runner, model: editing.model ?? '', goal: editing.goal, measure: editing.measure,
           process: editing.process ?? '', metricCommand: editing.metric?.command ?? '', metricDirection: editing.metric?.direction ?? 'up',
           may: editing.may, askFirst: editing.askFirst, intervalMinutes: String(editing.intervalMinutes), investigators: String(editing.investigators ?? 0),
         }
       : {
-          name: '', repoId: '', runner: '', model: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
+          processMode: '', name: '', repoId: '', runner: '', model: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
           may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0',
         },
   );
+  const processBox = useRef<HTMLTextAreaElement>(null);
   const [supervised, setSupervised] = useState(editing ? editing.supervised !== false : true);
   const [sayBack, setSayBack] = useState(!editing);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }));
@@ -122,16 +124,61 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
             </Labeled>
             <Hint>{numberHint(form.goal, form.measure, form.metricCommand)}</Hint>
           </Step>
-          <Step n={2} title="How you do it today" why="Talk it through, as you would to a new hire: the steps, what you check, and what you trust when two sources disagree.">
+          <Step n={2} title="How you do it today" why="Talk it through, as you would to a new hire. Don't tidy it up; dictate if you like. Small things you do without thinking matter most.">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Things to cover">
+              {COVER.map(c => {
+                const done = form.process.includes(c.start);
+                return (
+                  <button
+                    key={c.label}
+                    type="button"
+                    onClick={() => {
+                      const next = cover(form.process, c.start);
+                      setForm(f => ({ ...f, process: next }));
+                      // Straight on to writing it: the caret goes to the end of that line.
+                      requestAnimationFrame(() => {
+                        const box = processBox.current;
+                        if (!box) return;
+                        const at = next.indexOf(c.start) + c.start.length + 1;
+                        const end = next.indexOf('\n', at);
+                        box.focus();
+                        box.setSelectionRange(end < 0 ? next.length : end, end < 0 ? next.length : end);
+                      });
+                    }}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${done ? 'border-transparent bg-muted text-muted-foreground' : 'border-border hover:border-foreground/40'}`}
+                  >
+                    {done ? '✓ ' : '+ '}
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
             <Labeled label="Your process (optional)">
               <textarea
+                ref={processBox}
                 className={field}
-                rows={3}
+                rows={5}
                 value={form.process}
                 onChange={set('process')}
                 placeholder="I run the end-to-end tests, then click through checkout on a phone. If the tests pass but payments look slow, I trust the payment dashboard."
               />
             </Labeled>
+            {form.process.trim() && (
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="How closely to follow it">
+                {[
+                  { value: '', label: 'Find a better way', detail: 'It may take a shorter path to the goal, and tells you when it does.' },
+                  { value: 'exact', label: 'Follow it exactly', detail: 'It does the steps as written and only suggests changes.' },
+                ].map(o => (
+                  <label key={o.value} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm ${form.processMode === o.value ? 'border-foreground/50' : 'border-border hover:border-foreground/30'}`}>
+                    <input type="radio" name="processMode" className="mt-0.5" checked={form.processMode === o.value} onChange={() => setForm(f => ({ ...f, processMode: o.value }))} />
+                    <span>
+                      <span className="block">{o.label}</span>
+                      <span className="block text-xs text-muted-foreground">{o.detail}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
           </Step>
           <Step n={3} title="Where it works" why="The code it reads and the agent that does the thinking.">
             <Labeled label="Project">
@@ -203,7 +250,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
               checked={sayBack}
               onChange={setSayBack}
               label={editing ? 'Say its job back to me after saving' : 'Say its job back to me first'}
-              detail="That session only talks: it restates the goal and asks about real cases you have handled. Nothing changes until you have read it."
+              detail="That session only talks: it restates the job and asks about real cases you have handled. You correct it until it is right, then say go ahead. Nothing changes before that."
             />
             <Check
               checked={supervised}
@@ -237,7 +284,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
             </ul>
             <p className="flex items-start gap-1.5 border-t border-border pt-2 text-xs text-muted-foreground">
               <ShieldCheck size={13} className="mt-px shrink-0" />
-              {sayBack ? 'Then it says this back in its own words, in Needs you, before doing anything.' : 'It starts on the first wake.'}
+              {sayBack ? 'Then it says this back in its own words in Needs you. You correct it until it is right, then say go ahead.' : 'It starts on the first wake.'}
             </p>
           </Card>
         </aside>
