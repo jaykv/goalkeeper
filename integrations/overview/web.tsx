@@ -5,7 +5,7 @@
 import { every, waitingNow, type Project, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
 import type { Run, Workflow } from '../workflows/api.ts';
 import { ago, Card, Empty, Page, Sections } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useInProject } from '@goalkeeper/sdk/web';
+import { defineWebIntegration, useApi, useInProject, useCommands } from '@goalkeeper/sdk/web';
 import { ArrowRight, CircleCheck, CircleDot, Inbox, LayoutDashboard, LoaderCircle, Moon, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -504,6 +504,7 @@ function Overview() {
   const runsQ = useApi<Run[]>('/workflows/runs?limit=200', { interval: 5000 });
   const reposQ = useApi<{ id: string; name: string }[]>('/repos', { interval: 30000 });
   const projectsQ = useApi<Project[]>('/projects', { interval: 30000 });
+  const hasGallery = useCommands().some(c => c.id === 'gallery.open');
   const workflows = inProject(workflowsQ.data ?? []);
   const sessions = inProject(sessionsQ.data ?? []);
   const bots = inProject(botsQ.data ?? []);
@@ -579,6 +580,7 @@ function Overview() {
                       <Link to="/" className="underline underline-offset-2">Start a session</Link>
                       <Link to="/bots/new" className="underline underline-offset-2">Give a Bot a goal</Link>
                       <Link to="/workflows" className="underline underline-offset-2">Start from a workflow</Link>
+                      {hasGallery && <Link to="/gallery" className="underline underline-offset-2">Pick a starter</Link>}
                     </span>
                   }
                 >

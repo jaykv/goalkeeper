@@ -5,7 +5,7 @@
  */
 import { every, type Project } from '@goalkeeper/sdk';
 import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
-import { api, useApi, useProject } from '@goalkeeper/sdk/web';
+import { api, useApi, useCommands, useProject } from '@goalkeeper/sdk/web';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Check, Copy, Link2, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -173,6 +173,7 @@ export function SharePage() {
   const [text, setText] = useState(() => params.get('code') ?? decodeURIComponent(location.hash.slice(1)));
   // Opened from the starter gallery: the code is ours, so the paste box stays out of the way.
   const fromGallery = params.get('from') === 'gallery' && !!params.get('code');
+  const hasGallery = useCommands().some(c => c.id === 'gallery.open');
   const [keep, setKeep] = useState<string[]>([]);
   const [choice, setChoice] = useState({ repoId: '', projectId: '', runner: '' });
   const [added, setAdded] = useState<Error | null>(null);
@@ -286,6 +287,7 @@ export function SharePage() {
         {!text.trim() && (
           <p className="text-sm text-muted-foreground">
             Someone shared a Bot or workflow with you? Paste it above to see exactly what it is before anything is added. To share one of yours, open it and press Share.
+            {hasGallery && <> Nothing to paste yet? <Link to="/gallery" className="underline underline-offset-2 hover:text-foreground">Browse the starter gallery</Link>.</>}
           </p>
         )}
       </div>
