@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f5;
+  --card: #ffffff;
+  --text: #1c1c1a;
+  --muted: #6b6b66;
+  --border: #e4e4df;
+  --accent: #2f6f4f;
+  --accent-text: #ffffff;
+  --code: #f1f1ed;
+  --warn: #8a5a00;
+  font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131312;
+    --card: #1c1c1a;
+    --text: #ecece8;
+    --muted: #9a9a93;
+    --border: #2e2e2b;
+    --accent: #6fbf94;
+    --accent-text: #0d1f15;
+    --code: #252522;
+    --warn: #e0b056;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+header, main, footer { max-width: 44rem; margin: 0 auto; padding: 0 1rem; }
+header { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; justify-content: space-between; padding-top: 1.25rem; padding-bottom: 1rem; }
+footer { padding-top: 1rem; padding-bottom: 2rem; }
+.brand { font-weight: 600; letter-spacing: -0.01em; display: inline-flex; align-items: center; gap: 0.45rem; }
+.dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--accent); display: inline-block; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.4rem; margin-bottom: 1rem; }
+.kicker { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.72rem; color: var(--muted); margin: 0; }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0.2rem 0 0.6rem; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+h2 { font-size: 1.05rem; margin: 0 0 0.6rem; }
+h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.2rem; font-weight: 600; }
+.line { margin-top: 1rem; }
+.line p, .line pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.line pre { font-size: 0.8rem; max-height: 24rem; overflow: auto; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
+.chip { font-size: 0.8rem; border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.6rem; color: var(--muted); }
+.steps { margin: 0.2rem 0 0; padding-left: 1.3rem; }
+.steps li { margin: 0.25rem 0; }
+.steps.nested { list-style: none; border-left: 2px solid var(--border); padding-left: 0.8rem; margin-top: 0.3rem; }
+.step-title { font-weight: 500; }
+.cmd { display: block; width: fit-content; max-width: 100%; overflow-wrap: anywhere; font: 0.8rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); border-radius: 6px; padding: 0.15rem 0.45rem; margin-top: 0.2rem; }
+details { margin-top: 0.2rem; font-size: 0.88rem; }
+summary { cursor: pointer; color: var(--muted); }
+.prompt { white-space: pre-wrap; margin: 0.3rem 0 0; padding-left: 0.7rem; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
+.runs { margin-top: 1rem; padding: 0.7rem 0.9rem; border-radius: 10px; border: 1px dashed var(--warn); }
+.runs h3 { color: var(--warn); }
+.notes { margin: 1rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.85rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.3rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.row input { flex: 1 1 14rem; }
+input, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.7rem; }
+input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+textarea.code { width: 100%; height: 5.5rem; resize: vertical; font: 0.72rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; margin-top: 0.4rem; }
+button { font: inherit; font-size: 0.9rem; cursor: pointer; color: inherit; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.9rem; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+.open { border-color: var(--accent); }
+.problem { color: var(--warn); margin: 0.4rem 0 0; font-size: 0.88rem; }
+.problem:empty { display: none; }

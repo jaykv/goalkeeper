@@ -14,7 +14,19 @@ import type { Repo } from '../repos/api.ts';
 import type { Ask } from './share.ts';
 
 const CODE = /gk1\.([a-z][a-z0-9-]*)\.([A-Za-z0-9_-]+)/;
+/** This goalkeeper's own paste page for a code. */
 export const shareLink = (code: string) => `${location.origin}/share#${code}`;
+
+/** A link anyone can open for a code: the public page unless GOALKEEPER_SHARE_PAGE says otherwise. */
+export function linkFor(page: string | undefined, code: string): string {
+  return !page || page === 'here' ? shareLink(code) : `${page}#${code}`;
+}
+
+/** `(code) => link` for sharing, pointing where this goalkeeper is set to (the public page by default). */
+export function useShareLink(): (code: string) => string {
+  const page = useApi<{ page: string }>('/share/page', { interval: false }).data?.page;
+  return code => linkFor(page, code);
+}
 
 function CopyButton({ text, label, primary }: { text: string; label: string; primary?: boolean }) {
   const [done, setDone] = useState(false);
@@ -36,6 +48,7 @@ function CopyButton({ text, label, primary }: { text: string; label: string; pri
 /** For a page's header: `collection` is the record's kind, as in `/share/<collection>/…`. */
 export function ShareButton({ collection, id, name }: { collection: string; id: string; name: string }) {
   const [open, setOpen] = useState(false);
+  const link = useShareLink();
   const box = useRef<HTMLDivElement>(null);
   const made = useQuery({
     queryKey: ['share', collection, id],
@@ -61,15 +74,15 @@ export function ShareButton({ collection, id, name }: { collection: string; id: 
         <div role="dialog" aria-label={`Share ${name}`} className="absolute right-0 top-full z-30 mt-1 w-[22rem] max-w-[calc(100vw-2rem)] max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none space-y-2 rounded-xl border border-border bg-background p-3 text-sm shadow-lg">
           <p className="font-medium">Share {name}</p>
           <p className="text-xs text-muted-foreground">
-            Anyone you send this to can look at it and add their own copy. It carries the setup only: secrets are blanked, and its memory, history and
-            repository stay here. Nothing is uploaded.
+            Anyone you send the link to can read it in their browser, even without goalkeeper, and add their own copy. It carries the setup only:
+            secrets are blanked, and its memory, history and repository stay here. Nothing is uploaded: it lives in the link.
           </p>
           <Problem error={made.error} />
           {made.data && (
             <>
               <textarea readOnly aria-label="Share code" className={`${field} h-20 resize-none font-mono text-[11px] leading-tight`} value={made.data.code} onFocus={e => e.currentTarget.select()} />
               <div className="flex flex-wrap gap-2">
-                <CopyButton text={shareLink(made.data.code)} label="Copy link" primary />
+                <CopyButton text={link(made.data.code)} label="Copy link" primary />
                 <CopyButton text={made.data.code} label="Copy code" />
               </div>
               {made.data.left.length > 0 && (

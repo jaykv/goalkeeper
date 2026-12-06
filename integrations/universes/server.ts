@@ -9,10 +9,13 @@ import { StoreService } from '../store/api.ts';
 import { applyBundle, exportBundle, readInRepo, review, saveInRepo, universesIn, type ImportDecisions } from './bundle.ts';
 import { compact, isLocked, json, lock, parse } from './format.ts';
 import { outline, without } from './selection.ts';
+import { sharePage } from './share.ts';
 
 const setup: ServerSetup = ctx => {
   const host = ctx.universes;
   ctx.route('GET', '/universes', () => host?.list() ?? []);
+  // Where share links point; the codes themselves are made by each sharing integration.
+  ctx.route('GET', '/share/page', () => ({ page: sharePage(ctx.env('GOALKEEPER_SHARE_PAGE')) }));
   if (!host) return;
   const current = () => host.list().find(u => u.current)!;
   const known = (id: string) => {

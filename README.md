@@ -177,6 +177,12 @@ pick where it works. A Bot's measure command and wake schedule, and a workflow's
 unless you tick them. Paste one to Keeper and it opens that page for you. Any integration's `portable`
 collection can be shared with `shareable()` from `integrations/universes/share.ts`.
 
+The link opens a **public page** (`site/`, published to GitHub Pages by `.github/workflows/pages.yml`)
+that anyone can read without goalkeeper: it decodes the code in the browser, shows every step and
+every command it would run, and offers **Open in my goalkeeper** (your address is remembered on that
+device only), Copy code and Copy link. It sends nothing anywhere. Point links elsewhere with
+`GOALKEEPER_SHARE_PAGE`: your own copy of `site/`, or `here` for this goalkeeper's `/share`.
+
 ## Keeper, the helper
 
 The mascot in the corner, on by default (Ctrl/⌘ J, or type anything in the palette and pick Ask Keeper). Tell it where you want to go or what to set up: it reads the
@@ -480,6 +486,6 @@ Not yet tried: describing a workflow to a real model.
 
 Role presets and Needs you rules are tested with the scripted agent: applying, switching, keeping and removing a preset, and a rule filing away a report but never an approval. Not yet tried: a preset's Bots and workflows with a real model, a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
-collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake.
+collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake, the public share page served from real GitHub Pages (tested in Chromium from a local static server).
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

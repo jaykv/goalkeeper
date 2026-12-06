@@ -14,6 +14,23 @@ import { HttpError, requireString, type IntegrationContext, type Portable } from
 import { ShareHook } from './api.ts';
 
 export const SHARE_FORMAT = 'goalkeeper.share/1';
+/** The public page (site/ in this repository, on GitHub Pages) that shows a code to anyone. */
+export const PUBLIC_SHARE_PAGE = 'https://jaykv.github.io/goalkeeper/';
+
+/**
+ * Where share links point, from GOALKEEPER_SHARE_PAGE: the public page by default, "here" for this
+ * goalkeeper's own /share, or any http(s) address that serves a copy of site/.
+ */
+export function sharePage(setting: string | undefined): string {
+  const value = (setting ?? '').trim();
+  if (!value) return PUBLIC_SHARE_PAGE;
+  if (value === 'here') return 'here';
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return `${url.origin}${url.pathname}`;
+  } catch {}
+  return PUBLIC_SHARE_PAGE;
+}
 const MAX_BYTES = 200_000;
 /** Found anywhere in what was pasted: a bare code, a link carrying one, a chat message around it. */
 export const CODE = /gk1\.([a-z][a-z0-9-]*)\.([A-Za-z0-9_-]+)/;
