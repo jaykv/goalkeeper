@@ -41,7 +41,7 @@ function Secrets() {
             <Labeled label="Hosts it may be sent to">
               <input className={field} data-testid="secret-hosts" value={hosts} onChange={e => setHosts(e.target.value)} placeholder="api.stripe.com" />
             </Labeled>
-            <fieldset className="flex gap-3 text-sm">
+            <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
               <legend className="text-xs text-muted-foreground">Allowed methods</legend>
               {METHODS.map(m => (
                 <label key={m} className="flex items-center gap-1">
