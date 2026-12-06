@@ -128,18 +128,18 @@ function Steps({ steps, depth = 0 }: { steps: any[]; depth?: number }) {
 }
 
 /** What agents will be told is shown in full: it steers them. */
-function Preview({ shown }: { shown: Reviewed }) {
+function Preview({ shown, starter = false }: { shown: Reviewed; starter?: boolean }) {
   const { item, kind } = shown;
   const line = (label: string, value: unknown) =>
     value ? (
       <p>
-        <b className="font-medium">{label}</b> <span className="whitespace-pre-wrap">{String(value)}</span>
+        <b className="font-medium">{label}</b> <span className="whitespace-pre-wrap">{String(value).split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i} className="rounded bg-muted px-1 font-mono text-[0.85em]">{part}</code> : part))}</span>
       </p>
     ) : null;
   return (
     <Card className="space-y-2 text-sm" >
       <div data-testid="share-preview" className="space-y-2">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">Shared {NAMES[kind] ?? shown.label}</p>
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">{starter ? 'Starter' : 'Shared'} {NAMES[kind] ?? shown.label}</p>
         <p className="text-lg font-medium">{item.name}</p>
         {kind === 'bots' ? (
           <>
@@ -240,7 +240,7 @@ export function SharePage() {
         <Problem error={reviewed.error} />
         {shown && (
           <>
-            <Preview shown={shown} />
+            <Preview shown={shown} starter={fromGallery} />
             {shown.risky && <p className="text-xs text-amber-700 dark:text-amber-400">Read it first: it {shown.risky}. It arrives switched off.</p>}
             {shown.asks.length > 0 && (
               <Card className="space-y-2 text-sm">
@@ -250,7 +250,7 @@ export function SharePage() {
                     <input type="checkbox" className="mt-1" checked={keep.includes(a.id)} onChange={e => setKeep(k => (e.target.checked ? [...k, a.id] : k.filter(x => x !== a.id)))} />
                     <span>
                       {a.title}
-                      <span className="block break-all font-mono text-xs text-muted-foreground">{a.detail}</span>
+                      <span className={`block break-all text-xs text-muted-foreground ${/^[A-Z][^:{}]*$/.test(a.detail) ? '' : 'font-mono'}`}>{a.detail}</span>
                     </span>
                   </label>
                 ))}

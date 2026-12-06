@@ -11,6 +11,7 @@
  */
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { HttpError, requireString, type IntegrationContext, type Portable } from '@goalkeeper/sdk/server';
+import { every } from '@goalkeeper/sdk';
 import { ShareHook } from './api.ts';
 
 export const SHARE_FORMAT = 'goalkeeper.share/1';
@@ -93,13 +94,17 @@ export function decode(text: string): Shared {
   return shared;
 }
 
+/** A field as a person would say it, where we know how; otherwise the raw value, which is exact. */
+const said = (field: string, value: unknown) =>
+  field === 'intervalMinutes' && typeof value === 'number' ? `Wakes ${every(value)}` : field === 'enabled' && value === true ? 'Switched on' : `${field}: ${JSON.stringify(value)}`;
+
 /** What it would run or start doing on its own: each arrives off unless ticked. */
 export function asks(item: Record<string, any>, part: Portable): Ask[] {
   const found: Ask[] = [];
   const runs = (part.runs ?? []).filter(field => filled(item[field]));
   if (runs.length) found.push({ id: 'runs', title: 'Keep what it runs on your machine', detail: runs.map(field => `${field}: ${JSON.stringify(item[field])}`).join('; ') });
   const changed = Object.entries(part.arrive ?? {}).filter(([field, value]) => filled(item[field]) && item[field] !== value);
-  if (changed.length) found.push({ id: 'arrive', title: 'Keep it switched on as shared', detail: changed.map(([field]) => `${field}: ${JSON.stringify(item[field])}`).join('; ') });
+  if (changed.length) found.push({ id: 'arrive', title: 'Keep it switched on as shared', detail: changed.map(([field]) => said(field, item[field])).join('; ') });
   return found;
 }
 
