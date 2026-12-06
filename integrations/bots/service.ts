@@ -1,7 +1,7 @@
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import { ChangeHook, WakeHook } from './api.ts';
 import { randomUUID } from 'node:crypto';
-import { waitingNow, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
+import { every, waitingNow, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Checks } from '../checks/api.ts';
 import type { Inbox } from '../needs-you/api.ts';
@@ -9,7 +9,7 @@ import type { Projects } from '../projects/api.ts';
 import type { Repos } from '../repos/api.ts';
 import { lastReply, type Sessions } from '../sessions/api.ts';
 import type { Store } from '../store/api.ts';
-import { INVESTIGATE_INSTRUCTIONS, LENSES, parsePlan } from './plan.ts';
+import { INVESTIGATE_INSTRUCTIONS, KEEP_CHECKING, LENSES, ON_ITS_OWN, parsePlan, RESTATE_INSTRUCTIONS, TRIAL_RUNS } from './plan.ts';
 
 const MAX_OPEN_DECISIONS = 5;
 const MEMORY_LIMIT = 50;
@@ -62,6 +62,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     [
       `# ${bot.name}`,
       `Goal: ${bot.goal}`,
+      bot.process && `How it is done today, in the person's words (the goal comes first; take a shorter way if there is one): ${bot.process}`,
       `How you know: ${bot.measure}`,
       bot.may && `You may: ${bot.may}`,
       bot.askFirst && `Ask first: ${bot.askFirst}`,
@@ -75,16 +76,16 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
       .filter(Boolean)
       .join('\n\n');
 
-  function lead(bot: Bot, note?: string, findings?: string): Session {
+  function lead(bot: Bot, note?: string, findings?: string, mode: 'lead' | 'restate' = 'lead'): Session {
     const session = sessions.create({
       prompt: [briefing(bot, note), findings].filter(Boolean).join('\n\n'),
-      shown: note ?? 'Wake up',
+      shown: mode === 'restate' ? 'Say your job back to me before you start' : (note ?? 'Wake up'),
       repoId: bot.repoId,
       projectId: bot.projectId,
       runner: bot.runner,
       model: bot.model,
-      mode: 'lead',
-      title: `${bot.name}: ${note?.slice(0, 60) ?? 'wake-up'}`,
+      mode,
+      title: mode === 'restate' ? `${bot.name}: says its job back` : `${bot.name}: ${note?.slice(0, 60) ?? 'wake-up'}`,
       botId: bot.id,
     });
     bots.put({ ...get(bot.id), leadSessionId: session.id });
@@ -139,7 +140,10 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
   }
 
   async function delegate(bot: Bot, lead: Session) {
-    const plan = parsePlan(lastReply(sessions.events(lead.id)));
+    const parsed = parsePlan(lastReply(sessions.events(lead.id)));
+    // Saying the job back is talk only: nothing it plans starts until the person has read it.
+    const restating = lead.mode === 'restate';
+    const plan = restating ? { ...parsed, delegate: [] } : parsed;
     remember(bot.id, plan.remember);
     for (const decision of plan.decisions) {
       inbox.add({
@@ -193,6 +197,17 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     // A follow-up question that started nothing is answered in the chat, not in your inbox.
     const followUp = sessions.events(lead.id).filter(e => e.type === 'user').length > 1;
     if (followUp && !plan.delegate.length) return;
+    if (restating) {
+      inbox.add({
+        kind: 'read',
+        title: `${bot.name} says its job back`,
+        detail: `${plan.report || 'It said nothing back.'}\n\nIf this is wrong, open the Bot and tell it. Its schedule waits until you have read this.`,
+        botId: bot.id,
+        sessionId: lead.id,
+        evidence: [{ label: 'Before', value: 'any work: nothing has been changed' }],
+      });
+      return;
+    }
     inbox.add({
       kind: 'read',
       title: `${bot.name} report`,
@@ -274,12 +289,13 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
   }
 
   sessions.registerMode({ id: 'lead', label: 'Bot', readOnly: true, instructions: '' });
+  sessions.registerMode({ id: 'restate', label: 'Says it back', readOnly: true, instructions: RESTATE_INSTRUCTIONS });
   sessions.registerMode({ id: 'investigate', label: 'Investigator', readOnly: true, instructions: INVESTIGATE_INSTRUCTIONS });
   const turnEnded = async (session: Session) => {
     const bot = session.botId ? bots.get(session.botId) : undefined;
     if (!bot) return;
     if (session.mode === 'investigate') gather(bot, session);
-    else if (session.mode === 'lead') {
+    else if (session.mode === 'lead' || session.mode === 'restate') {
       if (session.status !== 'complete') return;
       delegating.add(bot.id);
       try {
@@ -292,7 +308,51 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
   for (const type of ['merge', 'push']) {
     inbox.registerAction(type, ({ repoId, workdir, branch }) => repos.merge(repoId!, workdir!, branch!));
   }
+  /** How it has done with you watching: runs you looked at, and changes you took or turned down. */
+  const record = (bot: Bot) => {
+    const done = inbox.list().filter(d => d.botId === bot.id && d.status === 'resolved');
+    return {
+      looked: done.filter(d => d.kind === 'read' && d.title === `${bot.name} report`).length,
+      approved: done.filter(d => d.kind === 'approve' && d.resolution === 'approve').length,
+      turnedDown: done.filter(d => d.kind === 'approve' && d.resolution !== 'approve').length,
+    };
+  };
+
+  /** After enough watched runs, the person is asked once whether it may run on its own. */
+  function askToGraduate(bot: Bot) {
+    if (!bot.supervised || !bot.intervalMinutes || bot.trial?.decisionId) return;
+    const { looked, approved, turnedDown } = record(bot);
+    if (looked - (bot.trial?.askedAt ?? 0) < TRIAL_RUNS) return;
+    const changes = approved + turnedDown;
+    const trusted = turnedDown === 0 || approved >= 2 * turnedDown;
+    const asked = inbox.add({
+      kind: 'choose',
+      title: `Let ${bot.name} run on its own?`,
+      detail: `You have looked at ${looked} of its runs. ${
+        changes ? `Of its ${changes} changes you approved ${approved}.` : 'It has not proposed a change yet.'
+      } On its own it wakes ${every(bot.intervalMinutes)} without waiting for you to read each report; changes still wait for your approval.`,
+      botId: bot.id,
+      options: [
+        { id: ON_ITS_OWN, label: ON_ITS_OWN, recommended: trusted },
+        { id: KEEP_CHECKING, label: KEEP_CHECKING, recommended: !trusted },
+      ],
+      evidence: [
+        { label: 'Runs you read', value: String(looked) },
+        { label: 'Changes approved', value: `${approved} of ${changes}` },
+      ],
+    });
+    bots.put({ ...get(bot.id), trial: { decisionId: asked.id, askedAt: looked } });
+  }
+
   const resolved = (decision: Decision) => {
+    const bot = decision.botId ? bots.get(decision.botId) : undefined;
+    if (bot?.trial?.decisionId === decision.id) {
+      const free = decision.resolution === ON_ITS_OWN;
+      bots.put({ ...bot, supervised: !free, trial: { askedAt: bot.trial.askedAt } });
+      remember(bot.id, [free ? `A person let it run on its own after ${bot.trial.askedAt} watched runs` : 'A person wants to keep checking each run for now']);
+      return;
+    }
+    if (bot) askToGraduate(bot);
     if (!decision.botId || decision.kind === 'read') return;
     const answer =
       decision.kind === 'choose' && decision.resolution !== 'dismiss'
@@ -311,9 +371,16 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
         ...bot,
         status: busy(bot.id) ? 'Working' : waiting(bot.id).some(d => d.kind !== 'read') ? 'Needs you' : 'Idle',
         needsYou: waiting(bot.id).length,
+        record: record(bot),
       })),
     get,
     create: (input: NewBot) => bots.put({ ...input, id: randomUUID(), memory: [], createdAt: Date.now() }),
+    sayBack(id: string) {
+      const bot = get(id);
+      if (busy(id)) throw new HttpError(409, `${bot.name} is still working`);
+      bots.put({ ...bot, lastWakeAt: Date.now() });
+      return lead(get(id), 'Say your job back to me before you start.', undefined, 'restate');
+    },
     /**
      * Forgets it. Its reports and questions go with it, since nobody is left to read or act on
      * them; a finished change waiting for review stays, because merging it still works.
@@ -328,6 +395,8 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     tick(now = Date.now()) {
       for (const bot of bots.all()) {
         if (!bot.intervalMinutes || busy(bot.id) || open(bot.id).length >= MAX_OPEN_DECISIONS) continue;
+        // While it is earning trust, each run waits until you have looked at the last one.
+        if (bot.supervised && waiting(bot.id).length) continue;
         if (now - (bot.lastWakeAt ?? 0) < bot.intervalMinutes * 60_000) continue;
         try {
           wake(bot.id);

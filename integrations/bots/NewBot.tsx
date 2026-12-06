@@ -1,0 +1,220 @@
+/**
+ * A new Bot, briefed in the order that makes it work: what it is for, how you do it today, its
+ * limits, how it checks itself, and only last when it runs. It reads the brief back as you type.
+ */
+import type { Bot, Project } from '@goalkeeper/sdk';
+import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
+import { Lightbulb, MessageSquareQuote, ShieldCheck } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import type { Repo } from '../repos/api.ts';
+import { goalHint, numberHint, readBack } from './hints.ts';
+
+const SCHEDULES = [
+  { value: '0', label: 'Only when I ask' },
+  { value: '30', label: 'Every 30 minutes' },
+  { value: '60', label: 'Every hour' },
+  { value: '240', label: 'Every 4 hours' },
+  { value: '1440', label: 'Every day' },
+];
+
+function Step({ n, title, why, children }: { n: number; title: string; why: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3" aria-labelledby={`step-${n}`}>
+      <div className="flex gap-3">
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium tabular-nums">{n}</span>
+        <div>
+          <h2 id={`step-${n}`} className="text-sm font-medium">{title}</h2>
+          <p className="text-xs text-muted-foreground">{why}</p>
+        </div>
+      </div>
+      <div className="space-y-3 pl-9">{children}</div>
+    </section>
+  );
+}
+
+const Hint = ({ children }: { children?: string }) =>
+  children ? (
+    <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400" role="note">
+      <Lightbulb size={13} className="mt-px shrink-0" /> {children}
+    </p>
+  ) : null;
+
+function Check({ checked, onChange, label, detail }: { checked: boolean; onChange: (v: boolean) => void; label: string; detail: string }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-2.5 text-sm hover:border-foreground/30">
+      <input type="checkbox" className="mt-0.5" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <span>
+        <span className="block">{label}</span>
+        <span className="block text-xs text-muted-foreground">{detail}</span>
+      </span>
+    </label>
+  );
+}
+
+export function NewBot() {
+  const all = useApi<Repo[]>('/repos');
+  const projects = useApi<Project[]>('/projects');
+  const current = useProject();
+  const runners = useApi<{ id: string; label: string; unavailable: string | null; models?: { id: string; label: string }[] }[]>('/runners');
+  const navigate = useNavigate();
+  const [form, setForm] = useState({
+    name: '', repoId: '', runner: '', model: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
+    may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0',
+  });
+  const [supervised, setSupervised] = useState(true);
+  const [sayBack, setSayBack] = useState(true);
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }));
+  const [chosen, setChosen] = useState<string>();
+  const project = projects.data?.find(p => p.id === (chosen ?? current));
+  const repos = { data: project ? all.data?.filter(r => project.repoIds.includes(r.id)) : all.data };
+  const repoId = repos.data?.find(r => r.id === form.repoId)?.id ?? repos.data?.[0]?.id ?? '';
+  const runner = form.runner || runners.data?.find(r => !r.unavailable)?.id || '';
+  const models = runners.data?.find(r => r.id === runner)?.models ?? [];
+  const interval = Number(form.intervalMinutes);
+  const create = useSend<void, Bot>(() => [
+    '/bots',
+    'POST',
+    { ...form, model: form.model || undefined, projectId: project?.id, repoId, runner, intervalMinutes: interval, supervised, sayBack },
+  ]);
+  const input = (key: keyof typeof form, label: string, placeholder = '') => (
+    <Labeled label={label}>
+      <input className={field} value={form[key]} onChange={set(key)} placeholder={placeholder} />
+    </Labeled>
+  );
+  const lines = readBack({ ...form, intervalMinutes: interval, supervised });
+  const ready = !!(form.name.trim() && form.goal.trim() && form.measure.trim() && repoId && runner);
+  return (
+    <Page title="New Bot">
+      <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="space-y-6">
+          <p className="text-sm text-muted-foreground">
+            Brief it like a capable new colleague: the outcome first, then how you do it today. It finds the work itself.
+          </p>
+          <Step n={1} title="What it is for" why="A goal, not a task. The process is only a way there, so it may find a shorter one.">
+            {input('name', 'Name', 'Release Bot')}
+            <Labeled label="Goal">
+              <textarea className={field} rows={2} value={form.goal} onChange={set('goal')} placeholder="Releases never break checkout" />
+            </Labeled>
+            <Hint>{goalHint(form.goal)}</Hint>
+            <Labeled label="How you know it is working">
+              <textarea className={field} rows={2} value={form.measure} onChange={set('measure')} placeholder="Zero failed checkouts in the week after a release" />
+            </Labeled>
+            <Hint>{numberHint(form.goal, form.measure, form.metricCommand)}</Hint>
+          </Step>
+          <Step n={2} title="How you do it today" why="Talk it through, as you would to a new hire: the steps, what you check, and what you trust when two sources disagree.">
+            <Labeled label="Your process (optional)">
+              <textarea
+                className={field}
+                rows={3}
+                value={form.process}
+                onChange={set('process')}
+                placeholder="I run the end-to-end tests, then click through checkout on a phone. If the tests pass but payments look slow, I trust the payment dashboard."
+              />
+            </Labeled>
+          </Step>
+          <Step n={3} title="Where it works" why="The code it reads and the agent that does the thinking.">
+            <Labeled label="Project">
+              <select className={field} value={project?.id ?? ''} onChange={e => setChosen(e.target.value)}>
+                <option value="">No project: one repository</option>
+                {projects.data?.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </Labeled>
+            <Labeled label={project ? 'Works from (it can delegate to any repository in the project)' : 'Repository'}>
+              <select className={field} value={repoId} onChange={set('repoId')}>
+                {repos.data?.map(r => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </Labeled>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Labeled label="Agent">
+                <select className={field} value={runner} onChange={e => setForm(f => ({ ...f, runner: e.target.value, model: '' }))}>
+                  {runners.data?.filter(r => !r.unavailable).map(r => (
+                    <option key={r.id} value={r.id}>{r.label}</option>
+                  ))}
+                </select>
+              </Labeled>
+              {!!models.length && (
+                <Labeled label="Model">
+                  <select className={field} value={form.model} onChange={set('model')}>
+                    <option value="">Its default model</option>
+                    {models.map(m => (
+                      <option key={m.id} value={m.id}>{m.label}</option>
+                    ))}
+                  </select>
+                </Labeled>
+              )}
+            </div>
+          </Step>
+          <Step n={4} title="Its limits" why="What it may do alone, and what always comes to you first. Nothing merges without you either way.">
+            {input('may', 'On its own it may')}
+            {input('askFirst', 'It asks you before')}
+          </Step>
+          <Step n={5} title="How it checks itself" why="Feedback it can read beats a better prompt. A command you write is run before and after each change.">
+            {input('metricCommand', 'Measure command that prints a number (optional; only you can set it)', 'bun run vet gate >/dev/null && echo 1 || echo 0')}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Labeled label="Better is">
+                <select className={field} value={form.metricDirection} onChange={set('metricDirection')}>
+                  <option value="up">Higher</option>
+                  <option value="down">Lower</option>
+                </select>
+              </Labeled>
+              <Labeled label="Investigators who look first (each costs a session)">
+                <select className={field} value={form.investigators} onChange={set('investigators')}>
+                  <option value="0">None</option>
+                  <option value="2">Two</option>
+                  <option value="3">Three</option>
+                </select>
+              </Labeled>
+            </div>
+          </Step>
+          <Step n={6} title="When it runs" why="Last on purpose: a schedule repeats whatever it does, mistakes included, so it earns its schedule with you watching.">
+            <Labeled label="Wakes">
+              <select className={field} value={form.intervalMinutes} onChange={set('intervalMinutes')}>
+                {SCHEDULES.map(s => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+              </select>
+            </Labeled>
+            <Check
+              checked={sayBack}
+              onChange={setSayBack}
+              label="Say its job back to me first"
+              detail="Its first session only talks: it restates the goal and asks about real cases you have handled. Nothing changes until you have read it."
+            />
+            <Check
+              checked={supervised}
+              onChange={setSupervised}
+              label="Check each run with me until it has earned trust"
+              detail="Each scheduled run waits until you have read the last. After three, Needs you asks whether it may go on alone."
+            />
+          </Step>
+          <div className="pl-9">
+            <Problem error={create.error} />
+            <Button variant="primary" disabled={!ready || create.isPending} onClick={() => create.mutate(undefined, { onSuccess: bot => navigate(`/bots/${bot.id}`) })}>
+              {sayBack ? 'Create and hear it back' : 'Create Bot'}
+            </Button>
+          </div>
+        </div>
+        <aside className="lg:sticky lg:top-0 lg:self-start">
+          <Card className="space-y-2">
+            <p className="flex items-center gap-1.5 text-sm font-medium"><MessageSquareQuote size={15} /> What it will hear</p>
+            <ul className="space-y-1.5 text-sm">
+              {lines.map(line => (
+                <li key={line} className="border-l-2 border-border pl-2">{line}</li>
+              ))}
+            </ul>
+            <p className="flex items-start gap-1.5 border-t border-border pt-2 text-xs text-muted-foreground">
+              <ShieldCheck size={13} className="mt-px shrink-0" />
+              {sayBack ? 'Then it says this back in its own words, in Needs you, before doing anything.' : 'It starts on the first wake.'}
+            </p>
+          </Card>
+        </aside>
+      </div>
+    </Page>
+  );
+}

@@ -10,6 +10,7 @@ import { Chat } from '../sessions/Chat.tsx';
 import { Composer } from '../sessions/Composer.tsx';
 import { ShareButton } from '../universes/Share.tsx';
 import { Avatar, type BotView } from './Avatar.tsx';
+import { TrustCard, trustLabel } from './Trust.tsx';
 
 
 
@@ -53,99 +54,11 @@ export function AllBots() {
                 {' · '}
                 {bot.lastWakeAt ? `woke ${ago(bot.lastWakeAt)}` : 'not woken yet'}
                 {bot.metric && ' · measured'}
+                {trustLabel(bot) && ` · ${trustLabel(bot)}`}
               </p>
             </Card>
           </Link>
         ))}
-      </div>
-    </Page>
-  );
-}
-
-export function NewBot() {
-  const all = useApi<Repo[]>('/repos');
-  const projects = useApi<Project[]>('/projects');
-  const current = useProject();
-  const runners = useApi<{ id: string; label: string; unavailable: string | null; models?: { id: string; label: string }[] }[]>('/runners');
-  const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', repoId: '', runner: '', model: '', goal: '', measure: '', metricCommand: '', metricDirection: 'up', may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0' });
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }));
-  const [chosen, setChosen] = useState<string>();
-  const project = projects.data?.find(p => p.id === (chosen ?? current));
-  const repos = { data: project ? all.data?.filter(r => project.repoIds.includes(r.id)) : all.data };
-  const repoId = repos.data?.find(r => r.id === form.repoId)?.id ?? repos.data?.[0]?.id ?? '';
-  const runner = form.runner || runners.data?.find(r => !r.unavailable)?.id || '';
-  const models = runners.data?.find(r => r.id === runner)?.models ?? [];
-  const create = useSend<void, Bot>(() => ['/bots', 'POST', { ...form, model: form.model || undefined, projectId: project?.id, repoId, runner, intervalMinutes: Number(form.intervalMinutes) }]);
-  const input = (key: keyof typeof form, label: string, placeholder = '') => (
-    <Labeled label={label}>
-      <input className={field} value={form[key]} onChange={set(key)} placeholder={placeholder} />
-    </Labeled>
-  );
-  return (
-    <Page title="New Bot">
-      <div className="mx-auto max-w-xl space-y-3">
-        <p className="text-sm text-muted-foreground">Describe the outcome it owns. It finds the work itself.</p>
-        {input('name', 'Name', 'Release Bot')}
-        <Labeled label="Project">
-          <select className={field} value={project?.id ?? ''} onChange={e => setChosen(e.target.value)}>
-            <option value="">No project: one repository</option>
-            {projects.data?.map(p => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </Labeled>
-        <Labeled label={project ? 'Works from (it can delegate to any repository in the project)' : 'Repository'}>
-          <select className={field} value={repoId} onChange={set('repoId')}>
-            {repos.data?.map(r => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
-        </Labeled>
-        <Labeled label="Agent">
-          <select className={field} value={runner} onChange={e => setForm(f => ({ ...f, runner: e.target.value, model: '' }))}>
-            {runners.data?.filter(r => !r.unavailable).map(r => (
-              <option key={r.id} value={r.id}>{r.label}</option>
-            ))}
-          </select>
-        </Labeled>
-        {!!models.length && (
-          <Labeled label="Model">
-            <select className={field} value={form.model} onChange={set('model')}>
-              <option value="">Its default model</option>
-              {models.map(m => (
-                <option key={m.id} value={m.id}>{m.label}</option>
-              ))}
-            </select>
-          </Labeled>
-        )}
-        <Labeled label="Goal">
-          <textarea className={field} rows={2} value={form.goal} onChange={set('goal')} placeholder="Keep the app smooth as it changes" />
-        </Labeled>
-        <Labeled label="How you know">
-          <textarea className={field} rows={2} value={form.measure} onChange={set('measure')} placeholder="Tests pass and no screen shifts while loading" />
-        </Labeled>
-        {input('metricCommand', 'Measure command that prints a number (optional; only you can set it)', 'bun run vet gate >/dev/null && echo 1 || echo 0')}
-        <Labeled label="Better is">
-          <select className={field} value={form.metricDirection} onChange={set('metricDirection')}>
-            <option value="up">Higher</option>
-            <option value="down">Lower</option>
-          </select>
-        </Labeled>
-        <Labeled label="Investigators who look separately before it decides (each costs a session)">
-          <select className={field} value={form.investigators} onChange={set('investigators')}>
-            <option value="0">None</option>
-            <option value="2">Two</option>
-            <option value="3">Three</option>
-          </select>
-        </Labeled>
-        {input('may', 'You may')}
-        {input('askFirst', 'Ask first')}
-        {input('intervalMinutes', 'Wake every N minutes (0 = only when you ask)')}
-        <Problem error={create.error} />
-        <Button variant="primary" disabled={create.isPending} onClick={() => create.mutate(undefined, { onSuccess: bot => navigate(`/bots/${bot.id}`) })}>
-          Create Bot
-        </Button>
       </div>
     </Page>
   );
@@ -256,6 +169,7 @@ export function BotPage() {
   const sessions = useApi<Session[]>('/sessions');
   const wake = useSend<string>(note => [`/bots/${id}/wake`, 'POST', { note }]);
   const remove = useSend<void>(() => [`/bots/${id}`, 'DELETE']);
+  const sayBack = useSend<void>(() => [`/bots/${id}/say-back`, 'POST']);
   const bot = bots.data?.find(b => b.id === id);
   if (!bot) return <Empty>{bots.data ? 'No such Bot.' : 'Loading…'}</Empty>;
   const mine = (sessions.data ?? []).filter(s => s.botId === id && s.parentId);
@@ -308,10 +222,18 @@ export function BotPage() {
                   <Card className="space-y-1 text-sm">
                     <p><b>Goal</b> {bot.goal}</p>
                     <p><b>How you know</b> {bot.measure}</p>
+                    {bot.process && <p><b>How you do it</b> {bot.process}</p>}
                     <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
+                    <div className="pt-1">
+                      <Button size="sm" variant="ghost" disabled={bot.status === 'Working' || sayBack.isPending} onClick={() => sayBack.mutate(undefined)}>
+                        Hear its job back
+                      </Button>
+                      <Problem error={sayBack.error} />
+                    </div>
                   </Card>
                 ),
               },
+              ...(bot.intervalMinutes ? [{ id: 'trust', label: 'Trust', node: <TrustCard bot={bot} /> }] : []),
               ...(measured.some(c => c.samples.length && c.baseline.length) ? [{ id: 'measure', label: 'Its measure', node: <MeasureHistory checks={measured} /> }] : []),
               ...(mine.length
                 ? [

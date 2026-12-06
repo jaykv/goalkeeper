@@ -71,6 +71,8 @@ export interface Bot {
   /** The runner's model; unset is the runner's own default. */
   model?: string;
   goal: string;
+  /** How the person does the job today, in their words. The goal wins where a shorter way exists. */
+  process?: string;
   /** How you know the goal is being met, in words. */
   measure: string;
   /** A command a person wrote that prints a number. Only people set it, never an agent. */
@@ -81,6 +83,13 @@ export interface Bot {
   investigators?: number;
   /** Minutes between wake-ups; 0 means only when asked. */
   intervalMinutes: number;
+  /**
+   * Still earning trust: its schedule runs one wake at a time and waits until you have looked at
+   * each, and after a few it asks to run on its own. Unset is a Bot that already runs on its own.
+   */
+  supervised?: boolean;
+  /** The open "run on its own?" question, and how many runs you had looked at when it was asked. */
+  trial?: { decisionId?: string; askedAt: number };
   /** What it tried and what was turned down, so it does not repeat itself. */
   memory: string[];
   leadSessionId?: string;

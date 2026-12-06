@@ -19,7 +19,9 @@
       "label": "Bots",
       "omit": [
         "leadSessionId",
-        "lastWakeAt"
+        "lastWakeAt",
+        "supervised",
+        "trial"
       ],
       "learned": {
         "memory": []

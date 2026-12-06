@@ -1,7 +1,12 @@
 import type { Bot } from '@goalkeeper/sdk';
 import { Bot as BotIcon } from 'lucide-react';
 
-export type BotView = Bot & { status: string; needsYou: number };
+export type BotView = Bot & {
+  status: string;
+  needsYou: number;
+  /** Runs you read, and changes you approved or turned down. */
+  record?: { looked: number; approved: number; turnedDown: number };
+};
 
 /** A stable colour per Bot, so each is recognisable at a glance. */
 export function Avatar({ id, size = 28 }: { id: string; size?: number }) {

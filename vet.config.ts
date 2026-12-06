@@ -22,7 +22,7 @@ export default defineConfig({
     gallery: screen('/gallery', 'integrations/gallery/Pages.tsx', 'see "Starter gallery"', 'see "Dependency security"', 'see "Is the site up?"'),
     'gallery-look': screen('/gallery', 'integrations/gallery/Pages.tsx', 'tap "Look at Weekly status"', 'see "Shared workflow"', 'see "Read the week"'),
     'paste-shared': screen('/share', 'integrations/universes/Share.tsx', 'see "Add something shared"', 'see "Paste a shared Bot or workflow"'),
-    'new-bot': screen('/bots/new', 'integrations/bots/Pages.tsx', 'see "Describe the outcome it owns"'),
+    'new-bot': screen('/bots/new', 'integrations/bots/NewBot.tsx', 'see "What it will hear"', 'see "When it runs"'),
     'needs-you': screen('/needs-you', 'integrations/needs-you/Pages.tsx', 'see "Needs you"'),
     search: screen('/search', 'integrations/search/Pages.tsx', 'see "Search"'),
     wiki: screen('/wiki', 'integrations/wiki/Pages.tsx', 'see "No wiki yet"'),

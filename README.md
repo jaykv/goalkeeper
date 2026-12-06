@@ -42,6 +42,14 @@ is filled in where one is needed. Entries are data in `integrations/gallery/gall
 Bot with nothing to do, as read and count them. A rule only ever acknowledges a report: anything that
 asks you to approve or choose always reaches you.
 
+**Briefing a new Bot** follows the order that makes automation work: what it is for (a goal with a
+number, not a step; the form says when a goal reads like a task), how you do it today in your own
+words, its limits, how it checks itself, and only last when it runs. The brief is read back in the
+first person as you type. With "Say its job back to me first" its first session only talks: it
+restates the job and asks up to three questions grounded in real cases, in Needs you, and changes
+nothing. A scheduled Bot then earns its schedule: each run waits until you have read the last, and
+after three, Needs you asks whether it may run on its own (its changes still always wait for you).
+
 ## Deploy it
 
 One Node process serves the interface and the API. There is no database: state is files in one

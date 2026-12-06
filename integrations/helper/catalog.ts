@@ -24,7 +24,7 @@ export const CHANGES: Change[] = [
   { method: 'POST', path: '/projects/:id', does: 'Change a project', body: '{name, goal, repoIds}' },
   { method: 'DELETE', path: '/projects/:id', does: 'Delete a project' },
   { method: 'POST', path: '/repos', does: 'Add a repository', body: '{path} or {url}; setupCommand?, allowedHosts?' },
-  { method: 'POST', path: '/bots', does: 'Create a Bot', body: '{name, repoId, runner, goal, measure, metricCommand?, metricDirection?, may?, askFirst?, intervalMinutes (0 or 5+), investigators?, projectId?}' },
+  { method: 'POST', path: '/bots', does: 'Create a Bot', body: '{name, repoId, runner, goal, measure, metricCommand?, metricDirection?, may?, askFirst?, intervalMinutes (0 or 5+), investigators?, projectId?, process? (how the person does it today), supervised? (default true: each scheduled run waits until the person has read the last, then it asks to run on its own), sayBack? (true: first it says its job back and asks about real cases, changing nothing)}' },
   { method: 'DELETE', path: '/bots/:id', does: 'Delete a Bot' },
   { method: 'POST', path: '/bots/:id/wake', does: 'Wake a Bot now', body: '{note?}' },
   { method: 'POST', path: '/sessions', does: 'Start a session', body: '{prompt, repoId, runner?, mode?, projectId?}' },

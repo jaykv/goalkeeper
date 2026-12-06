@@ -47,15 +47,23 @@ const setup: ServerSetup = ctx => {
       runner: requireString(body, 'runner'),
       model: typeof body.model === 'string' && body.model.trim() ? body.model.trim() : undefined,
       goal: requireString(body, 'goal'),
+      process: typeof body.process === 'string' && body.process.trim() ? body.process.trim() : undefined,
       measure: requireString(body, 'measure'),
       metric: command ? { command, direction: body.metricDirection === 'down' ? 'down' : 'up' } : undefined,
       may: String(body.may ?? ''),
       askFirst: String(body.askFirst ?? ''),
       intervalMinutes: interval,
       investigators: Math.min(3, Math.max(0, Math.trunc(Number(body.investigators) || 0))),
+      // A new Bot earns its schedule: checked run by run until you let it go on its own.
+      supervised: body.supervised !== false,
     });
   };
-  ctx.route('POST', '/bots', ({ body }) => create(body));
+  ctx.route('POST', '/bots', ({ body }) => {
+    const bot = create(body);
+    if (body.sayBack === true) bots.sayBack(bot.id);
+    return bot;
+  });
+  ctx.route('POST', '/bots/:id/say-back', ({ params }) => bots.sayBack(params.id!));
   shareable(ctx, {
     collection: 'bots',
     get: id => {

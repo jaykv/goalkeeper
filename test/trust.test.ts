@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import type { Decision, Session } from '@goalkeeper/sdk';
+import { goalHint, numberHint, readBack } from '../integrations/bots/hints.ts';
+import { gitRepo, product, until } from './helpers.ts';
+
+const plan = (value: object) => `Here is my plan.\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
+
+describe('a new Bot earns its trust', () => {
+  it('says its job back first, asks about real cases, and starts nothing', async () => {
+    const repo = gitRepo();
+    const prompts: string[] = [];
+    const { call, kernel } = await product(({ session, prompt, emit }) => {
+      prompts.push(`${session.mode}: ${prompt}`);
+      emit({
+        type: 'text',
+        text: plan({
+          report: 'You want releases that never break checkout; I will watch the checkout tests.',
+          remember: ['checkout tests live in e2e/'],
+          delegate: [{ title: 'Should not start', task: 't', expectation: 'e' }],
+          decisions: [{ title: 'When checkout broke in March, what did you look at first?', options: [{ label: 'The logs' }, { label: 'The last deploy' }] }],
+        }),
+      });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const bot = await call('POST', '/bots', {
+      name: 'Release Bot', repoId, runner: 'scripted', goal: 'Releases never break checkout', measure: 'Zero failed checkouts',
+      process: 'I run the e2e suite, then click through checkout by hand', sayBack: true, intervalMinutes: 30,
+    });
+    expect(bot.supervised).toBe(true);
+    const said = await until(async () => (await call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Release Bot says its job back'));
+    expect(said.detail).toContain('never break checkout');
+    const decisions = await call<Decision[]>('GET', '/decisions');
+    expect(decisions.find(d => d.kind === 'choose')?.title).toContain('March');
+    const sessions = await call<Session[]>('GET', '/sessions');
+    expect(sessions.map(s => s.mode)).toEqual(['restate']);
+    expect(prompts[0]).toContain('click through checkout by hand');
+    const [after] = await call('GET', '/bots');
+    expect(after.memory).toContain('checkout tests live in e2e/');
+    await kernel.stop();
+  });
+
+  it('asks to run on its own after three runs you looked at, and remembers the answer', async () => {
+    const repo = gitRepo();
+    const { call, kernel } = await product(({ emit }) => {
+      emit({ type: 'text', text: plan({ report: 'All good.' }) });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: repo });
+    const bot = await call('POST', '/bots', { name: 'B', repoId, runner: 'scripted', goal: 'g', measure: 'm', intervalMinutes: 30 });
+    const reports = async () => (await call<Decision[]>('GET', '/decisions')).filter(d => d.title === 'B report' && d.status === 'open');
+    for (let i = 0; i < 3; i++) {
+      await call('POST', `/bots/${bot.id}/wake`, {});
+      const [report] = await until(async () => {
+        const open = await reports();
+        return open.length ? open : undefined;
+      });
+      await until(async () => (await call('GET', '/bots'))[0].status !== 'Working');
+      await call('POST', `/decisions/${report!.id}`, { resolution: 'ack' });
+    }
+    const asked = (await call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Let B run on its own?');
+    expect(asked?.options?.find(o => o.recommended)?.label).toBe('Let it run on its own');
+    expect((await call('GET', '/bots'))[0].record).toEqual({ looked: 3, approved: 0, turnedDown: 0 });
+    await call('POST', `/decisions/${asked!.id}`, { resolution: 'Let it run on its own' });
+    const [freed] = await call('GET', '/bots');
+    expect(freed.supervised).toBe(false);
+    expect(freed.memory.at(-1)).toContain('let it run on its own');
+    await kernel.stop();
+  });
+
+  it('runs on its own when the person says so up front', async () => {
+    const { call, kernel } = await product(() => {});
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'C', repoId, runner: 'scripted', goal: 'g', measure: 'm', supervised: false });
+    expect(bot.supervised).toBe(false);
+    await kernel.stop();
+  });
+});
+
+describe('the new Bot brief', () => {
+  it('spots a step written as a goal, and a goal with no number', () => {
+    expect(goalHint('Send the weekly invoices')).toMatch(/step/);
+    expect(goalHint('Cash comes in on time')).toBeUndefined();
+    expect(numberHint('Cash comes in on time', 'Customers pay', '')).toMatch(/number/);
+    expect(numberHint('Cash comes in on time', 'Under 5 invoices overdue', '')).toBeUndefined();
+    expect(numberHint('Fast', 'feels fast', 'node bench.js')).toBeUndefined();
+  });
+
+  it('reads the brief back in the first person', () => {
+    const lines = readBack({ goal: 'Releases never break checkout.', measure: 'Zero failed checkouts', process: 'I run e2e then click through', may: 'delegate', askFirst: 'merging', intervalMinutes: 60, supervised: true });
+    expect(lines).toEqual([
+      'I own one outcome: Releases never break checkout.',
+      'I know it is working when zero failed checkouts.',
+      'Today you run e2e then click through. I will follow that, and say so when a shorter way gets there.',
+      'On my own I may delegate.',
+      'I ask you before merging.',
+      'I wake every hour, but each run waits until you have read the last one. After a few, I ask whether I may go on alone.',
+    ]);
+  });
+});

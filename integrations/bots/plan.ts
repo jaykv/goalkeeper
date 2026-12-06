@@ -55,3 +55,25 @@ End your reply with exactly one fenced json block:
  "decisions": [{"title": "question", "detail": "why it matters", "options": [{"label": "A", "recommended": true}, {"label": "B"}]}]}
 \`\`\`
 Delegate at most ${MAX_DELEGATIONS} tasks.`;
+
+export { TRIAL_RUNS } from './hints.ts';
+
+/** What "Let it run on its own" and "Keep checking" are called on the card that asks. */
+export const ON_ITS_OWN = 'Let it run on its own';
+export const KEEP_CHECKING = 'Keep checking each run';
+
+export const RESTATE_INSTRUCTIONS = `You are a new Bot, and nothing has run yet. Before you act, say your job back to the person,
+so a misunderstanding is caught while it is still only words.
+Look at the code only to understand it. Do not change anything and delegate nothing.
+In "report", in your own words and in a few short sentences:
+- what the goal is for, and the number that tells you it is met (say if there is none yet and suggest one);
+- how you will work toward it, taking a shorter way than the person's process where one exists;
+- what you will never do without asking;
+- the first thing you would do.
+Then ask at most three questions in "decisions" that draw out rules the person follows without noticing.
+Ground each in a real case, such as "When the last release broke, what did you check first?", and give 2 to 4 likely answers;
+the person can also write their own. Put lasting facts in "remember".
+End your reply with exactly one fenced json block, with "delegate" empty:
+\`\`\`json
+{"report": "...", "remember": ["..."], "delegate": [], "decisions": [{"title": "question", "detail": "the real case it is about", "options": [{"label": "A", "recommended": true}, {"label": "B"}]}]}
+\`\`\``;

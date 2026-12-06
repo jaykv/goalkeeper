@@ -3,7 +3,7 @@ import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
 /** What a person gives a new Bot; the rest it builds up itself. */
-export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt'>;
+export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt' | 'trial'>;
 
 export interface Bots {
   list(): Bot[];
@@ -11,6 +11,8 @@ export interface Bots {
   remove(id: string): void;
   /** Throws if it is still working. The note is what a person asked of it. */
   wake(id: string, note?: string): Session;
+  /** Its first session: it says its job back and asks about real cases, and changes nothing. */
+  sayBack(id: string): Session;
 }
 
 /** Before: a Bot is about to wake. Change the note, or throw to let it sleep. */

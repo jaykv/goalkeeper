@@ -5,7 +5,7 @@ import { Link, NavLink } from 'react-router';
 import { Avatar, type BotView } from './Avatar.tsx';
 
 const AllBots = lazyPart(() => import('./Pages.tsx'), 'AllBots');
-const NewBot = lazyPart(() => import('./Pages.tsx'), 'NewBot');
+const NewBot = lazyPart(() => import('./NewBot.tsx'), 'NewBot');
 const BotPage = lazyPart(() => import('./Pages.tsx'), 'BotPage');
 
 function BotList() {
