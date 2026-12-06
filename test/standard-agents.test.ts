@@ -84,6 +84,7 @@ describe('the Standard Agents runner', () => {
       run('running'),
       message({ id: 'a1', role: 'assistant', status: 'pending', content: '' }),
       { type: 'message_chunk', message_id: 'a2', depth: 0, chunk: 'Look' },
+      { type: 'event', eventType: 'tool_call_started', data: { id: 'c1', name: 'label_issue', progress: 'Labelling issue 42' }, timestamp: 1 },
       message({ id: 'a1', role: 'assistant', status: 'completed', content: '', tool_calls: JSON.stringify([{ id: 'c1', type: 'function', function: { name: 'label_issue', arguments: '{"label":"bug"}' } }]) }),
       message({ id: 'r1', role: 'tool', status: 'completed', tool_call_id: 'c1', tool_status: 'success', content: 'Labelled' }),
       { type: 'message_data', message_id: 'deep', depth: 1, data: { id: 'deep', role: 'assistant', status: 'completed', content: 'a child said this' } },
@@ -109,6 +110,7 @@ describe('the Standard Agents runner', () => {
     ]);
     expect(events.filter(e => e.type === 'text')).toEqual([{ type: 'text', text: 'Issue 42 is a bug.' }]);
     expect(events).toContainEqual({ type: 'delta', text: 'Look' });
+    expect(events).toContainEqual({ type: 'progress', label: 'Labelling issue 42' });
   });
 
   it('continues the same thread on the next turn, without resending instructions', async () => {

@@ -8,7 +8,12 @@ export type RunnerEvent =
   | { type: 'text'; text: string }
   | { type: 'step'; verb: string; target: string; output?: string }
   /** The agent's context was compacted: detail now lives only in the session's record. */
-  | { type: 'compacted' };
+  | { type: 'compacted' }
+  /**
+   * What a tool is about to do, said before it runs (and, where the runner can, before its arguments
+   * finish arriving): "Writing Share.tsx". Shown live as the session's activity; not kept.
+   */
+  | { type: 'progress'; label: string };
 
 export interface ToolCall {
   /** The runner's own name for the tool: "Bash" in Claude Code, "mastra_workspace_execute_command" in Mastra. */
@@ -136,7 +141,7 @@ export const SessionHook = defineHook<NewSession, Session>('session.create');
 /** Before: the turn is about to run. After: it has ended, however it ended. */
 export const TurnHook = defineHook<TurnStart, Session>('turn');
 /** Each thing the agent says or does, before it is kept or shown. */
-export const TurnEventHook = defineHook<{ session: Session; event: Exclude<RunnerEvent, { type: 'delta' | 'compacted' }> }>('turn.event');
+export const TurnEventHook = defineHook<{ session: Session; event: Exclude<RunnerEvent, { type: 'delta' | 'compacted' | 'progress' }> }>('turn.event');
 /** Before: the agent is about to use a tool. Change the input, or throw to deny. */
 export const ToolCallHook = defineHook<ToolCall & { session: Session }, ToolCall & { session: Session; output: unknown }>('tool.call');
 /** Before the agent reads a result: set `feedback` to tell it something, such as what a linter found. */
@@ -181,6 +186,32 @@ export type AttemptOutcome = Omit<ModelAttempt, 'retry'> & { ok: boolean; error?
 export const ModelAttemptHook = defineHook<ModelAttempt, AttemptOutcome>('model.attempt');
 
 export const SessionsService = defineService<Sessions>('sessions');
+
+const PROGRESS: [RegExp, string, string[]][] = [
+  [/^(write|create|write_file|mastra_workspace_write_file)$/i, 'Writing', ['file_path', 'path']],
+  [/^(edit|multiedit|str_replace|edit_file|mastra_workspace_edit_file)$/i, 'Editing', ['file_path', 'path']],
+  [/^(read|view|read_file|mastra_workspace_read_file)$/i, 'Reading', ['file_path', 'path']],
+  [/^(bash|shell|execute|execute_command|mastra_workspace_execute_command)$/i, 'Running', ['description', 'command']],
+  [/^(grep|glob|search|find|mastra_workspace_grep|mastra_workspace_search)$/i, 'Searching for', ['pattern', 'query']],
+];
+
+/**
+ * A tool call in a few plain words, for a progress event: the tool's `description` argument when it
+ * has one (a progress argument, as the Standard Agents spec calls it), or a verb and its target.
+ */
+export function progressLabel(tool: string, input: unknown, workdir = ''): string {
+  const args = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const strip = (v: string) => (workdir ? v.replace(`${workdir}/`, '') : v);
+  const found = PROGRESS.find(([pattern]) => pattern.test(tool));
+  const name = tool.replace(/^mastra_workspace_/, '').replace(/^mcp__[^_]+__/, '').replace(/_/g, ' ');
+  if (!found) return (typeof args.description === 'string' && args.description.trim() ? args.description.trim() : name).slice(0, 120);
+  const [, verb, keys] = found;
+  if (verb === 'Running' && typeof args.description === 'string' && args.description.trim()) return args.description.trim().slice(0, 120);
+  const target = keys.map(k => args[k]).find(v => typeof v === 'string' && v.trim()) as string | undefined;
+  if (!target) return verb === 'Searching for' ? 'Searching' : `${verb}`;
+  const shown = verb === 'Writing' || verb === 'Editing' || verb === 'Reading' ? strip(target).split('/').pop()! : strip(target).split('\n')[0]!;
+  return `${verb} ${shown}`.slice(0, 120);
+}
 
 /** The conversation so far, for a runner that keeps none of its own. */
 export const transcript = (history: SessionEvent[]) =>

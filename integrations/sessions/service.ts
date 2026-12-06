@@ -200,6 +200,11 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
           return;
         }
         partials.delete(id);
+        if (event.type === 'progress') {
+          // Live only: the step that follows is what is kept.
+          if (event.label.trim()) update(id, { activity: event.label.trim().slice(0, 120) });
+          return;
+        }
         if (event.type === 'compacted') {
           append(id, { type: 'step', verb: 'Compacted', target: 'earlier context was summarised', at: Date.now() });
           void hooks.emit(CompactionHook, get(id));

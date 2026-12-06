@@ -127,6 +127,12 @@ export async function runStandardAgent(rt: Runtime, request: RunRequest, connect
       return;
     }
     if (!sent) return;
+    // The spec's tool_call_started event carries the tool's progress argument, if it declares one.
+    if (frame.type === 'event' && frame.eventType === 'tool_call_started') {
+      const d = frame.data ?? {};
+      if (typeof d.name === 'string') emit({ type: 'progress', label: typeof d.progress === 'string' && d.progress.trim() ? d.progress.trim().slice(0, 120) : d.name });
+      return;
+    }
     if (frame.type === 'message_chunk' && frame.depth === 0 && typeof frame.chunk === 'string') {
       emit({ type: 'delta', text: frame.chunk });
       return;

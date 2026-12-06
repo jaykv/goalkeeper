@@ -1,5 +1,5 @@
 import type { Usage } from '@goalkeeper/sdk';
-import type { RunnerEvent } from '../sessions/api.ts';
+import { progressLabel, type RunnerEvent } from '../sessions/api.ts';
 
 const VERBS: Record<string, [string, string]> = {
   Bash: ['Ran', 'command'],
@@ -43,6 +43,8 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
       if (message.type === 'assistant' && block.type === 'tool_use') {
         const [verb, key] = VERBS[block.name] ?? [block.name, 'description'];
         pending.set(block.id, { verb, target: String(block.input?.[key] ?? '').replace(`${workdir}/`, '') });
+        // Said once the call is whole and before it runs; its result follows as a step.
+        emit({ type: 'progress', label: progressLabel(block.name, block.input, workdir) });
       }
       if (message.type === 'user' && block.type === 'tool_result') {
         const step = pending.get(block.tool_use_id);

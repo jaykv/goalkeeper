@@ -87,6 +87,7 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
       const before = calls.get(update.toolCallId);
       const call = { kind: update.kind ?? before?.kind ?? 'other', title: update.title ?? before?.title ?? '', input: update.rawInput ?? before?.input };
       calls.set(update.toolCallId, call);
+      if (!before && call.title) emit({ type: 'progress', label: call.title.slice(0, 120) });
       if (update.status !== 'completed' && update.status !== 'failed') return;
       const output = JSON.stringify(update.rawOutput ?? update.content ?? '').slice(0, 4000);
       flush();

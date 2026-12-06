@@ -5,7 +5,7 @@ import type { ServerSetup } from '@goalkeeper/sdk/server';
 export { isolation } from '../repos/sandbox.ts';
 import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
 import { costOf, ProvidersService, type ModelFacts } from '../providers/api.ts';
-import { SessionsService, transcript, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
+import { progressLabel, SessionsService, transcript, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
 
 const KEYS: Record<string, string> = {
   anthropic: 'ANTHROPIC_API_KEY',
@@ -78,6 +78,7 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
         text += chunk.payload.text;
         emit({ type: 'delta', text: chunk.payload.text });
       }
+      if (chunk.type === 'tool-call') emit({ type: 'progress', label: progressLabel(chunk.payload.toolName, chunk.payload.args, session.workdir) });
       if (chunk.type === 'tool-result') {
         flush();
         const args = (chunk.payload.args ?? {}) as Record<string, unknown>;
