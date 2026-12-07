@@ -557,9 +557,9 @@ function Overview() {
                       </>
                     }
                   />
-                  <Stat label="Changes that held" value={measured.length ? `${held}/${measured.length}` : '—'} note={measured.length ? 'beat the measure every run' : 'set a measure on a Bot'} to="/bots" />
+                  <Stat label="Changes that held" value={measured.length ? `${held}/${measured.length}` : '—'} note={measured.length ? 'measured, and did what they set out to' : 'give a Bot a number to improve to see this'} to="/bots" />
                   <Stat
-                    label="You take to decide"
+                    label="Your time to decide"
                     value={wait !== undefined ? duration(wait) : '—'}
                     note={<>{wait !== undefined ? `median of ${waits.length} this week` : 'nothing decided this week'}{heldUp >= 60_000 && <span className="block">runs paused on you {duration(heldUp)} in all</span>}</>}
                     to="/needs-you"
