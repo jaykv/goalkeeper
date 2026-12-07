@@ -234,7 +234,11 @@ const setup: ServerSetup = ctx => {
   const shown = (wf: Workflow) => ({ ...wf, secret: wf.secret ? true : undefined });
   ctx.route('GET', '/workflows', () => {
     const runs = workflows.runs();
-    return workflows.list().map(wf => ({ ...shown(wf), recent: runs.filter(r => r.workflowId === wf.id).slice(0, 12).map(({ id, status, startedAt, endedAt, cause }) => ({ id, status, startedAt, endedAt, cause })) }));
+    return workflows.list().map(wf => ({ ...shown(wf), recent: runs.filter(r => r.workflowId === wf.id).slice(0, 12).map(({ id, status, startedAt, endedAt, cause, steps }) => ({
+          id, status, startedAt, endedAt, cause,
+          // What a waiting run is waiting on, so the list can take you straight to it.
+          decisionId: status === 'waiting' ? Object.values(steps).find(st => st.status === 'waiting' && st.decisionId)?.decisionId : undefined,
+        })) }));
   });
   // A template's test check starts as this repository's own test command (the one named, else the
   // first), so "Tests pass" does not begin by failing on `npm test` in a Go or Python project.

@@ -15,7 +15,7 @@ import { ShareButton } from '../universes/Share.tsx';
 import type { Condition, Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow, WorkflowAction } from './api.ts';
 import type { Composing } from './compose.ts';
 
-type Listed = Omit<Workflow, 'secret'> & { secret?: boolean; recent: Pick<Run, 'id' | 'status' | 'startedAt' | 'endedAt' | 'cause'>[] };
+type Listed = Omit<Workflow, 'secret'> & { secret?: boolean; recent: (Pick<Run, 'id' | 'status' | 'startedAt' | 'endedAt' | 'cause'> & { decisionId?: string })[] };
 type Template = { id: string; name: string; description: string; workflow: Pick<Workflow, 'name' | 'description' | 'trigger' | 'steps'> };
 
 const EVENT_LABELS: Record<string, string> = {
@@ -143,6 +143,11 @@ export function Workflows() {
                     </p>
                   </Link>
                   <RunStrip runs={w.recent} />
+                  {w.recent[0]?.decisionId && (
+                    <Link to={`/needs-you?open=${w.recent[0].decisionId}`} className="text-xs font-medium text-amber-700 underline underline-offset-2 dark:text-amber-400">
+                      Decide
+                    </Link>
+                  )}
                   <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <input type="checkbox" checked={w.enabled} onChange={e => toggle.mutate({ id: w.id, enabled: e.target.checked })} /> On
                   </label>
