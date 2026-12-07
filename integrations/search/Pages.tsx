@@ -11,13 +11,15 @@ export function Search() {
   const sessions = useApi<Session[]>('/sessions');
   const bots = useApi<Bot[]>('/bots');
   const workflows = useApi<{ id: string; name: string; description?: string }[]>('/workflows');
-  const decisions = useApi<{ id: string; title: string; status: string }[]>('/decisions');
+  const decisions = useApi<{ id: string; title: string; detail?: string; status: string }[]>('/decisions');
   const q = query.trim().toLowerCase();
   const hits = q
     ? [
         ...(bots.data ?? []).filter(b => `${b.name} ${b.goal}`.toLowerCase().includes(q)).map(b => ({ to: `/bots/${b.id}`, kind: 'Bot', title: b.name })),
         ...(workflows.data ?? []).filter(w => `${w.name} ${w.description ?? ''}`.toLowerCase().includes(q)).map(w => ({ to: `/workflows/${w.id}`, kind: 'Workflow', title: w.name })),
-        ...(decisions.data ?? []).filter(d => d.status === 'open' && d.title.toLowerCase().includes(q)).map(d => ({ to: '/needs-you', kind: 'Needs you', title: d.title })),
+        ...(decisions.data ?? [])
+          .filter(d => d.status === 'open' && `${d.title} ${d.detail ?? ''}`.toLowerCase().includes(q))
+          .map(d => ({ to: `/needs-you?open=${d.id}`, kind: 'Needs you', title: d.title })),
         ...(sessions.data ?? []).filter(s => s.title.toLowerCase().includes(q)).map(s => ({ to: `/sessions/${s.id}`, kind: 'Session', title: s.title })),
       ]
     : [];
