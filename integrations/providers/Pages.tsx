@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 import type { PublicProvider } from './api.ts';
@@ -42,7 +42,7 @@ function Row({ provider, onEdit }: { provider: PublicProvider; onEdit: () => voi
         <div className="flex gap-1">
           <Button size="sm" variant="ghost" disabled={message.isPending} onClick={() => message.mutate(undefined)}>Send test message</Button>
           <Button size="sm" variant="ghost" onClick={onEdit}>Edit</Button>
-          <Button size="sm" variant="ghost" onClick={() => confirm(`Remove ${provider.id}?`) && remove.mutate(undefined)}>Remove</Button>
+          <AskFirst size="sm" variant="ghost" ask={`Remove ${provider.id}?`} yes="Remove" onYes={() => remove.mutate(undefined)}>Remove</AskFirst>
         </div>
       </div>
       <p className="truncate text-xs text-muted-foreground">

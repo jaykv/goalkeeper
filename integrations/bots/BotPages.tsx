@@ -1,6 +1,6 @@
 /** A Bot's own pages: listed on its page, and each drawn live from what it last drew. */
 import type { Spec } from '@json-render/core';
-import { Button, Card, Empty, Page, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Card, Empty, Page, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { LayoutTemplate } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -66,9 +66,9 @@ export function BotPageView() {
               {bot.name}
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => confirm('Delete this page? What was logged stays.') && remove.mutate(undefined, { onSuccess: () => navigate(`/bots/${id}`) })}>
+          <AskFirst size="sm" variant="ghost" ask={'Delete this page? What was logged stays.'} yes="Delete" onYes={() => remove.mutate(undefined, { onSuccess: () => navigate(`/bots/${id}`) })}>
             Delete
-          </Button>
+          </AskFirst>
         </>
       }
     >

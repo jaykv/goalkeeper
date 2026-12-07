@@ -1,5 +1,5 @@
 import type { Bot, Project } from '@goalkeeper/sdk';
-import { ago, Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { ago, Button, Card, field, Labeled, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
@@ -237,7 +237,7 @@ export function Fallbacks() {
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button size="sm" variant="ghost" onClick={() => setEditing(chain)}>Edit</Button>
-                  {chain.id !== 'default' && <Button size="sm" variant="ghost" onClick={() => confirm(`Remove ${chain.name}?`) && remove.mutate(chain.id)}>Remove</Button>}
+                  {chain.id !== 'default' && <AskFirst size="sm" variant="ghost" ask={`Remove ${chain.name}?`} yes="Remove" onYes={() => remove.mutate(chain.id)}>Remove</AskFirst>}
                 </div>
               </div>
               <Order state={s} chain={chain} />

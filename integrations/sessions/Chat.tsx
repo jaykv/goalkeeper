@@ -1,4 +1,4 @@
-import { Markdown } from '@goalkeeper/sdk/ui';
+import { AskFirst, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { ChevronRight, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
@@ -39,14 +39,18 @@ function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => vo
     return (
       <div className="group ml-auto flex max-w-[85%] items-center gap-2">
         {onRestore && (
-          <button
+          <AskFirst
+            size="sm"
+            variant="ghost"
             className="shrink-0 text-muted-foreground opacity-0 focus:opacity-100 group-hover:opacity-100"
             aria-label="Restore files to before this message"
             title="Restore files to before this message"
-            onClick={onRestore}
+            ask="Put the files back to before this message? Later changes are discarded."
+            yes="Restore"
+            onYes={onRestore}
           >
             <RotateCcw size={14} />
-          </button>
+          </AskFirst>
         )}
         <div className="whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5 text-sm" data-testid="user-message">
           {event.text}
@@ -160,7 +164,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
                 event={group.events[0]!}
                 onRestore={
                   group.events[0]!.type === 'user' && group.events[0]!.checkpoint && !working
-                    ? () => confirm('Put the files back to before this message? Later changes are discarded.') && restore.mutate(group.start)
+                    ? () => restore.mutate(group.start)
                     : undefined
                 }
               />

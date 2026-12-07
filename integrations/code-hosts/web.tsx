@@ -1,6 +1,6 @@
 /** Code hosts: the button that opens a pull or merge request, and settings that load when opened. */
 import type { Session } from '@goalkeeper/sdk';
-import { Button, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, lazyPart, useApi, useSend } from '@goalkeeper/sdk/web';
 import { GitPullRequest } from 'lucide-react';
 import type { ChangeWords, HostStatus } from './api.ts';
@@ -37,15 +37,17 @@ function OpenChange({ session }: { session: Session }) {
   return (
     <>
       <Problem error={open.error} />
-      <Button
+      <AskFirst
         size="sm"
         variant="ghost"
         title={`Push ${session.branch} and open a ${host.change.noun} on ${host.name}`}
         disabled={open.isPending}
-        onClick={() => confirm(`Push ${session.branch} to origin and open a ${host.change.noun} on ${host.name}?`) && open.mutate()}
+        ask={`Push ${session.branch} to origin and open a ${host.change.noun} on ${host.name}?`}
+        yes="Push and open"
+        onYes={() => open.mutate()}
       >
         {open.isPending ? 'Opening…' : `Open ${host.change.short}`}
-      </Button>
+      </AskFirst>
     </>
   );
 }

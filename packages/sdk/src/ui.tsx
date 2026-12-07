@@ -1,7 +1,7 @@
 /** Small pieces integrations share, on top of Mastra's components. */
 import { Button } from '@mastra/playground-ui/components/Button';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Eye, EyeOff, LayoutList } from 'lucide-react';
-import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { arrange, changeLayout, layoutsKept, useLayout } from './layout.ts';
 
 export const Page = ({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) => (
@@ -57,6 +57,63 @@ export const ago = (at: number) => {
 };
 
 export { Button };
+
+/**
+ * A button that asks in place before it acts, instead of the browser's confirm box:
+ * the first click shows the question with Cancel and the act; Enter gives it, Escape backs off.
+ * `detail` shows words the person should read first, such as an agent's text sent as theirs.
+ */
+export function AskFirst({
+  ask,
+  yes,
+  detail,
+  onYes,
+  children,
+  ...button
+}: { ask: string; yes: string; detail?: string; onYes: () => void; children: ReactNode } & Omit<ComponentProps<typeof Button>, 'onClick' | 'children'>) {
+  const [asking, setAsking] = useState(false);
+  // After backing off, focus returns to the button the person pressed.
+  const [backed, setBacked] = useState(false);
+  const trigger = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!asking && backed) trigger.current?.querySelector('button')?.focus();
+  }, [asking, backed]);
+  const back = () => (setAsking(false), setBacked(true));
+  if (!asking) {
+    return (
+      <span ref={trigger} className="contents">
+        <Button {...button} onClick={() => setAsking(true)}>
+          {children}
+        </Button>
+      </span>
+    );
+  }
+  return (
+    <span
+      role="group"
+      aria-label={ask}
+      className={`inline-flex flex-wrap items-center gap-2 ${detail ? 'w-full' : ''}`}
+      onKeyDown={e => e.key === 'Escape' && (e.stopPropagation(), back())}
+    >
+      <span className="text-xs text-muted-foreground">{ask}</span>
+      {detail && <span className="block w-full whitespace-pre-wrap rounded-md border border-border px-2 py-1 text-xs">{detail}</span>}
+      <Button size="sm" variant="ghost" onClick={back}>
+        Cancel
+      </Button>
+      <Button
+        size="sm"
+        variant="primary"
+        autoFocus
+        onClick={() => {
+          setAsking(false);
+          onYes();
+        }}
+      >
+        {yes}
+      </Button>
+    </span>
+  );
+}
 
 // Markdown brings a parser and most of the UI kit's menus with it: loaded the first time any shows.
 const MarkdownRenderer = lazy(() => import('@mastra/playground-ui/components/MarkdownRenderer').then(m => ({ default: m.MarkdownRenderer })));

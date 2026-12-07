@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Page, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { api, useApi, useSend } from '@goalkeeper/sdk/web';
 import type { UniverseInfo } from '@goalkeeper/sdk/server';
 import { useQuery } from '@tanstack/react-query';
@@ -361,9 +361,9 @@ export function Universes() {
                   </Button>
                 )}
                 {!u.current && u.id !== 'home' && (
-                  <Button size="sm" variant="ghost" onClick={() => confirm(`Delete ${u.name} and everything in it?`) && remove.mutate(u.id)}>
+                  <AskFirst size="sm" variant="ghost" ask={`Delete ${u.name} and everything in it?`} yes="Delete" onYes={() => remove.mutate(u.id)}>
                     Delete
-                  </Button>
+                  </AskFirst>
                 )}
               </div>
             </div>

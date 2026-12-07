@@ -1,5 +1,5 @@
 import type { Project } from '@goalkeeper/sdk';
-import { Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Card, Empty, field, Labeled, Page, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, setProject, useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { FolderKanban, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -83,9 +83,9 @@ function ProjectForm({ project, repos, done }: { project?: Project; repos: Repo[
           {project ? 'Save' : 'Create project'}
         </Button>
         {project && (
-          <Button size="sm" variant="ghost" onClick={() => confirm(`Delete ${project.name}? Its repositories and sessions stay.`) && remove.mutate()}>
+          <AskFirst size="sm" variant="ghost" ask={`Delete ${project.name}? Its repositories and sessions stay.`} yes="Delete" onYes={() => remove.mutate()}>
             Delete
-          </Button>
+          </AskFirst>
         )}
       </div>
     </Card>

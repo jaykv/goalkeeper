@@ -1,5 +1,5 @@
 import type { Session } from '@goalkeeper/sdk';
-import { ago, Button, Card, Empty, field, Page } from '@goalkeeper/sdk/ui';
+import { ago, Button, Card, Empty, field, Page, AskFirst } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useSend } from '@goalkeeper/sdk/web';
 import { FileText } from 'lucide-react';
 import { useState } from 'react';
@@ -49,9 +49,9 @@ function Viewer({ id }: { id: string }) {
         <Button size="sm" onClick={() => download(title, page)}>
           Download
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => confirm(`Delete ${title}?`) && remove.mutate(undefined, { onSuccess: () => navigate('/artifacts') })}>
+        <AskFirst size="sm" variant="ghost" ask={`Delete ${title}?`} yes="Delete" onYes={() => remove.mutate(undefined, { onSuccess: () => navigate('/artifacts') })}>
           Delete
-        </Button>
+        </AskFirst>
       </div>
       <iframe title={title} sandbox="" srcDoc={page} className="min-h-0 flex-1 rounded-lg border border-border bg-white" />
     </div>

@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Page, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { api, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { DEFAULT_LAYOUT, keepLayoutsWith, setLayout, type Layout } from '@goalkeeper/sdk/layout';
 import { Palette } from 'lucide-react';
@@ -178,9 +178,9 @@ export function Themes() {
                 {t.name}
               </Button>
               {!t.builtin && (
-                <Button size="sm" variant="ghost" aria-label={`Delete ${t.name}`} onClick={() => confirm(`Delete ${t.name}?`) && remove.mutate(t.id)}>
+                <AskFirst size="sm" variant="ghost" aria-label={`Delete ${t.name}`} ask={`Delete ${t.name}?`} yes="Delete" onYes={() => remove.mutate(t.id)}>
                   ×
-                </Button>
+                </AskFirst>
               )}
             </span>
           ))}

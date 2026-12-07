@@ -6,7 +6,7 @@ import { schema } from '@json-render/react/schema';
 import { defineCatalog } from '@json-render/core';
 import { defineRegistry, JSONUIProvider, Renderer } from '@json-render/react';
 import type { Spec } from '@json-render/core';
-import { Button, field } from '@goalkeeper/sdk/ui';
+import { Button, field, AskFirst } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { createContext, useContext, useState } from 'react';
 import { components } from './catalog.ts';
@@ -24,9 +24,9 @@ function Reply({ label, say }: { label: string; say: string }) {
   const send = useContext(Send);
   // The words are an agent's and would be sent as yours, so you see them first.
   return (
-    <Button size="sm" title={say} onClick={() => confirm(`Send this as your message?\n\n${say}`) && send(say)}>
+    <AskFirst size="sm" title={say} ask="Send this as your message?" detail={say} yes="Send" onYes={() => send(say)}>
       {label}
-    </Button>
+    </AskFirst>
   );
 }
 
@@ -38,9 +38,9 @@ function Wake({ label, note }: { label: string; note: string }) {
   if (!botId) return <Elsewhere what={`"${label}"`} />;
   return (
     <div className="space-y-1">
-      <Button size="sm" variant="primary" title={note} disabled={wake.isPending} onClick={() => confirm(`Wake it and ask:\n\n${note}`) && wake.mutate(undefined)}>
+      <AskFirst size="sm" variant="primary" title={note} disabled={wake.isPending} ask="Wake it and ask:" detail={note} yes="Wake" onYes={() => wake.mutate(undefined)}>
         {label}
-      </Button>
+      </AskFirst>
       {wake.isSuccess && <p className="text-xs text-muted-foreground">Woken. Its answer comes to Needs you.</p>}
       {wake.error && <p className="text-xs text-red-700 dark:text-red-400">{wake.error.message}</p>}
     </div>

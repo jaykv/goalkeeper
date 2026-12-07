@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 
@@ -38,9 +38,9 @@ export function Plugins() {
               <Button size="sm" variant={p.enabled ? 'ghost' : 'primary'} onClick={() => toggle.mutate(p)}>
                 {p.enabled ? 'Turn off' : 'Turn on'}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => confirm(`Remove ${p.id} and its data?`) && remove.mutate(p.id)}>
+              <AskFirst size="sm" variant="ghost" ask={`Remove ${p.id} and its data?`} yes="Remove" onYes={() => remove.mutate(p.id)}>
                 Remove
-              </Button>
+              </AskFirst>
             </div>
           </div>
           <p className="break-words text-xs text-muted-foreground">

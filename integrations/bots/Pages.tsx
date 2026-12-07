@@ -1,5 +1,5 @@
 import { every, type Bot, type Check, type Decision, type Project, type Session } from '@goalkeeper/sdk';
-import { ago, Button, Card, Empty, field, Labeled, Page, Problem, Sections } from '@goalkeeper/sdk/ui';
+import { ago, Button, Card, Empty, field, Labeled, Page, Problem, Sections, AskFirst } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Bot as BotIcon, ClipboardPaste, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -210,7 +210,7 @@ export function BotPage() {
       actions={
         <>
           <ShareButton collection="bots" id={bot.id} name={bot.name} />
-          <Button size="sm" variant="ghost" onClick={() => confirm(`Delete ${bot.name}?`) && remove.mutate(undefined, { onSuccess: () => navigate('/bots') })}>Delete</Button>
+          <AskFirst size="sm" variant="ghost" ask={`Delete ${bot.name}?`} yes="Delete" onYes={() => remove.mutate(undefined, { onSuccess: () => navigate('/bots') })}>Delete</AskFirst>
           <Button size="sm" disabled={bot.status === 'Working'} onClick={() => wake.mutate('')}>Wake now</Button>
         </>
       }
