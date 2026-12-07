@@ -1,7 +1,7 @@
 import { AskFirst, Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Blocks, Settings as SettingsIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useParams, useSearchParams } from 'react-router';
 
 interface Info {
@@ -41,7 +41,7 @@ function Configure({ integration }: { integration: Info }) {
           onChange: (e: { target: { value: string } }) => setChanged({ ...changed, [v.name]: e.target.value }),
         };
         return (
-          <Labeled key={v.name} label={`${v.name}: ${v.description}`}>
+          <Labeled key={v.name} label={`${v.description} (${v.name})`}>
             {v.type === 'json' ? (
               <textarea rows={4} {...props} />
             ) : v.type === 'boolean' ? (
@@ -167,6 +167,12 @@ export function Integrations() {
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [filter, setFilter] = useState<'all' | State>('all');
   const integrations = useApi<Info[]>('/integrations');
+  // Sent here to set one up (?q= naming it): its settings open, so the next step is in front of you.
+  useEffect(() => {
+    const q = params.get('q')?.toLowerCase();
+    const only = q ? integrations.data?.filter(p => p.name.toLowerCase() === q || p.id === q) : undefined;
+    if (only?.length === 1 && only[0]!.enabled && only[0]!.missing.length) setOpen(only[0]!.id);
+  }, [integrations.data === undefined]);
   const toggle = useSend<Info>(p => [`/integrations/${p.id}`, 'POST', { enabled: !p.enabled }]);
   const all = integrations.data ?? [];
   const words = query.trim().toLowerCase();
