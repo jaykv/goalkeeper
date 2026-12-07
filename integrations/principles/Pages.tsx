@@ -46,8 +46,9 @@ export function Principles() {
             <div className="flex shrink-0 gap-1">
               {(p.kind === 'principle' || p.kind === 'goal') && (
                 <Button size="sm" variant="ghost" onClick={() => lock.mutate(p)} title={p.locked ? 'Let people’s taste lean away from it' : 'Hold it for everyone'} data-testid="principle-lock">
-                  {p.locked ? <Lock size={14} /> : <LockOpen size={14} />}
-                  {p.locked ? 'Locked' : 'Default'}
+                  {/* The button names what it does; the line beside it says how things stand. */}
+                  {p.locked ? <LockOpen size={14} /> : <Lock size={14} />}
+                  {p.locked ? 'Unlock' : 'Lock for everyone'}
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={() => remove.mutate(p.id)}>
