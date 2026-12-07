@@ -1,6 +1,7 @@
 import { ago, Button, Card, Problem } from '@goalkeeper/sdk/ui';
 import { api, useApi, useSend } from '@goalkeeper/sdk/web';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 interface Info {
   publicKey: string;
@@ -102,6 +103,7 @@ export function Notifications() {
         )}
       </Card>
       <Problem error={error ?? test.error} />
+      <Elsewhere />
       {(info.data?.subscribers.length ?? 0) > 0 && (
         <div className="space-y-1">
           <p className="px-1 text-xs text-muted-foreground">Notified</p>
@@ -117,6 +119,38 @@ export function Notifications() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+interface Other {
+  id: string;
+  name: string;
+  category?: string;
+  requires: string[];
+  enabled: boolean;
+  missing: string[];
+}
+
+/** The other ways Needs you can reach you (phone, chat), found where they are actually set up. */
+function Elsewhere() {
+  const all = useApi<Other[]>('/integrations', { interval: false }).data ?? [];
+  const others = all.filter(o => o.id !== 'web-push' && o.id !== 'mcp-server' && o.category === 'Connections' && o.requires.includes('needs-you'));
+  if (!others.length) return null;
+  return (
+    <div className="space-y-1">
+      <p className="px-1 text-xs text-muted-foreground">Somewhere else</p>
+      {others.map(o => (
+        <Card key={o.id} className="flex items-center justify-between gap-3 py-2">
+          <p className="text-sm">
+            {o.name}
+            <span className="ml-2 text-xs text-muted-foreground">{!o.enabled ? 'off' : o.missing.length ? 'on, needs setting up' : 'on'}</span>
+          </p>
+          <Link className="text-xs underline underline-offset-2" to={`/settings/integrations?q=${encodeURIComponent(o.name)}`}>
+            {!o.enabled ? 'Turn on' : o.missing.length ? 'Set up' : 'Change'}
+          </Link>
+        </Card>
+      ))}
     </div>
   );
 }
