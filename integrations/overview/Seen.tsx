@@ -9,7 +9,7 @@ export const HOUR = 3_600_000;
 /** Mounted everywhere: notes when the person was last here, so the next visit knows what is new. */
 export function SeenKeeper() {
   useEffect(() => {
-    if (!sessionStorage.getItem(AWAY_SINCE)) sessionStorage.setItem(AWAY_SINCE, localStorage.getItem(SEEN) ?? '');
+    if (sessionStorage.getItem(AWAY_SINCE) === null) sessionStorage.setItem(AWAY_SINCE, localStorage.getItem(SEEN) ?? '');
     const mark = () => document.visibilityState === 'visible' && localStorage.setItem(SEEN, String(Date.now()));
     const leave = () => localStorage.setItem(SEEN, String(Date.now()));
     mark();
