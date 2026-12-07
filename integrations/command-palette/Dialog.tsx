@@ -1,6 +1,6 @@
 /** The palette itself: loaded the first time it opens, so the first page load doesn't carry it. */
 import { waitingNow, type Decision, type Session } from '@goalkeeper/sdk';
-import { runCommand, useApi, useCommands, type Command } from '@goalkeeper/sdk/web';
+import { api, runCommand, useApi, useCommands, type Command } from '@goalkeeper/sdk/web';
 import {
   CommandDialog,
   CommandEmpty,
@@ -10,7 +10,7 @@ import {
   CommandList,
   CommandShortcut,
 } from '@mastra/playground-ui/components/Command';
-import { Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings, Workflow } from 'lucide-react';
+import { Zap, Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings, Workflow } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { typedAhead } from './typed.ts';
 import { useNavigate } from 'react-router';
@@ -20,7 +20,7 @@ interface BotSummary {
   name: string;
   goal?: string;
 }
-type DecisionSummary = Pick<Decision, 'id' | 'title' | 'status' | 'snoozedUntil'>;
+type DecisionSummary = Pick<Decision, 'id' | 'title' | 'status' | 'snoozedUntil' | 'kind'>;
 
 export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: boolean; setOpen: (open: boolean) => void; resolvedTheme?: string }) {
   const [search, setSearch] = useState('');
@@ -60,7 +60,7 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
         {!(keeper && search.trim().length > 2) && <CommandEmpty>Nothing matches.</CommandEmpty>}
         {open_.length > 0 && (
           <CommandGroup heading="Needs you">
-            {open_.slice(0, 5).map(d => item(`decision-${d.id}`, d.title, <Inbox size={14} />, go('/needs-you'), 'decide'))}
+            {open_.slice(0, 8).map(d => item(`decision-${d.id}`, d.title, <Inbox size={14} />, go(`/needs-you?open=${d.id}`), d.kind))}
           </CommandGroup>
         )}
         {groups(commands).map(([heading, list]) => (
@@ -80,6 +80,14 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
         {(bots.data?.length ?? 0) > 0 && (
           <CommandGroup heading="Bots">
             {bots.data!.map(b => item(`bot-${b.id}`, b.name, <Bot size={14} />, go(`/bots/${b.id}`), b.goal))}
+            {/* Waking only asks a Bot to look now: what it finds still comes to Needs you. */}
+            {search.trim() &&
+              bots.data!.map(b =>
+                item(`wake-${b.id}`, `Wake ${b.name}`, <Zap size={14} />, () => {
+                  void api(`/bots/${b.id}/wake`, 'POST', {});
+                  go(`/bots/${b.id}`)();
+                }, 'look now', ['wake', 'run', 'now']),
+              )}
           </CommandGroup>
         )}
         {(sessions.data?.length ?? 0) > 0 && (

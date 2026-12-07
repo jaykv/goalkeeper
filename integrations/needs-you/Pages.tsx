@@ -3,7 +3,7 @@ import { ago, Card, Page } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { AlarmClock, BookOpen, CircleCheck, GitMerge, Inbox, ListChecks, PartyPopper } from 'lucide-react';
 import { Fragment, useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useSearchParams } from 'react-router';
 import { DecisionCard } from './DecisionStack.tsx';
 import { useDecisions } from './decisions.ts';
 
@@ -67,6 +67,14 @@ export function NeedsYou() {
     void Promise.allSettled(reports.map(d => ack.mutateAsync(d.id))).finally(() => setClearing(false));
   };
   const [chosen, setChosen] = useState('');
+  // ?open=<id> (the palette's way in) starts on that item.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('open');
+  useEffect(() => {
+    if (!asked) return;
+    setChosen(asked);
+    setParams({}, { replace: true });
+  }, [asked]);
   const at = Math.max(0, open.findIndex(d => d.id === chosen));
   const current = open[at];
 

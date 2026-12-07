@@ -16,7 +16,7 @@ const ideas: { title: string; text: string; to?: string; link?: string }[] = [
 ];
 
 const keys: [string, string][] = [
-  [`${mac ? '⌘' : 'Ctrl'} K`, 'Go anywhere, or start something'],
+  [`${mac ? '⌘' : 'Ctrl'} K`, 'Go anywhere, or start something. Type "wake" to have a Bot look now, or pick a Needs you item to open it'],
   ['j / k', 'Move through Needs you'],
   ['Enter, then Enter', 'In Needs you, reach the answer for the open item, then give it'],
   ['s, then 1 2 3', 'Snooze the open item in Needs you'],
