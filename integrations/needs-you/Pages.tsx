@@ -146,7 +146,10 @@ export function NeedsYou() {
                 >
                   <Icon size={14} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{d.title}</span>
+                    <span className="block truncate text-sm">
+                      {/* Under its own heading, "Ship a fix: Merge the fix" reads as "Merge the fix". */}
+                      {grouped && d.title.startsWith(`${source(d)}: `) ? d.title.slice(source(d).length + 2).replace(/^./, c => c.toUpperCase()) : d.title}
+                    </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {label}
                       {bot && !grouped && ` · ${bot}`} · {ago(d.createdAt)}
