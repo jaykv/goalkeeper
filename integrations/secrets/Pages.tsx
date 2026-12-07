@@ -57,7 +57,7 @@ export function Secrets() {
           Hand the value to agents instead (they can read it)
         </label>
         <Problem error={add.error} />
-        <Button variant="primary" size="sm" data-testid="secret-save" onClick={() => add.mutate(undefined, { onSuccess: () => (setName(''), setValue(''), setHosts('')) })}>Save</Button>
+        <Button variant="primary" size="sm" data-testid="secret-save" disabled={!name.trim() || !value || (!expose && !hosts.trim()) || add.isPending} title={!expose && !hosts.trim() ? 'Name the hosts it may be sent to' : undefined} onClick={() => add.mutate(undefined, { onSuccess: () => (setName(''), setValue(''), setHosts('')) })}>Save</Button>
       </Card>
     </div>
   );
