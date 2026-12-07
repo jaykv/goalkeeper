@@ -141,7 +141,8 @@ function Discloses({ shown, runners, read, onRead }: { shown: Reviewed; runners:
         {list.map(d => (
           <li key={`${d.what}:${d.detail}`} className="flex gap-2">
             <span className="shrink-0 text-xs text-muted-foreground">{DOES[d.what]}</span>
-            <code className="break-all rounded bg-muted px-1 font-mono text-xs">{d.detail}</code>
+            {/* Commands, addresses and tools are shown as typed; plain words read as words. */}
+            {d.what === 'asks' || d.what === 'stops' ? <span className="text-xs">{d.detail}</span> : <code className="break-all rounded bg-muted px-1 font-mono text-xs">{d.detail}</code>}
           </li>
         ))}
       </ul>
@@ -334,7 +335,7 @@ export function SharePage() {
                 </select>
               </Labeled>
             </div>
-            {repos.data && !choosable.length && <p className="text-sm text-muted-foreground">Add a repository first: a {single} works in one.</p>}
+            {repos.data && !choosable.length && <p className="text-sm text-muted-foreground">A {single} works in a repository. <Link to="/settings/repos" className="underline underline-offset-2">Add a repository</Link>, then come back to this page.</p>}
             <Problem error={added} />
             <Button variant="primary" disabled={adding || !repoId || (!!shown.disclosures?.length && !read)} onClick={add}>
               Add this {single}
