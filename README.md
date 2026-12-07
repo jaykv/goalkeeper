@@ -57,6 +57,10 @@ after three, Needs you asks whether it may run on its own (its changes still alw
 word the goal, asks about real cases and anti-jobs, and fills the brief in as it learns. It only
 drafts (it cannot write the measure command or create anything); you read it and press Create.
 Every Bot can list what it **never** does (its anti-jobs), told to it on every wake.
+A **weekly checkup** (no model) looks at each Bot's last week and stays quiet unless something is
+worth changing: when most scheduled runs found nothing, it offers a slower schedule; when you keep
+turning its changes down or writing your own answers, it offers to have it say its job back. Nothing
+changes until you choose. `POST /bots/checkup` runs it now.
 **Change the brief** on a Bot page reopens the same form; what it learned stays, and its memory
 notes which parts of the brief you changed.
 

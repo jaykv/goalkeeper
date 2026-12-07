@@ -174,3 +174,48 @@ describe('the Bot designer', () => {
     await kernel.stop();
   });
 });
+
+describe('the weekly Bot checkup', () => {
+  it('offers a slower schedule when most runs found nothing, and slows it only when you say so', async () => {
+    const { call, kernel } = await product(({ emit }) => emit({ type: 'text', text: '```json\n{"report":"Nothing to do."}\n```' }));
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'Idle', repoId, runner: 'scripted', goal: 'g', measure: 'm', intervalMinutes: 30, supervised: false });
+    expect(await call('POST', '/bots/checkup')).toEqual([]);
+    for (let i = 0; i < 4; i++) {
+      await call('POST', `/bots/${bot.id}/wake`, {});
+      await until(async () => (await call<Decision[]>('GET', '/decisions')).filter(d => d.title === 'Idle report').length === i + 1);
+      await until(async () => (await call('GET', '/bots'))[0].status !== 'Working');
+    }
+    const [asked] = await call<Decision[]>('POST', '/bots/checkup');
+    expect(asked).toMatchObject({ title: 'Slow Idle to every hour?', kind: 'choose' });
+    // Asked once: a second checkup while it is open says nothing new.
+    expect(await call('POST', '/bots/checkup')).toEqual([]);
+    await call('POST', `/decisions/${asked!.id}`, { resolution: 'Slow it down' });
+    const [after] = await call('GET', '/bots');
+    expect(after).toMatchObject({ intervalMinutes: 60, supervised: false });
+    expect(after.status).toBeDefined();
+    await kernel.stop();
+  });
+
+  it('suggests hearing the job back when you keep writing your own answers', async () => {
+    let n = 0;
+    const { call, kernel } = await product(({ session, emit }) => {
+      n++;
+      emit({ type: 'text', text: `\`\`\`json\n${JSON.stringify({ report: 'r', decisions: session.mode === 'lead' ? [{ title: `Q${n}`, options: [{ label: 'A' }, { label: 'B' }] }] : [] })}\n\`\`\`` });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'Asker', repoId, runner: 'scripted', goal: 'g', measure: 'm' });
+    for (let i = 0; i < 2; i++) {
+      await call('POST', `/bots/${bot.id}/wake`, {});
+      const q = await until(async () => (await call<Decision[]>('GET', '/decisions')).find(d => d.kind === 'choose' && d.status === 'open'));
+      await until(async () => (await call('GET', '/bots'))[0].status !== 'Working');
+      await call('POST', `/decisions/${q.id}`, { resolution: 'Neither: it depends on the customer' });
+    }
+    const [asked] = await call<Decision[]>('POST', '/bots/checkup');
+    expect(asked?.title).toBe("Asker's questions keep missing");
+    await call('POST', `/decisions/${asked!.id}`, { resolution: 'Hear its job back' });
+    const sessions = await call<Session[]>('GET', '/sessions');
+    expect(sessions.some(s => s.mode === 'restate')).toBe(true);
+    await kernel.stop();
+  });
+});

@@ -9,6 +9,7 @@ import { LEAD_INSTRUCTIONS } from './plan.ts';
 import { BotsService, type NewBot } from './api.ts';
 import { createBots } from './service.ts';
 import { designer } from './design-server.ts';
+import { createCheckup } from './checkup.ts';
 import { shareable } from '../universes/share.ts';
 
 const setup: ServerSetup = ctx => {
@@ -27,10 +28,18 @@ const setup: ServerSetup = ctx => {
   ctx.after(TurnHook, bots.turnEnded);
   ctx.after(ResolveHook, bots.resolved);
   sessions.addContext(session => (session.mode === 'lead' ? LEAD_INSTRUCTIONS : ''), 'Bot lead');
-  const timer = setInterval(() => bots.tick(), 60_000);
+  const checkup = createCheckup({ store: ctx.use(StoreService), inbox: ctx.use(InboxService), bots });
+  ctx.after(ResolveHook, checkup.resolved);
+  // The checkup looks once an hour; each Bot is checked at most once a week.
+  let ticks = 0;
+  const timer = setInterval(() => {
+    bots.tick();
+    if (ticks++ % 60 === 0) checkup.run();
+  }, 60_000);
   ctx.onDispose(() => clearInterval(timer));
 
   designer(ctx, { sessions, repos, bots });
+  ctx.route('POST', '/bots/checkup', () => checkup.run(Date.now(), true));
   ctx.route('GET', '/bots', () => bots.list());
   /** What a person wrote, checked: the same rules for a new Bot and for a changed brief. */
   const brief = (body: any): NewBot => {
