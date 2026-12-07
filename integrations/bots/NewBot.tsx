@@ -116,6 +116,9 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
     }));
   }, []);
   const lines = readBack({ ...form, intervalMinutes: interval, supervised });
+  // When changing a brief, what it heard before: so you see exactly what your edit changes.
+  const before = useRef(lines).current;
+  const dropped = editing ? before.filter(line => !lines.includes(line)) : [];
   // Names are how a person tells Bots apart on the Board, in the palette and in Needs you.
   const taken = useApi<{ id: string; name: string }[]>('/bots', { interval: false }).data?.find(
     b => b.id !== editing?.id && b.name.trim().toLowerCase() === form.name.trim().toLowerCase(),
@@ -296,13 +299,31 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
           <Card className="space-y-2">
             <p className="flex items-center gap-1.5 text-sm font-medium"><MessageSquareQuote size={15} /> What it will hear</p>
             <ul className="space-y-1.5 text-sm">
-              {lines.map(line => (
-                <li key={line} className="border-l-2 border-border pl-2">{line}</li>
+              {lines.map(line =>
+                editing && !before.includes(line) ? (
+                  <li key={line} className="border-l-2 border-foreground pl-2" data-testid="brief-changed">
+                    <span className="mr-1.5 rounded bg-muted px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">new</span>
+                    {line}
+                  </li>
+                ) : (
+                  <li key={line} className="border-l-2 border-border pl-2">{line}</li>
+                ),
+              )}
+              {dropped.map(line => (
+                <li key={`was ${line}`} className="border-l-2 border-border pl-2 text-muted-foreground line-through" aria-label={`No longer: ${line}`}>
+                  {line}
+                </li>
               ))}
             </ul>
             <p className="flex items-start gap-1.5 border-t border-border pt-2 text-xs text-muted-foreground">
               <ShieldCheck size={13} className="mt-px shrink-0" />
-              {sayBack ? 'Then it says this back in its own words in Needs you. You correct it until it is right, then say go ahead.' : 'It starts on the first wake.'}
+              {sayBack
+                ? 'Then it says this back in its own words in Needs you. You correct it until it is right, then say go ahead.'
+                : editing
+                  ? lines.length === before.length && !dropped.length
+                    ? 'Nothing changed yet.'
+                    : 'The new brief applies from its next wake.'
+                  : 'It starts on the first wake.'}
             </p>
           </Card>
         </aside>
