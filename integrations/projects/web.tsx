@@ -99,7 +99,7 @@ function Projects() {
     <Page title="Projects">
       <div className="mx-auto max-w-xl space-y-3">
         <p className="text-sm text-muted-foreground">A goal, the repositories it spans, and the Bots on it. Anything outside a project applies to all of them.</p>
-        {projects.data?.length === 0 && <Empty>No projects yet.</Empty>}
+        {projects.data?.length === 0 && <Empty>No projects yet, and you may not need one. Make one when some repositories share a goal and you want their Bots, knowledge and secrets kept to them.</Empty>}
         {repos.data && projects.data?.map(p => <ProjectForm key={p.id} project={p} repos={repos.data!} />)}
         {repos.data && <ProjectForm repos={repos.data} />}
       </div>
