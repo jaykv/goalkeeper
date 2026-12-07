@@ -26,7 +26,12 @@ function StatusLine({ host }: { host: HostInfo }) {
           <CircleAlert size={12} className="mr-1 inline align-[-2px]" />
           No working token. {status.signIn}, under <Link className="underline" to="/settings/integrations">Integrations</Link>.
         </p>
-        {status.detail && <p className="truncate text-muted-foreground" title={status.detail}>{status.detail}</p>}
+        {status.detail && (
+          <details className="text-muted-foreground">
+            <summary className="cursor-pointer select-none">What it said</summary>
+            <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-[11px]">{status.detail}</pre>
+          </details>
+        )}
       </div>
     );
   }
@@ -38,7 +43,12 @@ function StatusLine({ host }: { host: HostInfo }) {
           Not signed in. Run <code className="rounded bg-muted px-1">{status.signIn}</code> on the server, or set a token under{' '}
           <Link className="underline" to="/settings/integrations">Integrations</Link>.
         </p>
-        {status.detail && <p className="truncate text-muted-foreground" title={status.detail}>{status.detail}</p>}
+        {status.detail && (
+          <details className="text-muted-foreground">
+            <summary className="cursor-pointer select-none">What it said</summary>
+            <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-[11px]">{status.detail}</pre>
+          </details>
+        )}
       </div>
     );
   }
