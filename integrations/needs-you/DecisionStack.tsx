@@ -29,12 +29,17 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
   const answer = choice === '' ? other.trim() : choice;
   const snooze = useSend<number>(until => [`/decisions/${decision.id}/snooze`, 'POST', { until }]);
   const [later, setLater] = useState(false);
+  const actions = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!keys) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return;
-      if (e.key === 's') (e.preventDefault(), setLater(l => !l));
+      // Enter only moves focus to the answer, so a second, deliberate Enter is what decides.
+      if (e.key === 'Enter' && !t.closest('button, a, summary')) {
+        const answer = actions.current?.querySelector<HTMLButtonElement>('button:last-child');
+        if (answer) (e.preventDefault(), answer.focus());
+      } else if (e.key === 's') (e.preventDefault(), setLater(l => !l));
       else if (e.key === 'o' && decision.sessionId) (e.preventDefault(), navigate(`/sessions/${decision.sessionId}`));
       else if (later && ['1', '2', '3'].includes(e.key)) (e.preventDefault(), snooze.mutate(LATER[Number(e.key) - 1]!.at()));
     };
@@ -99,7 +104,7 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
           ))}
         </div>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div ref={actions} className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" className="mr-auto" aria-expanded={later} onClick={() => setLater(!later)} data-testid="snooze">
           <AlarmClock size={14} /> Later{keys && <kbd className="ml-1 hidden font-mono text-[10px] text-muted-foreground md:inline">s</kbd>}
         </Button>

@@ -116,7 +116,7 @@ export function NeedsYou() {
             )}
             <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
               <p className="flex-1">
-                {grouped ? 'Waiting, by where it came from' : 'Waiting, most urgent first'} <span className="hidden xl:inline">· j and k to move, s to snooze, o to open</span>
+                {grouped ? 'Waiting, by where it came from' : 'Waiting, most urgent first'} <span className="hidden xl:inline">· j and k to move, Enter to answer, s to snooze, o to open</span>
               </p>
               {reports.length > 1 && (
                 <button className="shrink-0 underline underline-offset-2 hover:text-foreground disabled:opacity-50" disabled={clearing} onClick={readAll} data-testid="read-all">
