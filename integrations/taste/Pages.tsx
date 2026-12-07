@@ -62,6 +62,15 @@ export function TastePage() {
 function Numbers({ data }: { data: Shown }) {
   const f = data.fingerprint;
   const recent = data.forks.filter(k => k.answer && !k.answer.passed).slice(0, 24).reverse();
+  // Four zeros say nothing: until the first fork, say what will show here and when.
+  if (!f.answered && !f.open) {
+    return (
+      <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground" data-testid="taste-numbers">
+        No forks yet. When an agent reaches a choice where your judgment changes the result, it asks you in Needs you. Your answers, and how often you
+        choose differently from the agent, show here.
+      </p>
+    );
+  }
   return (
     <div className="space-y-3 rounded-xl border border-border bg-card p-4" data-testid="taste-numbers">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
