@@ -10,8 +10,9 @@ import {
   CommandList,
   CommandShortcut,
 } from '@mastra/playground-ui/components/Command';
-import { Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings, Workflow } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { typedAhead } from './typed.ts';
 import { useNavigate } from 'react-router';
 
 interface BotSummary {
@@ -23,6 +24,15 @@ type DecisionSummary = Pick<Decision, 'id' | 'title' | 'status' | 'snoozedUntil'
 
 export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: boolean; setOpen: (open: boolean) => void; resolvedTheme?: string }) {
   const [search, setSearch] = useState('');
+  // Each opening starts empty: typing after Ctrl K never lands on the end of last time's words.
+  useEffect(() => {
+    if (!open) setSearch('');
+  }, [open]);
+  // Letters typed while the dialog was still coming in, handed over once its input has focus.
+  const takeTyped = () => {
+    const t = typedAhead.take();
+    if (t) setSearch(s => s + t);
+  };
   const commands = useCommands();
   // With Keeper on, whatever you type can go to it instead: the palette's way out when nothing fits.
   const keeper = commands.find(c => c.id === 'keeper.ask');
@@ -31,6 +41,7 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
   const sessions = useApi<Session[]>('/sessions', { enabled: open, interval: false });
   const bots = useApi<BotSummary[]>('/bots', { enabled: open, interval: false });
   const decisions = useApi<DecisionSummary[]>('/decisions', { enabled: open, interval: false });
+  const workflows = useApi<{ id: string; name: string; enabled: boolean }[]>('/workflows', { enabled: open, interval: false });
 
   const go = (to: string) => () => (setOpen(false), navigate(to));
   const item = (key: string, label: string, icon: ReactNode, run: () => void, hint?: string, keywords: string[] = []) => (
@@ -44,7 +55,7 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Go anywhere" description="Type to find a page, Bot, session or action">
-      <CommandInput placeholder={keeper ? 'Go to, do, or ask Keeper…' : 'Go to, open, or do…'} value={search} onValueChange={setSearch} />
+      <CommandInput autoFocus onFocus={takeTyped} placeholder={keeper ? 'Go to, do, or ask Keeper…' : 'Go to, open, or do…'} value={search} onValueChange={setSearch} />
       <CommandList>
         {!(keeper && search.trim().length > 2) && <CommandEmpty>Nothing matches.</CommandEmpty>}
         {open_.length > 0 && (
@@ -66,18 +77,6 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
             )}
           </CommandGroup>
         ))}
-        {keeper && search.trim().length > 2 && (
-          <CommandGroup heading="Keeper" forceMount>
-            <CommandItem
-              value={`ask keeper ${search}`}
-              forceMount
-              onSelect={() => (setOpen(false), setSearch(''), window.dispatchEvent(new CustomEvent('goalkeeper:keeper', { detail: { text: search.trim() } })))}
-            >
-              <MessageCircle size={14} />
-              <span className="min-w-0 flex-1 truncate">Ask Keeper: {search.trim()}</span>
-            </CommandItem>
-          </CommandGroup>
-        )}
         {(bots.data?.length ?? 0) > 0 && (
           <CommandGroup heading="Bots">
             {bots.data!.map(b => item(`bot-${b.id}`, b.name, <Bot size={14} />, go(`/bots/${b.id}`), b.goal))}
@@ -94,6 +93,23 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
                 s.status,
               ),
             )}
+          </CommandGroup>
+        )}
+        {(workflows.data?.length ?? 0) > 0 && (
+          <CommandGroup heading="Workflows">
+            {workflows.data!.map(w => item(`workflow-${w.id}`, w.name, <Workflow size={14} />, go(`/workflows/${w.id}`), w.enabled ? undefined : 'off'))}
+          </CommandGroup>
+        )}
+        {keeper && search.trim().length > 2 && (
+          <CommandGroup heading="Keeper" forceMount>
+            <CommandItem
+              value={`ask keeper ${search}`}
+              forceMount
+              onSelect={() => (setOpen(false), setSearch(''), window.dispatchEvent(new CustomEvent('goalkeeper:keeper', { detail: { text: search.trim() } })))}
+            >
+              <MessageCircle size={14} />
+              <span className="min-w-0 flex-1 truncate">Ask Keeper: {search.trim()}</span>
+            </CommandItem>
           </CommandGroup>
         )}
       </CommandList>

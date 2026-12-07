@@ -1,9 +1,11 @@
 /** Ctrl/⌘+K: everywhere the app can go, every Bot and session, and a few switches, by typing. */
 import { defineWebIntegration } from '@goalkeeper/sdk/web';
 import { useTheme } from '@mastra/playground-ui/components/ThemeProvider';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { typedAhead } from './typed.ts';
 
-const PaletteDialog = lazy(() => import('./Dialog.tsx'));
+const loadDialog = () => import('./Dialog.tsx');
+const PaletteDialog = lazy(loadDialog);
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -12,19 +14,35 @@ function Palette() {
   // Once opened, the dialog stays mounted so it can animate closed and reopen instantly.
   const [opened, setOpened] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
+  const isOpen = useRef(false);
+  isOpen.current = open;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (!isOpen.current) typedAhead.take();
         setOpened(true);
         setOpen(o => !o);
+        return;
+      }
+      // Opening, but its input has no focus yet: keep the letters for it.
+      const at = document.activeElement;
+      const typing = at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || (at as HTMLElement | null)?.isContentEditable;
+      if (isOpen.current && !typing && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        typedAhead.add(e.key);
       }
     };
     const onAsk = () => (setOpened(true), setOpen(true));
     window.addEventListener('keydown', onKey);
     window.addEventListener('goalkeeper:palette', onAsk);
     return () => (window.removeEventListener('keydown', onKey), window.removeEventListener('goalkeeper:palette', onAsk));
+  }, []);
+  // Fetched once the page is idle, so the first Ctrl K opens at once and no typed letter is lost to loading.
+  useEffect(() => {
+    const t = setTimeout(() => void loadDialog().catch(() => {}), 1500);
+    return () => clearTimeout(t);
   }, []);
   // theme.toggle may be run from anywhere (Keeper, a key); the theme lives here.
   useEffect(() => {
