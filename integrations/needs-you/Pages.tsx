@@ -87,11 +87,21 @@ export function NeedsYou() {
           <PartyPopper className="mx-auto text-muted-foreground" size={32} aria-hidden />
           <div className="space-y-1">
             <p className="text-lg font-medium">You're all caught up</p>
-            <p className="text-sm text-muted-foreground">Nothing needs you. Your Bots keep working, and anything that needs a person lands here.</p>
+            <p className="text-sm text-muted-foreground">
+              {bots.data?.length === 0
+                ? 'Nothing needs you yet. Once a Bot or session is working for you, anything that needs a person lands here, and only here.'
+                : 'Nothing needs you. Your Bots keep working, and anything that needs a person lands here.'}
+            </p>
           </div>
-          <Link to="/overview" className="inline-block text-sm underline underline-offset-2">
-            See how things stand
-          </Link>
+          {bots.data?.length === 0 ? (
+            <Link to="/bots" className="inline-block text-sm underline underline-offset-2">
+              Give a Bot its first goal
+            </Link>
+          ) : (
+            <Link to="/overview" className="inline-block text-sm underline underline-offset-2">
+              See how things stand
+            </Link>
+          )}
         </div>
       ) : (
         <div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

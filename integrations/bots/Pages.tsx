@@ -35,6 +35,7 @@ export function AllBots() {
           Give a Bot a goal, not a backlog. It owns an outcome, such as "the service stays up", wakes on its own to work toward it, and asks you only when it must.
         </Empty>
       )}
+      {bots.data?.length === 0 && <Starters />}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {bots.data?.map(bot => (
           <Link key={bot.id} to={`/bots/${bot.id}`}>
@@ -62,6 +63,34 @@ export function AllBots() {
         ))}
       </div>
     </Page>
+  );
+}
+
+interface Starter { id: string; kind: string; name: string; blurb: string; code: string; item: { intervalMinutes?: number } }
+
+/** With no Bots yet: a few ready-made ones from the starter gallery, so the first Bot is a pick, not a blank page. */
+function Starters() {
+  const gallery = useApi<{ entries: Starter[] }>('/gallery');
+  const shown = gallery.data?.entries.filter(e => e.kind === 'bots').slice(0, 4) ?? [];
+  if (!shown.length) return null;
+  return (
+    <section className="mt-6 space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-medium">Or start from one of these</h2>
+        <Link to="/gallery" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">All starters</Link>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {shown.map(e => (
+          <Link key={e.id} to={`/share?from=gallery&code=${encodeURIComponent(e.code)}`} aria-label={`Look at ${e.name}`}>
+            <Card className="h-full space-y-1 transition-colors hover:border-foreground/30">
+              <p className="text-sm font-medium">{e.name}</p>
+              <p className="text-xs text-muted-foreground">{e.blurb}</p>
+              <p className="pt-1 text-xs text-muted-foreground">{e.item.intervalMinutes ? `Wakes ${every(e.item.intervalMinutes)}` : 'Wakes when asked'} · nothing is added until you look it over</p>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
