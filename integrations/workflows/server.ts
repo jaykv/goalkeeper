@@ -22,6 +22,7 @@ import { callHttp } from './http.ts';
 import { createWorkflows } from './engine.ts';
 import { needsInput } from './input.ts';
 import { shareable } from '../universes/share.ts';
+import { guessTestCommand } from '../presets/test-command.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
@@ -235,7 +236,21 @@ const setup: ServerSetup = ctx => {
     const runs = workflows.runs();
     return workflows.list().map(wf => ({ ...shown(wf), recent: runs.filter(r => r.workflowId === wf.id).slice(0, 12).map(({ id, status, startedAt, endedAt, cause }) => ({ id, status, startedAt, endedAt, cause })) }));
   });
-  ctx.route('GET', '/workflows/templates', () => TEMPLATES);
+  // A template's test check starts as this repository's own test command (the one named, else the
+  // first), so "Tests pass" does not begin by failing on `npm test` in a Go or Python project.
+  ctx.route('GET', '/workflows/templates', ({ query }) => {
+    const listed = repos.list().filter(r => !r.hidden);
+    const repo = listed.find(r => r.id === query.repoId) ?? listed[0];
+    const test = repo && guessTestCommand(repo.path)?.command;
+    if (!test || test === 'npm test') return TEMPLATES;
+    const swap = (steps: any[]): any[] =>
+      steps.map(st => ({
+        ...st,
+        ...(st.kind === 'check' && st.command === 'npm test' ? { command: test } : {}),
+        ...(Array.isArray(st.steps) ? { steps: swap(st.steps) } : {}),
+      }));
+    return TEMPLATES.map(t => ({ ...t, workflow: { ...t.workflow, steps: swap(t.workflow.steps) } }));
+  });
   ctx.route('GET', '/workflows/events', () => EVENTS);
   ctx.route('GET', '/workflows/runs', ({ query }) => workflows.runs(query.workflow || undefined).slice(0, Math.min(Number(query.limit) || 50, 200)));
   ctx.route('GET', '/workflows/runs/:id', ({ params }) => {

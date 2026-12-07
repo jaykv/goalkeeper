@@ -37,6 +37,11 @@ describe('starter gallery', () => {
       const repo = await call('POST', '/repos', { path: dir });
       const listed = await call('GET', `/gallery?repoId=${repo.id}`);
       expect(listed.test.command).toBe('go test ./...');
+      // Workflow templates start from the same guess.
+      const templates = await call('GET', `/workflows/templates?repoId=${repo.id}`);
+      const checks = templates.flatMap((t: any) => t.workflow.steps).filter((s: any) => s.kind === 'check' && s.command);
+      expect(checks.some((s: any) => s.command === 'go test ./...')).toBe(true);
+      expect(checks.some((s: any) => s.command === 'npm test')).toBe(false);
       expect(listed.roles.length).toBe(ROLES.length);
       for (const e of listed.entries) {
         expect(e.code).toMatch(new RegExp(`^gk1\\.${e.kind}\\.`));
