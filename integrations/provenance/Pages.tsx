@@ -14,8 +14,14 @@ interface Verdict {
 }
 
 /** One short line; opening the entry shows all of it. */
-function summary({ data }: Entry) {
-  const text = String(data.title ?? data.target ?? data.tool ?? data.path ?? data.prompt ?? data.text ?? data.status ?? data.repo ?? data.id ?? '').replace(/\s+/g, ' ');
+function summary({ type: kind, data }: Entry) {
+  const text = String(
+    kind === 'workflow.run'
+      ? `${data.workflow}${data.step ? ` · ${data.step}` : ''}: ${data.status}`
+      : kind === 'request'
+        ? `${data.method ?? ''} ${data.path ?? ''}`.trim()
+        : data.title ?? data.target ?? data.tool ?? data.path ?? data.prompt ?? data.text ?? data.status ?? data.repo ?? data.id ?? '',
+  ).replace(/\s+/g, ' ');
   return text.length > 60 ? `${text.slice(0, 59)}…` : text;
 }
 
@@ -73,6 +79,10 @@ export function Provenance() {
   return (
     <Page title="Provenance" actions={<Button size="sm" onClick={() => void download()}>Export</Button>}>
       <div className="mx-auto max-w-3xl space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Every change, request and agent turn, in order. Each entry seals the one before it, so a gap or an edit shows up here as
+          broken.
+        </p>
         {verdict.data && (
           <Card className="flex items-start gap-3 text-sm">
             {verdict.data.ok ? (
