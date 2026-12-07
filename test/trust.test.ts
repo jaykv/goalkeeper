@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Decision, Session } from '@goalkeeper/sdk';
+import { sameJob } from '../integrations/bots/checkup.ts';
 import { goalHint, numberHint, readBack } from '../integrations/bots/hints.ts';
 import { gitRepo, product, until, useTool } from './helpers.ts';
 
@@ -216,6 +217,39 @@ describe('the weekly Bot checkup', () => {
     await call('POST', `/decisions/${asked!.id}`, { resolution: 'Hear its job back' });
     const sessions = await call<Session[]>('GET', '/sessions');
     expect(sessions.some(s => s.mode === 'restate')).toBe(true);
+    await kernel.stop();
+  });
+});
+
+describe('the checkup reads friction and finds twins', () => {
+  it('notices corrections in your messages to a Bot, and quotes them', async () => {
+    const { call, kernel } = await product(({ emit }) => emit({ type: 'text', text: '```json\n{"report":"r"}\n```' }));
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'F', repoId, runner: 'scripted', goal: 'g', measure: 'm' });
+    const lead = await call<Session>('POST', `/bots/${bot.id}/wake`, {});
+    for (const text of ['No, that is wrong: the bank feed wins', 'I said the bank feed wins']) {
+      await until(async () => (await call<Session[]>('GET', '/sessions')).find(s => s.id === lead.id)?.status !== 'working');
+      await call('POST', `/sessions/${lead.id}/messages`, { text });
+    }
+    await until(async () => (await call<Session[]>('GET', '/sessions')).find(s => s.id === lead.id)?.status !== 'working');
+    const [asked] = await call<Decision[]>('POST', '/bots/checkup');
+    expect(asked?.title).toBe('F keeps needing correcting');
+    expect(asked?.evidence.map(e => e.value)).toContain('I said the bank feed wins');
+    await kernel.stop();
+  });
+
+  it('tells you once when two Bots own the same job', async () => {
+    expect(sameJob('Keep the checkout tests passing', 'Keep checkout tests passing always')).toBe(true);
+    expect(sameJob('Keep the checkout tests passing', 'Cash arrives on time')).toBe(false);
+    const { call, kernel } = await product(() => {});
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    await call('POST', '/bots', { name: 'A', repoId, runner: 'scripted', goal: 'Keep the checkout tests passing', measure: 'm' });
+    await new Promise(r => setTimeout(r, 5));
+    await call('POST', '/bots', { name: 'B', repoId, runner: 'scripted', goal: 'Keep checkout tests passing', measure: 'm' });
+    const [asked] = await call<Decision[]>('POST', '/bots/checkup');
+    expect(asked?.title).toBe('A and B own the same job');
+    await call('POST', `/decisions/${asked!.id}`, { resolution: 'Leave it as it is' });
+    expect(await call('POST', '/bots/checkup')).toEqual([]);
     await kernel.stop();
   });
 });

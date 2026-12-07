@@ -53,14 +53,18 @@ questions grounded in real cases, in Needs you, and changes nothing. "Is this it
 go ahead", "Ask me more first", or your own correction, which goes back to the same conversation
 until it is right. A scheduled Bot then earns its schedule: each run waits until you have read the last, and
 after three, Needs you asks whether it may run on its own (its changes still always wait for you).
-**Design it with me** on New Bot starts an interview: an agent asks one question at a time, helps
-word the goal, asks about real cases and anti-jobs, and fills the brief in as it learns. It only
+**Design it with me** on New Bot starts an interview in stages, each confirmed before the next: the
+goal (an outcome, not a step, with a number), the process played back as steps, the judgment calls
+(which source wins, what done means, what is still open, when to ask, what it never does) from real
+cases, then feedback and trigger. It fills the brief in as it learns. It only
 drafts (it cannot write the measure command or create anything); you read it and press Create.
 Every Bot can list what it **never** does (its anti-jobs), told to it on every wake.
 A **weekly checkup** (no model) looks at each Bot's last week and stays quiet unless something is
 worth changing: when most scheduled runs found nothing, it offers a slower schedule; when you keep
-turning its changes down or writing your own answers, it offers to have it say its job back. Nothing
-changes until you choose. `POST /bots/checkup` runs it now.
+turning its changes down, writing your own answers, or correcting it in its chat ("wrong", "I said",
+the same ask twice), it offers to have it say its job back; when its schedule has stalled on things
+waiting for you, it offers to mark its old reports read; when two Bots own the same job, it says so
+once. Nothing changes until you choose. `POST /bots/checkup` runs it now.
 **Change the brief** on a Bot page reopens the same form; what it learned stays, and its memory
 notes which parts of the brief you changed.
 

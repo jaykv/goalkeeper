@@ -28,7 +28,7 @@ const setup: ServerSetup = ctx => {
   ctx.after(TurnHook, bots.turnEnded);
   ctx.after(ResolveHook, bots.resolved);
   sessions.addContext(session => (session.mode === 'lead' ? LEAD_INSTRUCTIONS : ''), 'Bot lead');
-  const checkup = createCheckup({ store: ctx.use(StoreService), inbox: ctx.use(InboxService), bots });
+  const checkup = createCheckup({ store: ctx.use(StoreService), inbox: ctx.use(InboxService), bots, sessions });
   ctx.after(ResolveHook, checkup.resolved);
   // The checkup looks once an hour; each Bot is checked at most once a week.
   let ticks = 0;

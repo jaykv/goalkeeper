@@ -31,6 +31,8 @@ export const COVER = [
   { label: 'What I watch for', start: 'What I watch out for:' },
   { label: 'Tools', start: 'The apps and tools I use:' },
   { label: 'How I check it', start: 'How I check it was done right:' },
+  { label: 'What done means', start: 'It is done when:' },
+  { label: "What's still open", start: 'What can be left open, and how I avoid doing it twice:' },
   { label: 'Where the information comes from', start: 'Where I get the information:' },
   { label: 'When sources disagree', start: 'When two sources disagree, I trust:' },
   { label: 'Where feedback comes from', start: 'Where I hear how it went:' },
