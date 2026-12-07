@@ -129,7 +129,7 @@ export function Shell() {
               {slots.routes.map(route => (
                 <Route key={route.path} path={route.path} element={route.element} />
               ))}
-              <Route path="*" element={<p className="p-8 text-sm text-muted-foreground">Nothing here. An integration may be off.</p>} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </main>
         </div>
@@ -138,5 +138,33 @@ export function Shell() {
         <Component key={id} />
       ))}
     </SlotsContext.Provider>
+  );
+}
+
+/** An address nothing draws: when it is a turned-off integration's page, say which and how to turn it on. */
+function NotFound() {
+  const { pathname } = useLocation();
+  const integrations = useApi<{ id: string; name: string; enabled: boolean }[]>('/integrations', { interval: false });
+  const first = pathname.split('/')[1] ?? '';
+  const off = integrations.data?.find(i => !i.enabled && (i.id === first || i.id === first.replace(/s$/, '')));
+  return (
+    <div className="space-y-3 p-8 text-sm">
+      {off ? (
+        <>
+          <p className="font-medium">{off.name} is turned off</p>
+          <p className="text-muted-foreground">This page belongs to it. Turn it on to use it; nothing else changes.</p>
+        </>
+      ) : (
+        <p className="text-muted-foreground">Nothing here. The address may be wrong, or the integration that draws it may be off.</p>
+      )}
+      <p className="flex gap-4">
+        <NavLink className="underline underline-offset-2" to={off ? `/settings/integrations?q=${encodeURIComponent(off.name)}` : '/settings/integrations'}>
+          {off ? `Turn on ${off.name}` : 'See integrations'}
+        </NavLink>
+        <NavLink className="underline underline-offset-2" to="/needs-you">
+          Go to Needs you
+        </NavLink>
+      </p>
+    </div>
   );
 }

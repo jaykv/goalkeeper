@@ -2,7 +2,7 @@ import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui'
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Blocks, Settings as SettingsIcon } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, useParams } from 'react-router';
+import { NavLink, useParams, useSearchParams } from 'react-router';
 
 interface Info {
   id: string;
@@ -143,7 +143,9 @@ function Row({ p, open, setOpen, toggle }: { p: Info; open: boolean; setOpen: (o
 
 export function Integrations() {
   const [open, setOpen] = useState('');
-  const [query, setQuery] = useState('');
+  // ?q= arrives from a page that belongs to an integration that is off.
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState(params.get('q') ?? '');
   const [filter, setFilter] = useState<'all' | State>('all');
   const integrations = useApi<Info[]>('/integrations');
   const toggle = useSend<Info>(p => [`/integrations/${p.id}`, 'POST', { enabled: !p.enabled }]);
