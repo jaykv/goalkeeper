@@ -113,6 +113,10 @@ export function DreamsPage() {
       }
     >
       <div className="mx-auto max-w-2xl space-y-3">
+        <p className="text-sm text-muted-foreground">
+          While nobody is working, an agent reads back over recent sessions in this repository and writes down what it learned: a
+          journal entry, checked memory notes your agents start from, and skills it proposes.
+        </p>
         <Problem error={dream.error} />
         <div className="flex gap-1" role="tablist">
           {(['journal', 'memory', 'skills'] as const).map(t => (
