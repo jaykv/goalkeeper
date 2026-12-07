@@ -3,12 +3,36 @@ import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { ChevronRight, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router';
 import { Composer } from './Composer.tsx';
 
 export type SessionDetail = Session & { events: SessionEvent[]; partial: string };
 
 /** A Bot ends its turn with a plan for the machine; what it did with it shows beside the chat. */
-const withoutPlan = (text: string) => text.replace(/```json\s*\{[\s\S]*?"delegate"[\s\S]*?```\s*$/, '').trim();
+const PLAN_KEYS = ['report', 'delegate', 'decisions', 'notes', 'insights', 'journal'];
+function splitPlan(text: string): { said: string; plan?: { report?: string; decisions?: unknown[] } } {
+  const m = text.match(/```json\s*(\{[\s\S]*\})\s*```\s*$/);
+  if (!m) return { said: text };
+  try {
+    const plan = JSON.parse(m[1]!);
+    if (!plan || typeof plan !== 'object' || !Object.keys(plan).some(k => PLAN_KEYS.includes(k))) return { said: text };
+    return { said: text.slice(0, m.index).trim(), plan };
+  } catch {
+    return { said: text };
+  }
+}
+
+/** The plan's words for a person: what of it went to Needs you, instead of the raw JSON. */
+function PlanNote({ plan }: { plan: { report?: string; decisions?: unknown[] } }) {
+  const asks = Array.isArray(plan.decisions) ? plan.decisions.length : 0;
+  if (!plan.report && !asks) return null;
+  const parts = [plan.report ? 'its report' : '', asks ? `${asks} ${asks === 1 ? 'question' : 'questions'}` : ''].filter(Boolean).join(' and ');
+  return (
+    <p className="text-xs text-muted-foreground">
+      Sent {parts} to <Link to="/needs-you" className="underline underline-offset-2">Needs you</Link>.
+    </p>
+  );
+}
 
 function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => void }) {
   if (event.type === 'user') {
@@ -30,7 +54,15 @@ function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => vo
       </div>
     );
   }
-  if (event.type === 'text') return <div className="text-sm"><Markdown>{withoutPlan(event.text)}</Markdown></div>;
+  if (event.type === 'text') {
+    const { said, plan } = splitPlan(event.text);
+    return (
+      <div className="space-y-1 text-sm">
+        {said && <Markdown>{said}</Markdown>}
+        {plan && <PlanNote plan={plan} />}
+      </div>
+    );
+  }
   if (event.type === 'error') return <p className="text-sm text-red-700 dark:text-red-400">{event.text}</p>;
   const Icon = stepIcon(event.verb);
   const label = (

@@ -215,7 +215,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
           { id: GO_AHEAD, label: GO_AHEAD, recommended: true },
           { id: ASK_MORE, label: ASK_MORE },
         ],
-        evidence: [{ label: 'Before', value: 'any work: nothing has been changed' }],
+        evidence: [{ label: 'Changed so far', value: 'Nothing: it waits for your yes before any work' }],
       });
       confirms.put({ id: asked.id, botId: bot.id, sessionId: lead.id });
       return;
