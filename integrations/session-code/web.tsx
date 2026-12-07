@@ -1,7 +1,7 @@
 import type { Session } from '@goalkeeper/sdk';
 import { Button, Empty, field, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Repo } from '../repos/api.ts';
 
 const colour = (line: string) =>
@@ -45,16 +45,39 @@ function Code({ session }: { session: Session }) {
 function Merge({ session }: { session: Session }) {
   const remote = !!useApi<Repo[]>('/repos').data?.find(r => r.id === session.repoId)?.url;
   const merge = useSend<void>(() => [`/sessions/${session.id}/merge`]);
+  // A second, deliberate click decides; the question backs off on its own if left.
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => setAsking(false), 6000);
+    return () => clearTimeout(timer);
+  }, [asking]);
   if (!session.hasChanges || session.status === 'working') return null;
+  if (merge.isSuccess) {
+    return (
+      <Button size="sm" disabled>
+        {remote ? 'Pushed' : 'Merged'}
+      </Button>
+    );
+  }
+  if (asking) {
+    return (
+      <>
+        <span className="text-xs text-muted-foreground">{remote ? `Push ${session.branch}?` : `Merge into your checked-out branch?`}</span>
+        <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+          Cancel
+        </Button>
+        <Button size="sm" variant="primary" autoFocus disabled={merge.isPending} onClick={() => merge.mutate(undefined, { onSettled: () => setAsking(false) })}>
+          {remote ? 'Push' : 'Merge'}
+        </Button>
+      </>
+    );
+  }
   return (
     <>
       <Problem error={merge.error} />
-      <Button
-        size="sm"
-        disabled={merge.isPending || merge.isSuccess}
-        onClick={() => confirm(remote ? `Push ${session.branch} to the repository?` : `Merge ${session.branch} into your checked-out branch?`) && merge.mutate()}
-      >
-        {remote ? (merge.isSuccess ? 'Pushed' : 'Push branch') : merge.isSuccess ? 'Merged' : 'Merge'}
+      <Button size="sm" onClick={() => setAsking(true)}>
+        {remote ? 'Push branch' : 'Merge'}
       </Button>
     </>
   );
