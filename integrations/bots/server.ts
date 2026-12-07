@@ -10,6 +10,7 @@ import { BotsService, type NewBot } from './api.ts';
 import { createBots } from './service.ts';
 import { designer } from './design-server.ts';
 import { createCheckup } from './checkup.ts';
+import { botPages } from './pages-server.ts';
 import { shareable } from '../universes/share.ts';
 
 const setup: ServerSetup = ctx => {
@@ -39,6 +40,7 @@ const setup: ServerSetup = ctx => {
   ctx.onDispose(() => clearInterval(timer));
 
   designer(ctx, { sessions, repos, bots });
+  botPages(ctx, { sessions, bots });
   ctx.route('POST', '/bots/checkup', () => checkup.run(Date.now(), true));
   ctx.route('GET', '/bots', () => bots.list());
   /** What a person wrote, checked: the same rules for a new Bot and for a changed brief. */

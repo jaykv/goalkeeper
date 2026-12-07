@@ -93,6 +93,39 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
       })}\n\`\`\``,
     });
   } else if (session.mode === 'lead') {
+    // It draws itself a page for what the code cannot tell it: when the service went down for real people.
+    if (tools.pages)
+      await useTool(tools.pages, 'bot_page', {
+        page: 'outages',
+        title: 'Outages people saw',
+        spec: {
+          root: 'page',
+          elements: {
+            page: { type: 'Stack', props: {}, children: ['intro', 'row'] },
+            intro: { type: 'Text', props: { text: 'Health checks miss what customers notice. Log an outage here and I will match it to the deploys and logs from that hour.' } },
+            row: { type: 'Stack', props: { direction: 'row' }, children: ['form-card', 'side'] },
+            'form-card': { type: 'Card', props: { title: 'Report an outage' }, children: ['form'] },
+            form: {
+              type: 'Form',
+              props: {
+                log: 'outages', submit: 'Log it', wake: true,
+                fields: [
+                  { name: 'when', label: 'When it started', kind: 'when', required: true },
+                  { name: 'what', label: 'What people saw', kind: 'long', required: true },
+                  { name: 'who', label: 'Customer or order ID', kind: 'text' },
+                  { name: 'severity', label: 'How bad', kind: 'choice', options: ['slow', 'errors for some', 'down for everyone'] },
+                ],
+              },
+            },
+            side: { type: 'Card', props: { title: 'Lately' }, children: ['stats', 'log', 'look'] },
+            stats: { type: 'Stack', props: { direction: 'row' }, children: ['s1', 's2'] },
+            s1: { type: 'Stat', props: { label: 'Uptime this week', value: '99.2%', tone: 'warning' } },
+            s2: { type: 'Stat', props: { label: 'Checks failing', value: '0', tone: 'good' } },
+            log: { type: 'Log', props: { log: 'outages', title: 'Reported outages', limit: 5 } },
+            look: { type: 'Wake', props: { label: 'Look into the latest one now', note: 'Match the latest reported outage to deploys and logs from that hour, and tell me the likely cause.' } },
+          },
+        },
+      });
     emit({
       type: 'text',
       text: `The health check is missing.\n\`\`\`json\n${JSON.stringify({

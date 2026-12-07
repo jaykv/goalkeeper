@@ -6,14 +6,19 @@ import { schema } from '@json-render/react/schema';
 import { defineCatalog } from '@json-render/core';
 import { defineRegistry, JSONUIProvider, Renderer } from '@json-render/react';
 import type { Spec } from '@json-render/core';
-import { Button } from '@goalkeeper/sdk/ui';
-import { createContext, useContext } from 'react';
+import { Button, field } from '@goalkeeper/sdk/ui';
+import { useApi, useSend } from '@goalkeeper/sdk/web';
+import { createContext, useContext, useState } from 'react';
 import { components } from './catalog.ts';
 
 const catalog = defineCatalog(schema, { components: components as any, actions: {} });
 
 const TONES: Record<string, string> = { good: 'text-green-700 dark:text-green-400', warning: 'text-amber-800 dark:text-amber-400', bad: 'text-red-700 dark:text-red-400' };
 const Send = createContext<(text: string) => void>(() => {});
+/** Set on a Bot's own page: what Wake, Form and Log act on. Elsewhere they say where they work. */
+const OnBot = createContext<string | undefined>(undefined);
+/** Field labels by log and field name, from the forms on the same page, for a log's column names. */
+const Labels = createContext<Record<string, Record<string, string>>>({});
 
 function Reply({ label, say }: { label: string; say: string }) {
   const send = useContext(Send);
@@ -22,6 +27,128 @@ function Reply({ label, say }: { label: string; say: string }) {
     <Button size="sm" title={say} onClick={() => confirm(`Send this as your message?\n\n${say}`) && send(say)}>
       {label}
     </Button>
+  );
+}
+
+const Elsewhere = ({ what }: { what: string }) => <p className="text-xs text-muted-foreground">{what} works on a Bot's page.</p>;
+
+function Wake({ label, note }: { label: string; note: string }) {
+  const botId = useContext(OnBot);
+  const wake = useSend<void>(() => [`/bots/${botId}/wake`, 'POST', { note }]);
+  if (!botId) return <Elsewhere what={`"${label}"`} />;
+  return (
+    <div className="space-y-1">
+      <Button size="sm" variant="primary" title={note} disabled={wake.isPending} onClick={() => confirm(`Wake it and ask:\n\n${note}`) && wake.mutate(undefined)}>
+        {label}
+      </Button>
+      {wake.isSuccess && <p className="text-xs text-muted-foreground">Woken. Its answer comes to Needs you.</p>}
+      {wake.error && <p className="text-xs text-red-700 dark:text-red-400">{wake.error.message}</p>}
+    </div>
+  );
+}
+
+interface FieldSpec {
+  name: string;
+  label: string;
+  kind: 'text' | 'long' | 'number' | 'choice' | 'when' | 'yes-no';
+  options?: string[];
+  required?: boolean;
+}
+
+function Form({ log, title, submit, fields }: { log: string; title?: string; submit?: string; wake?: boolean; fields: FieldSpec[] }) {
+  const botId = useContext(OnBot);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const save = useSend<void>(() => [`/bots/${botId}/logs/${log}`, 'POST', { values }]);
+  if (!botId) return <Elsewhere what={title ? `The form "${title}"` : 'A form'} />;
+  const set = (name: string, value: string) => setValues(v => ({ ...v, [name]: value }));
+  const missing = fields.some(f => f.required && !values[f.name]?.trim());
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={e => {
+        e.preventDefault();
+        save.mutate(undefined, { onSuccess: () => setValues({}) });
+      }}
+    >
+      {title && <p className="text-sm font-medium">{title}</p>}
+      {fields.map(f => (
+        <label key={f.name} className="block space-y-1">
+          <span className="text-xs text-muted-foreground">
+            {f.label}
+            {f.required && ' *'}
+          </span>
+          {f.kind === 'long' ? (
+            <textarea className={field} rows={3} value={values[f.name] ?? ''} onChange={e => set(f.name, e.target.value)} />
+          ) : f.kind === 'choice' || f.kind === 'yes-no' ? (
+            <select className={field} value={values[f.name] ?? ''} onChange={e => set(f.name, e.target.value)}>
+              <option value="">Pick one</option>
+              {(f.kind === 'yes-no' ? ['yes', 'no'] : (f.options ?? [])).map(o => (
+                <option key={o} value={o}>{o}</option>
+              ))}
+            </select>
+          ) : (
+            <div className="flex gap-2">
+              <input
+                className={field}
+                type={f.kind === 'number' ? 'number' : f.kind === 'when' ? 'datetime-local' : 'text'}
+                value={values[f.name] ?? ''}
+                onChange={e => set(f.name, e.target.value)}
+              />
+              {f.kind === 'when' && (
+                <Button size="sm" type="button" onClick={() => set(f.name, new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16))}>
+                  Now
+                </Button>
+              )}
+            </div>
+          )}
+        </label>
+      ))}
+      <Button size="sm" variant="primary" type="submit" disabled={missing || save.isPending}>
+        {submit || 'Save'}
+      </Button>
+      {save.isSuccess && <p className="text-xs text-muted-foreground">Saved. It reads this when it next wakes.</p>}
+      {save.error && <p className="text-xs text-red-700 dark:text-red-400">{save.error.message}</p>}
+    </form>
+  );
+}
+
+function Log({ log, title, limit = 20 }: { log: string; title?: string; limit?: number }) {
+  const botId = useContext(OnBot);
+  const labels = useContext(Labels)[log] ?? {};
+  const entries = useApi<{ id: string; at: number; values: Record<string, string> }[]>(`/bots/${botId}/logs/${log}`, { enabled: !!botId, interval: 3000 });
+  if (!botId) return <Elsewhere what="A log" />;
+  const rows = (entries.data ?? []).slice(0, limit);
+  const columns = [...new Set(rows.flatMap(r => Object.keys(r.values)))];
+  return (
+    <div className="space-y-1">
+      {title && <p className="text-xs text-muted-foreground">{title}</p>}
+      {!rows.length ? (
+        <p className="text-xs text-muted-foreground">Nothing logged yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr>
+                <th className="border-b border-border p-1">Logged</th>
+                {columns.map(c => (
+                  <th key={c} className="border-b border-border p-1">{labels[c] ?? c}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.id}>
+                  <td className="whitespace-nowrap border-b border-border p-1 text-muted-foreground">{new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+                  {columns.map(c => (
+                    <td key={c} className="border-b border-border p-1 align-top">{r.values[c] ?? ''}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -107,17 +234,30 @@ const drawn: Drawn = {
     </ul>
   ),
   Reply: ({ props }) => <Reply {...(props as { label: string; say: string })} />,
+  Wake: ({ props }) => <Wake {...(props as { label: string; note: string })} />,
+  Form: ({ props }) => <Form {...(props as any)} />,
+  Log: ({ props }) => <Log {...(props as any)} />,
 };
 
 const { registry } = defineRegistry(catalog, { components: drawn as any });
 
-/** A spec, drawn. Reply buttons in it call `send`. */
-export default function Drawn({ spec, send }: { spec: Spec; send?: (text: string) => void }) {
+/** A spec, drawn. Reply buttons in it call `send`; on a Bot's page, `botId` is what Wake, Form and Log act on. */
+export default function Drawn({ spec, send, botId }: { spec: Spec; send?: (text: string) => void; botId?: string }) {
+  const labels: Record<string, Record<string, string>> = {};
+  for (const element of Object.values(spec.elements)) {
+    if (element.type !== 'Form') continue;
+    const { log, fields } = element.props as { log: string; fields: { name: string; label: string }[] };
+    labels[log] = { ...labels[log], ...Object.fromEntries(fields.map(f => [f.name, f.label])) };
+  }
   return (
-    <Send.Provider value={send ?? (() => {})}>
-      <JSONUIProvider registry={registry}>
-        <Renderer spec={spec} registry={registry} />
-      </JSONUIProvider>
-    </Send.Provider>
+    <Labels.Provider value={labels}>
+    <OnBot.Provider value={botId}>
+      <Send.Provider value={send ?? (() => {})}>
+        <JSONUIProvider registry={registry}>
+          <Renderer spec={spec} registry={registry} />
+        </JSONUIProvider>
+      </Send.Provider>
+    </OnBot.Provider>
+    </Labels.Provider>
   );
 }

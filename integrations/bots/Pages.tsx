@@ -11,6 +11,7 @@ import { Composer } from '../sessions/Composer.tsx';
 import { ShareButton } from '../universes/Share.tsx';
 import { Avatar, type BotView } from './Avatar.tsx';
 import { TrustCard, trustLabel } from './Trust.tsx';
+import { PagesCard } from './BotPages.tsx';
 
 
 
@@ -235,6 +236,7 @@ export function BotPage() {
                   </Card>
                 ),
               },
+              { id: 'pages', label: 'Its pages', node: <PagesCard bot={bot} /> },
               ...(bot.intervalMinutes ? [{ id: 'trust', label: 'Trust', node: <TrustCard bot={bot} /> }] : []),
               ...(measured.some(c => c.samples.length && c.baseline.length) ? [{ id: 'measure', label: 'Its measure', node: <MeasureHistory checks={measured} /> }] : []),
               ...(mine.length

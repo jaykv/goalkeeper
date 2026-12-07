@@ -65,6 +65,12 @@ turning its changes down, writing your own answers, or correcting it in its chat
 the same ask twice), it offers to have it say its job back; when its schedule has stalled on things
 waiting for you, it offers to mark its old reports read; when two Bots own the same job, it says so
 once. Nothing changes until you choose. `POST /bots/checkup` runs it now.
+**A Bot's pages** (Make Bot UI): a Bot draws itself pages from the generative UI catalog with
+`bot_page` / `bot_page_patch`, and they update live as it works. Besides the usual parts, pages take a
+**Form** (entries saved to one of its logs, checked against the form's fields; `wake` also wakes it on
+each entry), a **Log** table, and a **Wake** button (wakes it with a note, after you confirm). It
+reads its logs' newest entries on every wake, as data, so a form is how it gets feedback the code
+cannot give it. "Its pages" on the Bot page lists them, and "Ask it to make one" wakes it to draw one.
 **Change the brief** on a Bot page reopens the same form; what it learned stays, and its memory
 notes which parts of the brief you changed.
 

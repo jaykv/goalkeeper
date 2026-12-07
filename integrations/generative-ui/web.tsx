@@ -8,7 +8,7 @@ import type { Panel } from './server.ts';
 
 const LoadedDrawing = lazy(() => import('./Drawn.tsx'));
 /** Drawn once its code has arrived; until then the space stays quiet. */
-const Drawn = (props: { spec: Spec; send?: (text: string) => void }) => (
+export const Drawn = (props: { spec: Spec; send?: (text: string) => void; botId?: string }) => (
   <Suspense fallback={<div className="h-8 animate-pulse rounded-lg bg-muted/50" aria-hidden />}>
     <LoadedDrawing {...props} />
   </Suspense>

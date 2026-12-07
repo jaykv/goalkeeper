@@ -20,6 +20,39 @@ export const components = {
   Progress: { description: 'How far along, from 0 to 100.', props: z.object({ label: text, percent: z.number().min(0).max(100) }).strict() },
   Checklist: { description: 'Steps, done or not.', props: z.object({ items: z.array(z.object({ text, done: z.boolean() })).max(50) }).strict() },
   Reply: { description: 'A button that, once the person confirms, sends `say` as their message.', props: z.object({ label: text, say: z.string().max(500) }).strict() },
+  Wake: {
+    description: "On a Bot's page: a button that, once the person confirms, wakes the Bot with `note` as what they ask.",
+    props: z.object({ label: text, note: z.string().max(500) }).strict(),
+  },
+  Form: {
+    description: "On a Bot's page: a form whose entries are saved to the Bot's log `log`, which it reads each time it wakes. `wake` also wakes it on each entry.",
+    props: z
+      .object({
+        log: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/),
+        title: text.optional(),
+        submit: text.optional(),
+        wake: z.boolean().optional(),
+        fields: z
+          .array(
+            z
+              .object({
+                name: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/),
+                label: text,
+                kind: z.enum(['text', 'long', 'number', 'choice', 'when', 'yes-no']),
+                options: z.array(text).max(20).optional(),
+                required: z.boolean().optional(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(12),
+      })
+      .strict(),
+  },
+  Log: {
+    description: "On a Bot's page: the newest entries of its log `log`, as a live table.",
+    props: z.object({ log: z.string().regex(/^[a-z][a-z0-9-]{0,40}$/), title: text.optional(), limit: z.number().int().min(1).max(100).optional() }).strict(),
+  },
 } as const;
 
 export const MAX_ELEMENTS = 150;
