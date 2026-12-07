@@ -116,14 +116,21 @@ function SessionPage() {
   const session = useApi<SessionDetail>(`/sessions/${id}`, { interval: 1000 });
   const [tab, setTab] = useState('');
   const current = sessionTabs.find(t => t.id === tab);
+  const FIRST = 4;
+  const firstTabs = sessionTabs.slice(0, FIRST);
+  // A panel opened from More shows as a tab too, so you can see which one is open and close it.
+  const shownTabs = current && !firstTabs.includes(current) ? [...firstTabs, current] : firstTabs;
+  const moreTabs = sessionTabs.filter(t => !shownTabs.includes(t));
   return (
     <Page
       title={session.data?.title ?? 'Session'}
       actions={
         <>
           {session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
-          <div role="tablist" className="flex min-w-0 gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]">
-            {sessionTabs.map(t => (
+          {sessionActions.length > 0 && sessionTabs.length > 0 && <span className="h-4 w-px shrink-0 bg-border" aria-hidden />}
+          {/* The first few side panels as tabs; the rest wait under More, so the header stays readable. */}
+          <div role="tablist" aria-label="Side panel" className="flex min-w-0 items-center gap-1">
+            {shownTabs.map(t => (
               <button
                 key={t.id}
                 role="tab"
@@ -134,6 +141,21 @@ function SessionPage() {
                 {t.label}
               </button>
             ))}
+            {moreTabs.length > 0 && (
+              <select
+                aria-label="More side panels"
+                className="shrink-0 rounded-md bg-transparent px-1 py-1 text-xs text-muted-foreground outline-none hover:text-foreground"
+                value=""
+                onChange={e => setTab(e.target.value)}
+              >
+                <option value="">More…</option>
+                {moreTabs.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </>
       }
