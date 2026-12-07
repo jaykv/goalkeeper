@@ -4,8 +4,7 @@ import type { Store } from "../store/api.ts";
 import type { NewRule, Rule, Rules } from "./api.ts";
 import { SOURCES, type Source } from "./sources.ts";
 
-const fromWorkflow = (evidence: { label: string }[]) =>
-  evidence.some((e) => e.label === "Workflow" || e.label === "Started");
+import { ruleMatches } from "./match.ts";
 
 export function check(body: any): NewRule {
   const name = String(body?.name ?? "").trim();
@@ -43,19 +42,7 @@ export function createRules(
     remove: (id) => rules.delete(id),
     match(decision) {
       if (decision.kind !== "read") return undefined;
-      const text = [
-        decision.title,
-        decision.detail ?? "",
-        ...(decision.evidence ?? []).map((e) => e.value),
-      ]
-        .join("\n")
-        .toLowerCase();
-      return rules.all().find((rule) => {
-        if (rule.from === "bot" && !decision.botId) return false;
-        if (rule.from === "workflow" && !fromWorkflow(decision.evidence ?? []))
-          return false;
-        return !rule.includes || text.includes(rule.includes.toLowerCase());
-      });
+      return rules.all().find((rule) => ruleMatches(rule, decision));
     },
     counted(id) {
       const rule = rules.get(id);

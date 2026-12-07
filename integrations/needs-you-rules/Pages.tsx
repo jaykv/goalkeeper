@@ -4,6 +4,8 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { NewRule, Rule } from "./api.ts";
 import { SOURCES } from "./sources.ts";
+import { ruleMatches } from "./match.ts";
+import type { Decision } from "@goalkeeper/sdk";
 
 export function Rules() {
   const rules = useApi<Rule[]>("/needs-you-rules", { interval: 10_000 });
@@ -14,6 +16,11 @@ export function Rules() {
     from: "workflow",
     includes: "",
   });
+  // What the rule being written would have filed, from the reports you actually got: you see
+  // its reach before you add it.
+  const decisions = useApi<Decision[]>("/decisions", { interval: false });
+  const recent = (decisions.data ?? []).filter((d) => d.kind === "read" && d.createdAt > Date.now() - 30 * 24 * 60 * 60_000);
+  const caught = draft.name.trim() || draft.includes.trim() ? recent.filter((d) => ruleMatches(draft, d)) : [];
   return (
     <div className="space-y-3" data-testid="needs-you-rules">
       <p className="text-sm text-muted-foreground">
@@ -45,7 +52,7 @@ export function Rules() {
         </Card>
       ))}
       <form
-        className="grid gap-2 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end"
+        className="grid gap-2 sm:grid-cols-[2fr_minmax(9rem,1fr)_2fr_auto] sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate(draft, {
@@ -94,6 +101,16 @@ export function Rules() {
           Add rule
         </Button>
       </form>
+      {(draft.name.trim() || draft.includes.trim()) && decisions.data && (
+        <p className="text-xs text-muted-foreground" data-testid="rule-preview">
+          {caught.length
+            ? `Would have filed ${caught.length} of your ${recent.length} reports from the last 30 days: ${caught
+                .slice(0, 3)
+                .map((d) => `“${d.title}”`)
+                .join(", ")}${caught.length > 3 ? ", …" : ""}`
+            : `Would not have filed any of your ${recent.length} reports from the last 30 days.`}
+        </p>
+      )}
       <Problem error={add.error} />
     </div>
   );
