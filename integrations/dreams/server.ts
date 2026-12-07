@@ -146,7 +146,7 @@ const setup: ServerSetup = ctx => {
       ...(Array.isArray(plan.insights) ? plan.insights : []).slice(0, 5).map(i => ({ title: String(i?.title ?? '').slice(0, 160), detail: String(i?.detail ?? '').slice(0, 1000) })),
     ].filter(i => i.title);
     if (insights.length) {
-      inbox.add({ kind: 'read', title: `Dream: ${insights.length} insight(s)`, detail: insights.map(i => `${i.title}\n${i.detail}`).join('\n\n'), sessionId: session.id });
+      inbox.add({ kind: 'read', title: `Dream: ${insights.length} ${insights.length === 1 ? 'insight' : 'insights'}`, detail: insights.map(i => `${i.title}\n${i.detail}`).join('\n\n'), sessionId: session.id });
     }
     for (const [id, events] of Object.entries(finished.covers)) read.put({ id, events });
     dreams.put({ ...finished, status: 'done', journal: String(plan.journal ?? '').slice(0, 3000), changes: result.changes, rejected: result.rejected, insights });

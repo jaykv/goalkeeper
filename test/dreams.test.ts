@@ -120,7 +120,7 @@ describe('dreaming', () => {
 
     // The skill is nothing until a person adopts it.
     const decisions = await p.call<Decision[]>('GET', '/decisions');
-    expect(decisions.map(d => d.title).sort()).toEqual(['Adopt the skill !run-tests?', 'Dream: 1 insight(s)']);
+    expect(decisions.map(d => d.title).sort()).toEqual(['Adopt the skill !run-tests?', 'Dream: 1 insight']);
     expect(await p.call('GET', '/knowledge')).toEqual([]);
     await p.call('POST', `/decisions/${decisions.find(d => d.kind === 'approve')!.id}`, { resolution: 'approve' });
     expect(await p.call('GET', '/knowledge')).toMatchObject([{ kind: 'playbook', title: 'run-tests', body: 'bun test' }]);

@@ -27,7 +27,9 @@ export function NeedsYou() {
   const runs = useApi<{ id: string; workflowId: string; status: string; workflow: { name: string; steps: { id: string; title: string }[] }; sessionIds: string[]; steps: Record<string, { decisionId?: string; startedAt?: number }> }[]>('/workflows/runs?limit=200', { interval: 10000 });
   const raisedBy = (d: Decision) =>
     bots.data?.find(b => b.id === d.botId)?.name ??
-    runs.data?.find(r => Object.values(r.steps).some(s => s.decisionId === d.id) || (d.sessionId && r.sessionIds.includes(d.sessionId)))?.workflow.name;
+    runs.data?.find(r => Object.values(r.steps).some(s => s.decisionId === d.id) || (d.sessionId && r.sessionIds.includes(d.sessionId)))?.workflow.name ??
+    // A run that failed before any session started still names its workflow on the card.
+    d.evidence?.find(e => e.label === 'Workflow')?.value;
   // What is paused behind it: a workflow run stopped at this decision, and how much of it is still to come.
   const holding = (d: Decision) => {
     const run = runs.data?.find(r => r.status === 'waiting' && Object.values(r.steps).some(s => s.decisionId === d.id));

@@ -213,7 +213,7 @@ describe("role presets", () => {
       expect(box).toBeTruthy();
       const read = box.add({
         kind: "read",
-        title: "Dream: 2 insight(s)",
+        title: "Dream: 2 insights",
         detail: "",
       });
       const ask = box.add({
