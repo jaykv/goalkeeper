@@ -1,7 +1,7 @@
 /** One decision at a time, ready to make. */
 import type { Decision } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Problem, Markdown } from '@goalkeeper/sdk/ui';
-import { useSend } from '@goalkeeper/sdk/web';
+import { useSend, useSlots } from '@goalkeeper/sdk/web';
 import { AlarmClock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -28,6 +28,16 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
   const resolve = useSend<string>(resolution => [`/decisions/${decision.id}`, 'POST', { resolution }]);
   const answer = choice === '' ? other.trim() : choice;
   const snooze = useSend<number>(until => [`/decisions/${decision.id}/snooze`, 'POST', { until }]);
+  // A report you'd only skim can start a Needs you rule, filled in from this one: you see what it would catch and decide.
+  const rules = useSlots().settings.some(s => s.id === 'needs-you-rules');
+  const likeThis =
+    decision.kind === 'read' && rules
+      ? `/settings/needs-you-rules?${new URLSearchParams({
+          name: decision.title.slice(0, 60),
+          from: decision.botId ? 'bot' : decision.evidence?.some(e => e.label === 'Workflow') || / stopped at /.test(decision.title) ? 'workflow' : 'any',
+          includes: decision.title,
+        })}`
+      : undefined;
   const [later, setLater] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -120,6 +130,11 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
           <Button size="sm" variant="primary" disabled={!answer} onClick={() => resolve.mutate(answer)}>
             Confirm
           </Button>
+        )}
+        {likeThis && (
+          <Link to={likeThis} className="self-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            File reports like this away
+          </Link>
         )}
         {decision.kind === 'read' && (
           <Button size="sm" variant="primary" onClick={() => resolve.mutate('ack')}>

@@ -2,6 +2,7 @@ import { ago, Button, Card, field, Labeled, Problem } from "@goalkeeper/sdk/ui";
 import { useApi, useSend } from "@goalkeeper/sdk/web";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import type { NewRule, Rule } from "./api.ts";
 import { SOURCES } from "./sources.ts";
 import { ruleMatches } from "./match.ts";
@@ -11,10 +12,13 @@ export function Rules() {
   const rules = useApi<Rule[]>("/needs-you-rules", { interval: 10_000 });
   const add = useSend<NewRule>((rule) => ["/needs-you-rules", "POST", rule]);
   const remove = useSend<string>((id) => [`/needs-you-rules/${id}`, "DELETE"]);
+  // Started from a report in Needs you ("File reports like this away"): filled in from it, for you to narrow.
+  const [params] = useSearchParams();
+  const from = params.get("from");
   const [draft, setDraft] = useState<NewRule>({
-    name: "",
-    from: "workflow",
-    includes: "",
+    name: params.get("name") ?? "",
+    from: from && from in SOURCES ? (from as NewRule["from"]) : "workflow",
+    includes: params.get("includes") ?? "",
   });
   // What the rule being written would have filed, from the reports you actually got: you see
   // its reach before you add it.
@@ -101,6 +105,11 @@ export function Rules() {
           Add rule
         </Button>
       </form>
+      {params.get("includes") && (
+        <p className="text-xs text-muted-foreground">
+          Filled in from the report you were reading. Shorten “That say” to the words every report like it shares.
+        </p>
+      )}
       {(draft.name.trim() || draft.includes.trim()) && decisions.data && (
         <p className="text-xs text-muted-foreground" data-testid="rule-preview">
           {caught.length
