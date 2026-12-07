@@ -21,10 +21,12 @@ export function Plugins() {
   const install = useSend<void>(() => ['/plugins', 'POST', { source, projectId }]);
   const toggle = useSend<Info>(p => [`/plugins/${p.id}`, 'POST', { enabled: !p.enabled }]);
   const remove = useSend<string>(id => [`/plugins/${id}`, 'DELETE']);
+  const add = () => install.mutate(undefined, { onSuccess: () => setSource('') });
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Plugins in the agent-plugins.org format. One arrives switched off: read what it would run first. Its servers run outside the sandbox.
+        A plugin gives your agents extra skills and tool servers, in the agent-plugins.org format. One arrives switched off: read what
+        it would run first. Its servers run outside the sandbox.
       </p>
       {plugins.data?.map(p => (
         <Card key={p.id} className="space-y-1">
@@ -61,12 +63,20 @@ export function Plugins() {
           ))}
         </Card>
       ))}
+      {plugins.data?.length === 0 && <p className="text-sm text-muted-foreground">None installed yet.</p>}
       <Card className="space-y-2">
         <Labeled label="Folder (full path) or https git address">
-          <input className={field} value={source} onChange={e => setSource(e.target.value)} data-testid="plugin-source" />
+          <input
+            className={field}
+            value={source}
+            placeholder="/home/you/my-plugin or https://github.com/org/plugin.git"
+            onChange={e => setSource(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && source.trim() && !install.isPending && add()}
+            data-testid="plugin-source"
+          />
         </Labeled>
         <Problem error={install.error ?? toggle.error} />
-        <Button variant="primary" size="sm" disabled={install.isPending} onClick={() => install.mutate(undefined, { onSuccess: () => setSource('') })}>
+        <Button variant="primary" size="sm" disabled={!source.trim() || install.isPending} onClick={add}>
           Install
         </Button>
       </Card>
