@@ -30,7 +30,7 @@ export function Automations() {
     <Page title="Automations">
       <div className="mx-auto max-w-2xl space-y-3">
         <p className="text-sm text-muted-foreground">
-          An automation starts a session with the same prompt on a timer. For several steps, checks or your approval along the way, use a{' '}
+          An automation starts a session with the same prompt on a timer. Anything it changes waits on that session's own branch until you merge it. For several steps, checks or your approval along the way, use a{' '}
           <Link to="/workflows" className="underline underline-offset-2 hover:text-foreground">workflow</Link>.
         </p>
         {list.data?.length === 0 && repos.data?.length !== 0 && <Empty icon={<Clock size={18} />}>No automations yet. Add one below.</Empty>}
