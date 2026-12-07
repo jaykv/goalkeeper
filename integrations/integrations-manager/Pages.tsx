@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Blocks, Settings as SettingsIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -97,24 +97,36 @@ const FILTERS: { id: 'all' | State; label: string }[] = [
   { id: 'setup', label: 'Needs setup' },
 ];
 
-function Row({ p, open, setOpen, toggle }: { p: Info; open: boolean; setOpen: (open: boolean) => void; toggle: (p: Info) => void }) {
+function Row({ p, all, open, setOpen, toggle }: { p: Info; all: Info[]; open: boolean; setOpen: (open: boolean) => void; toggle: (p: Info) => void }) {
   const state = stateOf(p);
+  const name = (id: string) => all.find(o => o.id === id)?.name ?? id;
+  // What stops with it: turned on, and unable to run without it.
+  const dependents = p.enabled ? all.filter(o => o.enabled && o.requires.includes(p.id)).map(o => o.name) : [];
   return (
     <Card>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-[16rem] flex-1">
           <p className="flex items-center gap-2 text-sm font-medium">
             {p.name}
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-normal ${BADGE[state].className}`}>{BADGE[state].label}</span>
           </p>
           <p className="text-xs text-muted-foreground">{p.description}</p>
-          <p className="text-xs text-muted-foreground">
-            {[p.hasServer && 'server', p.hasWeb && 'interface'].filter(Boolean).join(' + ')}
-            {p.requires.length > 0 && ` · needs ${p.requires.join(', ')}`}
-            {state === 'waiting' && ' · waiting for something it needs'}
-          </p>
-          {!p.enabled && !!p.turnsOn?.length && <p className="text-xs text-muted-foreground">Turning it on also turns on {p.turnsOn.join(', ')}.</p>}
-          {p.hooks.length > 0 && <p className="text-xs text-muted-foreground">Hooks: {p.hooks.join(' · ')}</p>}
+          {(p.requires.length > 0 || state === 'waiting') && (
+            <p className="text-xs text-muted-foreground">
+              {p.requires.length > 0 && `Works with ${p.requires.map(name).join(', ')}`}
+              {state === 'waiting' && `${p.requires.length ? ' · ' : ''}waiting for something it needs`}
+            </p>
+          )}
+          {!p.enabled && !!p.turnsOn?.length && <p className="text-xs text-muted-foreground">Turning it on also turns on {p.turnsOn.map(name).join(', ')}.</p>}
+          {/* For whoever builds integrations: how it plugs in, out of everyone else's way. */}
+          <details className="text-xs text-muted-foreground">
+            <summary className="w-fit cursor-pointer hover:text-foreground">How it plugs in</summary>
+            <p>
+              {[p.hasServer && 'server', p.hasWeb && 'interface'].filter(Boolean).join(' + ')} · id {p.id}
+              {p.requires.length > 0 && ` · requires ${p.requires.join(', ')}`}
+            </p>
+            {p.hooks.length > 0 && <p>Hooks: {p.hooks.join(' · ')}</p>}
+          </details>
           {p.incidents.length > 0 && (
             <p className="text-xs text-amber-800 dark:text-amber-400">
               Lately {p.incidents.at(-1)!.kind} at {p.incidents.at(-1)!.hook}: {p.incidents.at(-1)!.message}
@@ -131,9 +143,16 @@ function Row({ p, open, setOpen, toggle }: { p: Info; open: boolean; setOpen: (o
         {p.essential ? (
           <span className="shrink-0 text-xs text-muted-foreground">Essential</span>
         ) : (
-          <Button size="sm" variant={p.enabled ? 'ghost' : 'primary'} onClick={() => toggle(p)}>
-            {p.enabled ? 'Turn off' : 'Turn on'}
-          </Button>
+          dependents.length ? (
+            <AskFirst size="sm" variant="ghost" ask={`Also stops ${dependents.length > 3 ? `${dependents.slice(0, 3).join(', ')} and ${dependents.length - 3} more` : dependents.join(', ')}, which ${dependents.length === 1 ? 'needs' : 'need'} it.`}
+              title={`Needs it: ${dependents.join(', ')}`} yes="Turn off" onYes={() => toggle(p)}>
+              Turn off
+            </AskFirst>
+          ) : (
+            <Button size="sm" variant={p.enabled ? 'ghost' : 'primary'} onClick={() => toggle(p)}>
+              {p.enabled ? 'Turn off' : 'Turn on'}
+            </Button>
+          )
         )}
       </div>
       {open && <Configure integration={p} />}
@@ -189,7 +208,7 @@ export function Integrations() {
           {shown
             .filter(p => (p.category ?? 'Other') === group)
             .map(p => (
-              <Row key={p.id} p={p} open={open === p.id} setOpen={o => setOpen(o ? p.id : '')} toggle={p => toggle.mutate(p)} />
+              <Row key={p.id} p={p} all={all} open={open === p.id} setOpen={o => setOpen(o ? p.id : '')} toggle={p => toggle.mutate(p)} />
             ))}
         </section>
       ))}
