@@ -170,7 +170,7 @@ export function Themes() {
   return (
     <Page title="Themes and layouts">
       <div className="mx-auto max-w-2xl space-y-3">
-        <p className="text-sm text-muted-foreground">If a layout leaves you stuck, add ?safe to the address for the standard one.</p>
+        <p className="text-sm text-muted-foreground">Pick a look to start from, then change anything below. Saving uses it right away.</p>
         <div className="flex flex-wrap gap-2">
           {themes.data?.all.map(t => (
             <span key={t.id} className="flex items-center">
@@ -186,6 +186,7 @@ export function Themes() {
           ))}
         </div>
         {active && <Editor key={active.id} start={active} />}
+        <p className="pt-2 text-xs text-muted-foreground">If a layout ever leaves you stuck, add ?safe to the address to get the standard one back.</p>
       </div>
     </Page>
   );

@@ -24,7 +24,7 @@ function Journal({ dreams }: { dreams: Dream[] }) {
       {dreams.map(d => (
         <Card key={d.id} className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            {d.status === 'dreaming' ? 'Dreaming now' : ago(d.at)} · {WHY[d.trigger]} · {Object.keys(d.covers).length} session(s) ·{' '}
+            {d.status === 'dreaming' ? 'Dreaming now' : ago(d.at)} · {WHY[d.trigger]} · {Object.keys(d.covers).length} {Object.keys(d.covers).length === 1 ? 'session' : 'sessions'} ·{' '}
             <Link className="underline" to={`/sessions/${d.sessionId}`}>The dream itself</Link>
             {d.status === 'failed' && ' · failed'}
           </p>

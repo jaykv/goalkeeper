@@ -373,9 +373,9 @@ export function Universes() {
         <Problem error={change.error ?? remove.error} />
         <Card className="flex flex-wrap items-end gap-2">
           <Labeled label="Start an empty one">
-            <input className={field} value={name} onChange={e => setName(e.target.value)} data-testid="universe-name" />
+            <input className={field} value={name} onChange={e => setName(e.target.value)} placeholder="Side project" data-testid="universe-name" />
           </Labeled>
-          <Button variant="primary" size="sm" data-testid="universe-create" onClick={() => create.mutate(undefined, { onSuccess: () => setName('') })}>
+          <Button variant="primary" size="sm" data-testid="universe-create" disabled={!name.trim() || create.isPending} onClick={() => create.mutate(undefined, { onSuccess: () => setName('') })}>
             Create
           </Button>
           <Problem error={create.error} />
