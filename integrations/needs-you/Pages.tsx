@@ -22,7 +22,9 @@ const byUrgency = (a: Decision, b: Decision) => Number(a.kind === 'read') - Numb
 
 export function NeedsYou() {
   const decisions = useDecisions();
-  const bots = useApi<{ id: string; name: string }[]>('/bots', { interval: 10000 });
+  const bots = useApi<{ id: string; name: string; lastWakeAt?: number; intervalMinutes: number }[]>('/bots', { interval: 10000 });
+  // A Bot just made (say by a role preset) has not looked at anything yet, so nothing can land here.
+  const asleep = bots.data?.find(b => !b.lastWakeAt);
   // What raised it: a Bot, or a workflow whose run holds the decision or its session.
   const runs = useApi<{ id: string; workflowId: string; status: string; workflow: { name: string; steps: { id: string; title: string }[] }; sessionIds: string[]; steps: Record<string, { decisionId?: string; startedAt?: number }> }[]>('/workflows/runs?limit=200', { interval: 10000 });
   const raisedBy = (d: Decision) =>
@@ -88,16 +90,24 @@ export function NeedsYou() {
         <div className="mx-auto max-w-xl space-y-6 py-10 text-center">
           <PartyPopper className="mx-auto text-muted-foreground" size={32} aria-hidden />
           <div className="space-y-1">
-            <p className="text-lg font-medium">You're all caught up</p>
+            <p className="text-lg font-medium">{asleep ? 'Nothing yet' : "You're all caught up"}</p>
             <p className="text-sm text-muted-foreground">
               {bots.data?.length === 0
                 ? 'Nothing needs you yet. Once a Bot or session is working for you, anything that needs a person lands here, and only here.'
-                : 'Nothing needs you. Your Bots keep working, and anything that needs a person lands here.'}
+                : asleep
+                  ? asleep.intervalMinutes
+                    ? `${asleep.name} wakes within a minute to look at your code for the first time. Its first report lands here.`
+                    : `${asleep.name} has not looked at your code yet: it wakes only when asked. Its first report lands here.`
+                  : 'Nothing needs you. Your Bots keep working, and anything that needs a person lands here.'}
             </p>
           </div>
           {bots.data?.length === 0 ? (
             <Link to="/bots" className="inline-block text-sm underline underline-offset-2">
               Give a Bot its first goal
+            </Link>
+          ) : asleep ? (
+            <Link to={`/bots/${asleep.id}`} className="inline-block text-sm underline underline-offset-2">
+              {asleep.intervalMinutes ? `Open ${asleep.name}` : `Wake ${asleep.name} now`}
             </Link>
           ) : (
             <Link to="/overview" className="inline-block text-sm underline underline-offset-2">
