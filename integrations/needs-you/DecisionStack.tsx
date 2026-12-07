@@ -3,7 +3,7 @@ import type { Decision } from '@goalkeeper/sdk';
 import { ago, Button, Card, Empty, field, Problem, Markdown } from '@goalkeeper/sdk/ui';
 import { useSend } from '@goalkeeper/sdk/web';
 import { AlarmClock, ChevronDown, ChevronUp } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 /** The next `hour` o'clock, at least `days` days on. */
@@ -53,9 +53,7 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
           </Link>
         )}
       </div>
-      <div className="max-h-52 overflow-auto text-sm">
-        <Markdown>{decision.detail}</Markdown>
-      </div>
+      <Detail key={decision.id} text={decision.detail} />
       {decision.evidence.length > 0 && (
         <dl className="space-y-1 rounded-lg border border-border p-2 text-xs">
           {decision.evidence.map((e, i) => (
@@ -151,5 +149,29 @@ export function DecisionStack({ decisions }: { decisions: Decision[] }) {
       </div>
       <DecisionCard key={open[at]!.id} decision={open[at]!} />
     </Card>
+  );
+}
+
+/** Long detail folds to a few lines with a fade and Show all, so nothing is cut off without a sign. */
+function Detail({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [all, setAll] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el) setLong(el.scrollHeight > el.clientHeight + 4);
+  }, [text]);
+  return (
+    <div className="text-sm">
+      <div ref={box} className={`relative ${all ? '' : 'max-h-52 overflow-hidden'}`}>
+        <Markdown>{text}</Markdown>
+        {long && !all && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent" aria-hidden />}
+      </div>
+      {long && (
+        <button type="button" className="mt-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => setAll(a => !a)} aria-expanded={all}>
+          {all ? 'Show less' : 'Show all'}
+        </button>
+      )}
+    </div>
   );
 }
