@@ -57,10 +57,16 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
               <Component key={id} insert={spoken => setText(current => `${current}${current && ' '}${spoken}`)} />
             ))}
             {pickMode && (
-              <select className="bg-transparent outline-none" value={mode} onChange={e => setMode(e.target.value)} aria-label="Mode">
-                <option value="normal">Normal</option>
+              <select
+                className="bg-transparent outline-none"
+                value={mode}
+                onChange={e => setMode(e.target.value)}
+                aria-label="Mode"
+                title={composerModes.find(m => m.id === mode)?.hint ?? 'Does the work: changes code on its own branch, and asks before merging.'}
+              >
+                <option value="normal" title="Does the work: changes code on its own branch, and asks before merging.">Make changes</option>
                 {composerModes.map(m => (
-                  <option key={m.id} value={m.id}>
+                  <option key={m.id} value={m.id} title={m.hint}>
                     {m.label}
                   </option>
                 ))}

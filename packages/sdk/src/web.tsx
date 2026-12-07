@@ -57,7 +57,8 @@ export interface WebIntegration {
   /** Always present, over everything: for what belongs to no one page. */
   overlays?: { id: string; Component: ComponentType }[];
   /** Choices in the composer's mode picker. */
-  composerModes?: { id: string; label: string }[];
+  /** `hint` says in a line what the mode does, shown when the person points at the picker. */
+  composerModes?: { id: string; label: string; hint?: string }[];
   /** Sections of Settings; `group` puts it under a heading with others of the same group. */
   settings?: { id: string; label: string; order: number; group?: string; Component: ComponentType }[];
   /** Things to do in one step, for the palette, keys and Keeper alike. */
