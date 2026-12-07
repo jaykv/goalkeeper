@@ -4,7 +4,8 @@ A self-hosted software agent workspace in the shape of Devin, where **everything
 You give a Bot a goal, not a backlog. It inspects the code, finds the biggest gap, delegates it to
 other agents, and brings you only the decisions that are yours.
 
-"goalkeeper" is a working name.
+"goalkeeper" is a working name. Why it exists and the principles behind it: [docs/SOUL.md](docs/SOUL.md).
+All design docs: [docs/](docs/README.md).
 
 ![A Bot, its chat and what it needs from you](docs/bot.png)
 
@@ -135,6 +136,8 @@ the agent reports tokens but not cost, and limits. `GET /api/providers/models` g
 `POST /api/providers/models` brings prices and limits back in for models already set up.
 
 ### Standard Agents
+
+Why interoperate rather than adopt it, and the phased design: [docs/standard-agents.md](docs/standard-agents.md).
 
 The `runner-standard-agents` integration (off by default) runs agents hosted on any runtime that
 implements the Standard Agents thread API: set `STANDARD_AGENTS_URL` (the API prefix) and
@@ -294,6 +297,8 @@ A principle or goal is **locked** (it holds for everyone) or a **default** (a pe
 lean away from it). Forbid and protect are always locked.
 
 ### Forks and your taste
+
+The thinking behind this: [Workshop, not factory](docs/workshop-not-factory.md).
 
 Agents do not only stop at go/no-go. At a fork in the implementation, a choice where reasonable
 people would go different ways, an agent calls `fork_ask` with two to four options, a trade-off for
