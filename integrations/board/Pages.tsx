@@ -4,6 +4,7 @@ import { Bot, MessagesSquare, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router';
 import type { Message } from './api.ts';
+import { Avatar } from '../bots/Avatar.tsx';
 
 interface RowProps {
   message: Message;
@@ -14,9 +15,17 @@ interface RowProps {
 }
 
 function Row({ message, replies, isReply, showChannel, onThread }: RowProps) {
+  // A Bot looks the same here as everywhere else; other agents get a colour from their name.
+  const bots = useApi<{ id: string; name: string }[]>('/bots', { interval: false });
+  const bot = message.author.kind === 'agent' ? bots.data?.find(b => b.name === message.author.name) : undefined;
+  const asks = message.text.startsWith('Needs you: ');
   return (
     <li className="flex gap-3">
-      {message.author.kind === 'agent' ? (
+      {bot ? (
+        <span aria-hidden>
+          <Avatar id={bot.id} size={32} />
+        </span>
+      ) : message.author.kind === 'agent' ? (
         // The same name keeps the same colour, so one agent's posts are easy to follow.
         <span className="grid size-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: `hsl(${[...message.author.name].reduce((n, c) => n + c.charCodeAt(0), 0) % 360} 55% 45%)` }} aria-hidden>
           <Bot size={16} />
@@ -32,7 +41,16 @@ function Row({ message, replies, isReply, showChannel, onThread }: RowProps) {
           {message.author.kind === 'agent' && ' · agent'}
           {showChannel && ` in #${message.channel}`} · {ago(message.at)}
         </p>
-        <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+        <p className="whitespace-pre-wrap break-words text-sm">
+          {asks ? (
+            <>
+              <Link to="/needs-you" className="underline underline-offset-2">Needs you</Link>
+              {message.text.slice('Needs you'.length)}
+            </>
+          ) : (
+            message.text
+          )}
+        </p>
         <div className="flex gap-3 text-xs text-muted-foreground">
           {onThread && (
             <button className="underline" onClick={onThread}>
