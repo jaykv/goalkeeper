@@ -378,7 +378,8 @@ export function WorkflowPage() {
   const stop = useSend<string>(runId => [`/workflows/runs/${runId}/stop`, 'POST', {}]);
   const remove = useSend<void>(() => [`/workflows/${id}`, 'DELETE']);
   const run = runs.data?.find(r => r.id === picked) ?? runs.data?.[0];
-  const going = run && (run.status === 'running' || run.status === 'waiting');
+  // One run at a time per workflow, so any open run (not only the one shown) holds the next.
+  const going = runs.data?.find(r => r.status === 'running' || r.status === 'waiting');
   if (wf.error) return <Page title="Workflow"><Problem error={wf.error} /></Page>;
   if (!wf.data) return <Page title="Workflow"><Empty>Loading…</Empty></Page>;
   const w = wf.data;
@@ -418,6 +419,19 @@ export function WorkflowPage() {
                 <Play size={13} /> Run now
               </Button>
             </div>
+            {going && (
+              <p className="text-xs text-muted-foreground">
+                It runs one at a time. The next run can start once this one{' '}
+                {going.status === 'waiting' ? (
+                  <>
+                    gets your answer in <Link className="underline" to="/needs-you">Needs you</Link> or is stopped
+                  </>
+                ) : (
+                  'finishes or is stopped'
+                )}
+                .
+              </p>
+            )}
             <Problem error={start.error ?? stop.error ?? remove.error} />
           </Card>
           {run && (
@@ -425,7 +439,7 @@ export function WorkflowPage() {
               <i className={`size-2.5 rounded-full ${RUN_TONE[run.status]}`} />
               <span className="font-medium">{RUN_WORD[run.status]}</span>
               <span className="text-muted-foreground">· {run.cause} · {ago(run.startedAt)}</span>
-              {going && <Button size="sm" variant="ghost" onClick={() => stop.mutate(run.id)}>Stop</Button>}
+              {(run.status === 'running' || run.status === 'waiting') && <Button size="sm" variant="ghost" onClick={() => stop.mutate(run.id)}>Stop</Button>}
               {run.error && <p className="w-full text-xs text-red-700 dark:text-red-400">{run.error}</p>}
             </div>
           )}

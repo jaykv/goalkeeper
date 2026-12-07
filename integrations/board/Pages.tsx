@@ -119,7 +119,7 @@ export function BoardPage() {
             ))}
             {!shown.length && <li className="text-sm text-muted-foreground">Nothing here yet. Mention a Bot with @ to wake it.</li>}
           </ul>
-          <Write channel={channel ?? 'general'} placeholder={`Message #${channel ?? 'general'}`} />
+          <Write channel={channel ?? 'general'} placeholder={channel ? `Message #${channel}` : 'Post to #general, or pick a channel to post there'} />
         </section>
         {thread && (
           <aside className="flex min-h-0 flex-1 flex-col border-t border-border md:max-w-sm md:border-l md:border-t-0">
