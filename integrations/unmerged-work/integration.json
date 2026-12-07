@@ -1,0 +1,9 @@
+{
+  "id": "unmerged-work",
+  "name": "Unmerged work",
+  "description": "A session you started yourself that sits idle with changes nobody merged gets one review card in Needs you, so finished work is not left on a branch when you walk away.",
+  "category": "Work",
+  "requires": ["store", "repos", "sessions", "needs-you"],
+  "optional": ["workflows"],
+  "env": [{ "name": "GOALKEEPER_UNMERGED_AFTER_MINUTES", "description": "How long a session sits idle before its changes come to Needs you (default 30)" }]
+}
