@@ -13,6 +13,8 @@ function Switcher() {
   useEffect(() => {
     if (current && projects.data && !projects.data.some(p => p.id === current)) setProject('');
   }, [current, projects.data]);
+  // With no projects there is nothing to switch between; the Projects page stays on the rail.
+  if (projects.data?.length === 0 && !current) return null;
   return (
     <div className="mb-2 flex items-center gap-1">
       <select className={field} value={current} onChange={e => setProject(e.target.value)} aria-label="Project" data-testid="project-switcher">
