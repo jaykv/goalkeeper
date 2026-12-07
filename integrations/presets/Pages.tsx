@@ -158,6 +158,9 @@ export function PresetPicker() {
   const listed = useApi<Listed>("/presets", { interval: 10_000 });
   const repos = useApi<Repo[]>("/repos", { interval: false });
   const runners = useApi<Runner[]>("/runners", { interval: false });
+  // Names for what a switch would remove, so you know exactly what goes.
+  const botNames = useApi<{ id: string; name: string }[]>("/bots", { interval: false });
+  const flowNames = useApi<{ id: string; name: string }[]>("/workflows", { interval: false });
   const [picked, setPicked] = useState<string>();
   const [repoId, setRepoId] = useState("");
   const [runner, setRunner] = useState("");
@@ -346,6 +349,22 @@ export function PresetPicker() {
                 Remove what {applied.name} set up (anything you made yourself
                 stays)
               </label>
+            )}
+            {applied && applied.presetId !== shown.id && replace && (
+              <p className="pl-6 text-xs text-muted-foreground" data-testid="preset-removes">
+                Goes:{" "}
+                {[
+                  ...applied.bots.map((id) => botNames.data?.find((b) => b.id === id)?.name),
+                  ...applied.workflows.map((id) => flowNames.data?.find((w) => w.id === id)?.name),
+                ]
+                  .filter(Boolean)
+                  .map((name) => `“${name}”`)
+                  .concat(
+                    applied.rules.length ? [plural(applied.rules.length, "Needs you rule")] : [],
+                  )
+                  .join(", ") || "nothing it made is left"}
+                .
+              </p>
             )}
             <Problem error={apply.error} />
             <Button
