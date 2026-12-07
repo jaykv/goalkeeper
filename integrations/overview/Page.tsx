@@ -3,6 +3,7 @@
  * asks for you; everything else here is to understand what the agents did without reading it all.
  */
 import { every, waitingNow, type Project, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
+import { Avatar } from '../bots/Avatar.tsx';
 import type { Run, Workflow } from '../workflows/api.ts';
 import { ago, Card, Empty, Page, Sections } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useCommands } from '@goalkeeper/sdk/web';
@@ -237,6 +238,7 @@ function BotCard({ bot, checks }: { bot: BotRow; checks: Check[] }) {
     <Link to={`/bots/${bot.id}`} className="block">
       <Card className="gk-viz h-full space-y-2 transition-colors hover:border-foreground/30">
         <div className="flex items-center gap-2">
+          <Avatar id={bot.id} size={24} />
           <p className="min-w-0 flex-1 truncate font-medium">{bot.name}</p>
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Icon size={12} className={tone} aria-hidden /> {bot.status ?? 'Unknown'}
