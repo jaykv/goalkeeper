@@ -61,6 +61,7 @@ const EMPTY = { name: '', baseUrl: '', apiKey: '', auth: 'bearer', headers: '', 
 
 export function Models() {
   const providers = useApi<PublicProvider[]>('/providers');
+  const runners = useApi<{ id: string; label: string; unavailable: string | null; models?: { id: string; label: string }[] }[]>('/runners', { interval: false });
   const [form, setForm] = useState(EMPTY);
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }));
   const body = () => ({
@@ -82,6 +83,23 @@ export function Models() {
   const submit = (force: boolean) => save.mutate(force, { onSuccess: () => (setForm(EMPTY), test.reset()) });
   return (
     <div className="space-y-3">
+      {(runners.data?.length ?? 0) > 0 && (
+        <section className="space-y-1.5" aria-label="Agents you can use now">
+          <h2 className="text-sm font-medium">What agents can run on now</h2>
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
+            {runners.data!.map(r => (
+              <li key={r.id} className="flex items-baseline gap-3 px-3 py-2">
+                <i className={`size-2 shrink-0 self-center rounded-full ${r.unavailable ? 'bg-muted-foreground/40' : 'bg-emerald-500'}`} aria-hidden />
+                <span className="font-medium">{r.label}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                  {r.unavailable ? `Not ready: ${r.unavailable}` : r.models?.length ? r.models.map(m => m.label).join(', ') : 'Ready'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <h2 className="pt-2 text-sm font-medium">Add your own endpoint</h2>
       <p className="text-sm text-muted-foreground">
         Any endpoint with an OpenAI-compatible API: a gateway, or your own model server. The Mastra agent can use these. Claude Code uses your
         Claude sign-in instead.

@@ -161,7 +161,7 @@ export function Integrations() {
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Everything here is an integration, including what ships with it. A new setup starts with only the essentials on, so it stays
-        simple; {count('off')} more are off until you want them. Turn on what your team uses; add your own in the integrations folder.
+        simple; {count('off')} more {count('off') === 1 ? 'is' : 'are'} off until you want them. Turn on what your team uses; add your own in the integrations folder.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <input className={`${field} max-w-xs`} aria-label="Find an integration" placeholder="Find an integration" value={query} onChange={e => setQuery(e.target.value)} />
