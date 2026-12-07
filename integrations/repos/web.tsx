@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 import type { Repo } from './api.ts';
@@ -12,17 +12,32 @@ function Repositories() {
   const [allowedHosts, setAllowedHosts] = useState('');
   const add = useSend<void>(() => ['/repos', 'POST', { ...(/^(https|ssh):|^git@/.test(path) ? { url: path } : { path }), previewUrl, setupCommand, allowedHosts }]);
   const remove = useSend<string>(id => [`/repos/${id}`, 'DELETE']);
+  // What works in each repository, so removing one says what it leaves without a place to work.
+  const bots = useApi<{ name: string; repoId: string }[]>('/bots', { interval: false }).data ?? [];
+  const flows = useApi<{ name: string; repoId: string }[]>('/workflows', { interval: false }).data ?? [];
+  const users = (id: string) => [...bots, ...flows].filter(x => x.repoId === id).map(x => x.name);
   return (
     <div className="space-y-3">
       {repos.data?.map(repo => (
-        <Card key={repo.id} className="flex items-center justify-between gap-3">
+        <Card key={repo.id} className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-medium">{repo.name}</p>
             <p className="truncate text-xs text-muted-foreground">{repo.url ?? repo.path}</p>
+            {users(repo.id).length > 0 && <p className="truncate text-xs text-muted-foreground">Used by {users(repo.id).join(', ')}</p>}
           </div>
-          <Button variant="ghost" size="sm" onClick={() => remove.mutate(repo.id)}>
+          <AskFirst
+            variant="ghost"
+            size="sm"
+            ask={
+              users(repo.id).length
+                ? `${users(repo.id).join(', ')} work${users(repo.id).length === 1 ? 's' : ''} here and would have nowhere to run. Remove it?`
+                : `Remove ${repo.name}? The files on disk stay.`
+            }
+            yes="Remove"
+            onYes={() => remove.mutate(repo.id)}
+          >
             Remove
-          </Button>
+          </AskFirst>
         </Card>
       ))}
       <Card className="space-y-2">
