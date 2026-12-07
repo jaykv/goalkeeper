@@ -22,21 +22,35 @@ const setup: ServerSetup = ctx => {
   });
 
   const workflows = ctx.optional(WorkflowsService);
-  const check = () => {
+  const rules = (now: number) => {
     const owned = new Set(workflows?.runs().flatMap(r => [r.sessionId, ...r.sessionIds].filter((id): id is string => !!id)) ?? []);
-    const due = unreviewed(sessions.list(), inbox.list(), {
-      now: Date.now(),
+    return {
+      now,
       afterMs,
-      ownedElsewhere: id => owned.has(id),
-      mergedHead: workdir => merged.get(workdir)?.head,
-      head: workdir => {
+      ownedElsewhere: (id: string) => owned.has(id),
+      mergedHead: (workdir: string) => merged.get(workdir)?.head,
+      head: (workdir: string) => {
         try {
           return repos.head(workdir);
         } catch {
           return '';
         }
       },
-    });
+    };
+  };
+
+  // For the session page: whether this session's changes will come to Needs you, and when.
+  ctx.route('GET', '/unmerged-work/:id', ({ params }) => {
+    const s = sessions.get(params.id!);
+    const decisions = inbox.list();
+    const waiting = decisions.find(d => d.sessionId === s.id && d.kind === 'approve' && d.status === 'open');
+    if (waiting) return { waiting: waiting.id };
+    const at = s.updatedAt + afterMs;
+    return unreviewed([s], decisions, rules(at)).length ? { at } : {};
+  });
+
+  const check = () => {
+    const due = unreviewed(sessions.list(), inbox.list(), rules(Date.now()));
     for (const s of due) {
       const changed = repos.changed(s.workdir, s.baseSha);
       inbox.add({

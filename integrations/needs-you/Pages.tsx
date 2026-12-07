@@ -204,7 +204,7 @@ export function NeedsYou() {
               <CircleCheck size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               <span className="min-w-0 flex-1 truncate text-foreground">{d.title}</span>
               <span className="shrink-0 text-xs">
-                {({ ack: 'read', dismiss: 'dismissed', approve: 'approved' } as Record<string, string>)[d.resolution ?? ''] ?? d.options?.find(o => o.id === d.resolution)?.label ?? d.resolution} · {ago(d.resolvedAt!)}
+                {({ ack: 'read', dismiss: 'dismissed', approve: d.action?.type === 'merge' ? 'approved and merged' : d.action?.type === 'push' ? 'approved and pushed' : 'approved' } as Record<string, string>)[d.resolution ?? ''] ?? d.options?.find(o => o.id === d.resolution)?.label ?? d.resolution} · {ago(d.resolvedAt!)}
               </span>
             </Link>
           ))}
