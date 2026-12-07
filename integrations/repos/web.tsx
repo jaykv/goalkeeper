@@ -53,7 +53,7 @@ function Switcher() {
   const current = useCurrentRepo();
   if (!repos.data?.length) return null;
   return (
-    <div className="sticky bottom-0 mt-auto bg-background pt-2">
+    <div className="sticky -bottom-2 -mb-2 mt-auto bg-background pb-2 pt-2">
       <p className="px-1 pb-1 text-xs text-muted-foreground">Working in</p>
       <select
         className={field}

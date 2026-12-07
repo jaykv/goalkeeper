@@ -116,7 +116,11 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
     }));
   }, []);
   const lines = readBack({ ...form, intervalMinutes: interval, supervised });
-  const ready = !!(form.name.trim() && form.goal.trim() && form.measure.trim() && repoId && runner);
+  // Names are how a person tells Bots apart on the Board, in the palette and in Needs you.
+  const taken = useApi<{ id: string; name: string }[]>('/bots', { interval: false }).data?.find(
+    b => b.id !== editing?.id && b.name.trim().toLowerCase() === form.name.trim().toLowerCase(),
+  );
+  const ready = !!(form.name.trim() && !taken && form.goal.trim() && form.measure.trim() && repoId && runner);
   return (
     <Page title={editing ? `Change ${editing.name}'s brief` : 'New Bot'}>
       <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -127,6 +131,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
           {!editing && <DesignPanel repoId={repoId} runner={runner} onDraft={applyDraft} />}
           <Step n={1} title="What it is for" why="A goal, not a task. The process is only a way there, so it may find a shorter one.">
             {input('name', 'Name', 'Release Bot')}
+            {taken && <p className="-mt-1 text-xs text-amber-700 dark:text-amber-400">You already have a Bot called {taken.name}. Give this one its own name so you can tell them apart.</p>}
             <Labeled label="Goal">
               <textarea className={field} rows={2} value={form.goal} onChange={set('goal')} placeholder="Releases never break checkout" />
             </Labeled>
