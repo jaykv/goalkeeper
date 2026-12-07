@@ -10,7 +10,7 @@ import { SeenKeeper } from './Seen.tsx';
 const Page = lazy(() => import('./Page.tsx'));
 
 export default defineWebIntegration({
-  rail: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/overview', order: 2 }],
+  rail: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard, to: '/overview', order: 1.5 }],
   overlays: [{ id: 'last-seen', Component: SeenKeeper }],
   routes: [
     {

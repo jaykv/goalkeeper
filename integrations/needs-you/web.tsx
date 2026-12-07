@@ -43,7 +43,7 @@ function PanelLink() {
 }
 
 export default defineWebIntegration({
-  rail: [{ id: 'needs-you', label: 'Needs you', icon: Inbox, to: '/needs-you', order: 3, badge: RailBadge }],
+  rail: [{ id: 'needs-you', label: 'Needs you', icon: Inbox, to: '/needs-you', order: 0.2, badge: RailBadge }],
   routes: [{ path: '/needs-you', element: <NeedsYou /> }],
   panel: [{ id: 'needs-you', order: 1, Component: PanelLink }],
 });

@@ -106,7 +106,7 @@ function Projects() {
 }
 
 export default defineWebIntegration({
-  rail: [{ id: 'projects', label: 'Projects', icon: FolderKanban, to: '/projects', order: 0 }],
+  rail: [{ id: 'projects', label: 'Projects', icon: FolderKanban, to: '/projects', order: 3 }],
   routes: [{ path: '/projects', element: <Projects /> }],
   panel: [{ id: 'projects', order: 0, Component: Switcher }],
 });
