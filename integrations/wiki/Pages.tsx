@@ -1,4 +1,5 @@
-import { Button, Empty, field, Page, Problem, Markdown } from '@goalkeeper/sdk/ui';
+import type { Session } from '@goalkeeper/sdk';
+import { ago, Button, Empty, field, Page, Problem, Markdown } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
@@ -14,6 +15,9 @@ export function WikiPage() {
   const wiki = useApi<Wiki>(`/wiki/${repoId}`, { enabled: !!repoId });
   const generate = useSend<void>(() => [`/wiki/${repoId}`]);
   const current = wiki.data?.pages[page] ?? wiki.data?.pages[0];
+  // While a rewrite runs, the pages shown are the last version: say so, and don't start a second one.
+  const writer = useApi<Session>(`/sessions/${wiki.data?.sessionId}`, { enabled: !!wiki.data?.sessionId });
+  const writing = generate.isPending || writer.data?.status === 'working';
   return (
     <Page
       title="Wiki"
@@ -22,8 +26,14 @@ export function WikiPage() {
           <select className={field} value={repoId} onChange={e => (setPicked(e.target.value), setPage(0))} aria-label="Repository">
             {repos.data?.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
-          {wiki.data?.sessionId && <Link className="text-xs underline" to={`/sessions/${wiki.data.sessionId}`}>Session</Link>}
-          <Button size="sm" disabled={!repoId} onClick={() => generate.mutate()}>{current ? 'Regenerate' : 'Generate'}</Button>
+          {wiki.data?.sessionId && (
+            <Link className="whitespace-nowrap text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" to={`/sessions/${wiki.data.sessionId}`}>
+              {writing ? 'Writing now' : wiki.data.generatedAt ? `Written ${ago(wiki.data.generatedAt)}` : 'How it was written'}
+            </Link>
+          )}
+          <Button size="sm" disabled={!repoId || writing} onClick={() => generate.mutate()}>
+            {writing ? 'Writing…' : current ? 'Write it again' : 'Generate'}
+          </Button>
         </>
       }
     >
@@ -32,12 +42,18 @@ export function WikiPage() {
         <div className="flex gap-6">
           <nav className="w-48 shrink-0 space-y-1">
             {wiki.data!.pages.map((p, i) => (
-              <button key={i} className={`block w-full rounded-md px-2 py-1 text-left text-sm ${p === current ? 'bg-muted' : ''}`} onClick={() => setPage(i)}>
+              <button
+                key={i}
+                aria-current={p === current ? 'page' : undefined}
+                className={`block w-full rounded-md px-2 py-1 text-left text-sm ${p === current ? 'bg-muted' : 'hover:bg-muted/60'}`}
+                onClick={() => setPage(i)}
+              >
                 {p.title}
               </button>
             ))}
           </nav>
           <article className="min-w-0 max-w-2xl flex-1 text-sm">
+            {writing && <p className="mb-3 rounded-lg bg-card px-2 py-1.5 text-xs text-muted-foreground">Being written again from the code. This is the last version until it finishes.</p>}
             <h2 className="mb-3 text-xl">{current.title}</h2>
             <Markdown>{current.body}</Markdown>
           </article>

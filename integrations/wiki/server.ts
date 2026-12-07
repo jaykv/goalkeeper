@@ -32,7 +32,7 @@ const setup: ServerSetup = ctx => {
     label: 'Wiki',
     readOnly: true,
     instructions:
-      'Document this repository for a new engineer. Write a few pages, each starting with a "# Title" line: overview, architecture (with a mermaid diagram), main flows, how to run and test. Cite files. Reply with the pages only.',
+      'Document this repository for a new engineer. Write a few pages, each starting with a "# Title" line: overview, architecture (with a small plain-text diagram in a code block, boxes and arrows drawn with characters), main flows, how to run and test. Cite files. Reply with the pages only.',
   });
   ctx.after(TurnHook, session => {
     if (session.mode !== 'wiki' || session.status !== 'complete') return;

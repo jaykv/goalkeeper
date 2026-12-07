@@ -77,6 +77,19 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         insights: [{ title: 'No measure is set', detail: 'Nothing shows whether the change helped.' }],
       })}\n\`\`\``,
     });
+  } else if (session.mode === 'wiki') {
+    emit({
+      type: 'text',
+      text: [
+        '# Overview',
+        'A small web service with a health check. `src/server.ts` starts it; `test/` holds 12 tests.',
+        '# Architecture',
+        '```\nclient ──▶ src/server.ts ──▶ /healthz\n```',
+        'Requests go to `src/server.ts`, which answers `/healthz` itself.',
+        '# How to run and test',
+        'Run `pnpm test`. The suite has 12 tests.',
+      ].join('\n'),
+    });
   } else if (session.mode === 'restate') {
     emit({
       type: 'text',
@@ -241,6 +254,10 @@ await call('POST', '/principles', { kind: 'principle', text: 'Say how you know' 
 await call('POST', '/knowledge', { title: 'How we test', body: 'Run pnpm test before saying something works. The suite has 12 tests.' });
 await call('POST', '/knowledge', { title: 'Staging deploys', body: 'Staging deploys go through make stage, never by hand.', reach: 'lookup' });
 await call('POST', '/knowledge', { kind: 'playbook', title: 'fix', body: 'Reproduce the bug with a failing test first, then fix it.' });
+await kernel.setEnabled('wiki', true);
+await call('POST', `/wiki/${seeded!.id}`, { runner: 'scripted' });
+await call('POST', '/taste', { text: 'Small, reviewable changes over one big one' });
+await call('POST', '/taste', { text: 'Plain words in the interface, no jargon' });
 await call('POST', '/board/messages', { channel: 'deploys', text: 'www is live' });
 const { id: spare } = await call('POST', '/repos', { path: gitRepo() });
 await call('POST', '/bots', { name: 'Flow Bot', repoId: spare, runner: 'scripted', goal: 'Spare', measure: 'none' });
