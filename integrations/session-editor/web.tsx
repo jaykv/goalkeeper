@@ -39,15 +39,24 @@ function Editor({ session }: { session: Session }) {
             </option>
           ))}
         </select>
-        <Button
-          size="sm"
-          disabled={!dirty || session.status === 'working'}
-          onClick={() => open && save.mutate(open, { onSuccess: () => setOpen({ ...open, saved: open.text }) })}
-        >
-          Save
-        </Button>
+        {open && (
+          <Button
+            size="sm"
+            disabled={!dirty || session.status === 'working'}
+            onClick={() => save.mutate(open, { onSuccess: () => setOpen({ ...open, saved: open.text }) })}
+          >
+            Save
+          </Button>
+        )}
       </div>
       <Problem error={problem ?? save.error} />
+      {!open && files.data && (
+        <p className="text-sm text-muted-foreground">
+          {files.data.length === 0
+            ? 'This session has no files yet.'
+            : `Pick one of its ${files.data.length} files to read or change it. Saving commits your edit to this session's branch.`}
+        </p>
+      )}
       {open && (
         <Suspense fallback={null}>
           <CodeEditor key={open.path} path={open.path} value={open.text} onChange={text => setOpen(o => o && { ...o, text })} />
