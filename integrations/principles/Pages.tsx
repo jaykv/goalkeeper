@@ -11,6 +11,15 @@ const LABELS = {
   protect: 'Protect: changes to matching files are not merged',
 };
 
+/** One plain line: what it does, where, and whether a person's taste may lean away. */
+function meta(p: Principle) {
+  const where = p.projectId ? 'in this project' : 'everywhere';
+  if (p.kind === 'forbid') return `Refuses tool calls matching ${p.pattern} ${where}`;
+  if (p.kind === 'protect') return `Holds back merges touching ${p.pattern} ${where}`;
+  const what = p.kind === 'goal' ? 'A goal every agent is told' : 'Every agent is told';
+  return `${what} ${where} · ${p.locked ? 'locked for everyone' : 'people may lean away from it'}`;
+}
+
 export function Principles() {
   const found = useApi<Principle[]>('/principles');
   const inProject = useInProject();
@@ -36,11 +45,8 @@ export function Principles() {
           <Card key={p.id} className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm">{p.text}</p>
-              <p className="break-all text-xs text-muted-foreground">
-                {p.kind}
-                {p.pattern && ` · ${p.pattern}`}
-                {p.projectId ? ' · this project' : ' · organization'}
-                {p.kind === 'forbid' || p.kind === 'protect' ? ' · enforced' : p.locked ? ' · locked' : ' · default'}
+              <p className="break-words text-xs text-muted-foreground">
+                {meta(p)}
               </p>
             </div>
             <div className="flex shrink-0 gap-1">
