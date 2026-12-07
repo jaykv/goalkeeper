@@ -65,7 +65,7 @@ export interface Fallback {
 
 export const DEFAULT_CHAIN: Chain = {
   id: 'default',
-  name: 'Every other turn',
+  name: 'All other turns',
   when: {},
   // Nothing else is tried unless you say: another provider would be sent your code.
   then: [],

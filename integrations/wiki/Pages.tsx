@@ -45,7 +45,7 @@ export function WikiPage() {
       ) : repos.data?.length === 0 ? (
         <Empty action={<Button size="sm" variant="primary" render={<Link to="/settings/repos" />}>Add a repository</Button>}>The wiki is written from a repository's code. Add one first.</Empty>
       ) : (
-        <Empty>No wiki yet. Generating one starts a session that reads the repository.</Empty>
+        <Empty action={<Button size="sm" variant="primary" disabled={!repoId || generate.isPending} onClick={() => generate.mutate()}>Generate the wiki</Button>}>No wiki yet. Generating one starts a session that reads the repository.</Empty>
       )}
     </Page>
   );
