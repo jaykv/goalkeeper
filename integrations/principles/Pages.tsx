@@ -1,4 +1,4 @@
-import { Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Landmark, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
@@ -57,9 +57,9 @@ export function Principles() {
                   {p.locked ? 'Unlock' : 'Lock for everyone'}
                 </Button>
               )}
-              <Button size="sm" variant="ghost" onClick={() => remove.mutate(p.id)}>
+              <AskFirst size="sm" variant="ghost" ask="Delete this? Agents stop being told it." yes="Delete" onYes={() => remove.mutate(p.id)}>
                 Delete
-              </Button>
+              </AskFirst>
             </div>
           </Card>
         ))}

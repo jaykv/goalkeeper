@@ -1,5 +1,5 @@
 import { every as everyText, type Project } from '@goalkeeper/sdk';
-import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { api, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import {
   ArrowDown, Bot, Check, CircleDashed, ClipboardPaste, Clock, FileText, GitFork, Globe, Hand, Loader2, Play, Plug, Plus, Repeat, ShieldCheck, Sparkles, Split, Square, Terminal, Trash2, Variable, Workflow as WorkflowIcon, X, Zap,
@@ -391,7 +391,7 @@ export function WorkflowPage() {
         <>
           <ShareButton collection="workflows" id={w.id} name={w.name} />
           <Button size="sm" variant="ghost" render={<Link to={`/workflows/${id}/edit`} />}>Edit</Button>
-          <Button size="sm" variant="ghost" aria-label="Delete workflow" onClick={() => remove.mutate(undefined, { onSuccess: () => navigate('/workflows') })}><Trash2 size={14} /></Button>
+          <AskFirst size="sm" variant="ghost" aria-label="Delete workflow" ask={`Delete ${w.name}? Its triggers stop.`} yes="Delete" onYes={() => remove.mutate(undefined, { onSuccess: () => navigate('/workflows') })}><Trash2 size={14} /></AskFirst>
         </>
       }
     >

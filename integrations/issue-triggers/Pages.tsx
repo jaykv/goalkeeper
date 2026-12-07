@@ -1,4 +1,4 @@
-import { ago, Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, ago, Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -37,7 +37,7 @@ export function Triggers() {
           </div>
           <div className="flex gap-1">
             <Button size="sm" onClick={() => check.mutate(w.id)}>Check now</Button>
-            <Button size="sm" variant="ghost" onClick={() => remove.mutate(w.id)}>Delete</Button>
+            <AskFirst size="sm" variant="ghost" ask="Delete this? New issues stop starting work." yes="Delete" onYes={() => remove.mutate(w.id)}>Delete</AskFirst>
           </div>
         </Card>
       ))}

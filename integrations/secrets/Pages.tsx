@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 import type { Secret } from './api.ts';
@@ -30,7 +30,7 @@ export function Secrets() {
               {s.projectId && ' · this project only'}
             </p>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => remove.mutate(s.id)}>Delete</Button>
+          <AskFirst size="sm" variant="ghost" ask={`Delete ${s.id}? Anything that uses it stops getting it.`} yes="Delete" onYes={() => remove.mutate(s.id)}>Delete</AskFirst>
         </Card>
       ))}
       <Card className="space-y-2">

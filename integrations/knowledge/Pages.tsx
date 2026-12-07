@@ -1,4 +1,4 @@
-import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { BookMarked, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -104,7 +104,7 @@ function NoteCard({ note, where, named }: { note: Listed; where: string; named?:
         <p className="min-w-0 text-sm font-medium">{note.kind === 'playbook' ? `!${note.title}` : note.title}</p>
         <div className="flex shrink-0 gap-1">
           <Button size="sm" variant="ghost" onClick={() => setDraft({ title: note.title, body: note.body, reach })}>Edit</Button>
-          <Button size="sm" variant="ghost" onClick={() => remove.mutate(undefined)}>Delete</Button>
+          <AskFirst size="sm" variant="ghost" ask={`Delete “${note.title}”? Agents stop being told it.`} yes="Delete" onYes={() => remove.mutate(undefined)}>Delete</AskFirst>
         </div>
       </div>
       <p className="line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">{note.body}</p>

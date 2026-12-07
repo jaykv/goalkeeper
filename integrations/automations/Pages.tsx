@@ -1,5 +1,5 @@
 import { every as often } from '@goalkeeper/sdk';
-import { Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { Clock, Play, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -42,7 +42,7 @@ export function Automations() {
             </div>
             <div className="flex gap-1">
               <Button size="sm" onClick={() => run.mutate(a.id)}><Play size={13} /> Run now</Button>
-              <Button size="sm" variant="ghost" aria-label={`Delete ${a.name}`} onClick={() => remove.mutate(a.id)}><Trash2 size={14} /></Button>
+              <AskFirst size="sm" variant="ghost" aria-label={`Delete ${a.name}`} ask={`Delete ${a.name}? It stops running.`} yes="Delete" onYes={() => remove.mutate(a.id)}><Trash2 size={14} /></AskFirst>
             </div>
           </Card>
         ))}
