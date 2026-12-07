@@ -93,6 +93,20 @@ describe('a new Bot earns its trust', () => {
     await kernel.stop();
   });
 
+  it('lets the person decide either way at any time, without waiting for the trial', async () => {
+    const { call, kernel } = await product(() => {});
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'E', repoId, runner: 'scripted', goal: 'g', measure: 'm', intervalMinutes: 30 });
+    const freed = await call('POST', `/bots/${bot.id}/supervise`, { on: false });
+    expect(freed).toMatchObject({ supervised: false });
+    expect(freed.trial).toBeUndefined();
+    const checked = await call('POST', `/bots/${bot.id}/supervise`, { on: true });
+    expect(checked).toMatchObject({ supervised: true, trial: { askedAt: 0 } });
+    const [after] = await call('GET', '/bots');
+    expect(after.memory).toEqual(expect.arrayContaining(['A person let it run on its own', 'A person wants to check each run again']));
+    await kernel.stop();
+  });
+
   it('runs on its own when the person says so up front', async () => {
     const { call, kernel } = await product(() => {});
     const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });

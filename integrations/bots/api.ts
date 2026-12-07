@@ -11,6 +11,8 @@ export interface Bots {
   remove(id: string): void;
   /** A person rewrote its brief; its memory and history stay. */
   update(id: string, input: NewBot): Bot;
+  /** A person's own call on its schedule: check each run again, or let it run alone now. */
+  supervise(id: string, on: boolean): Bot;
   /** Throws if it is still working. The note is what a person asked of it. */
   wake(id: string, note?: string): Session;
   /** Its first session: it says its job back and asks about real cases, and changes nothing. */

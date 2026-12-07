@@ -84,6 +84,7 @@ const setup: ServerSetup = ctx => {
     const was = bots.get(params.id!);
     return bots.update(was.id, brief({ ...body, supervised: body.supervised ?? was.supervised !== false }));
   });
+  ctx.route('POST', '/bots/:id/supervise', ({ params, body }) => bots.supervise(params.id!, body.on !== false));
   ctx.route('POST', '/bots/:id/say-back', ({ params }) => bots.sayBack(params.id!));
   shareable(ctx, {
     collection: 'bots',

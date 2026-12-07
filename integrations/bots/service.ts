@@ -416,6 +416,16 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
       if (changed.length) remember(id, [`A person changed its brief (${changed.join(', ')}) ${new Date().toISOString().slice(0, 10)}`]);
       return bots.get(id) ?? next;
     },
+    supervise(id: string, on: boolean) {
+      const bot = get(id);
+      // Checking again starts a fresh count of read runs before it asks.
+      const next = bots.put({ ...bot, supervised: on, trial: on ? { askedAt: record(bot).looked } : undefined });
+      // An open "run on its own?" question is answered by this choice, so it leaves Needs you
+      // (after the put, so its answer is not read as the person's).
+      if (bot.trial?.decisionId) void inbox.resolve(bot.trial.decisionId, 'dismiss').catch(() => {});
+      remember(id, [on ? 'A person wants to check each run again' : 'A person let it run on its own']);
+      return next;
+    },
     sayBack(id: string) {
       const bot = get(id);
       if (busy(id)) throw new HttpError(409, `${bot.name} is still working`);
