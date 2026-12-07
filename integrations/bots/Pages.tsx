@@ -224,6 +224,7 @@ export function BotPage() {
                     <p><b>How you know</b> {bot.measure}</p>
                     {bot.process && <p className="whitespace-pre-line"><b>How you do it</b>{bot.processMode === 'exact' ? ' (followed exactly)' : ''} {bot.process}</p>}
                     <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
+                    {bot.never && <p className="text-xs text-muted-foreground">Never: {bot.never}</p>}
                     <div className="flex flex-wrap gap-1 pt-1">
                       <Button size="sm" variant="ghost" render={<Link to={`/bots/${bot.id}/edit`} />}>Change the brief</Button>
                       <Button size="sm" variant="ghost" disabled={bot.status === 'Working' || sayBack.isPending} onClick={() => sayBack.mutate(undefined)}>

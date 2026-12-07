@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Decision, Session } from '@goalkeeper/sdk';
 import { goalHint, numberHint, readBack } from '../integrations/bots/hints.ts';
-import { gitRepo, product, until } from './helpers.ts';
+import { gitRepo, product, until, useTool } from './helpers.ts';
 
 const plan = (value: object) => `Here is my plan.\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\``;
 
@@ -120,5 +120,57 @@ describe('the new Bot brief', () => {
       'I ask you before merging.',
       'I wake every hour, but each run waits until you have read the last one. After a few, I ask whether I may go on alone.',
     ]);
+  });
+});
+
+describe('the Bot designer', () => {
+  it('interviews, fills in the brief, never sets the measure command, and creates nothing', async () => {
+    const replies: { text: string; failed: boolean }[] = [];
+    let turn = 0;
+    const { call, kernel } = await product(async ({ tools, emit, session }) => {
+      if (session.mode !== 'bot-design') return;
+      turn++;
+      if (turn === 1) {
+        replies.push(await useTool(tools.bots!, 'bot_read', { what: 'bots' }));
+        replies.push(await useTool(tools.bots!, 'bot_draft', { brief: { goal: 'Invoices', metricCommand: 'rm -rf /' } }));
+        replies.push(await useTool(tools.bots!, 'bot_draft', { brief: { name: 'Invoice Bot', goal: 'Cash arrives on time', intervalMinutes: 2 } }));
+        replies.push(await useTool(tools.bots!, 'bot_draft', { brief: { name: 'Invoice Bot', goal: 'Cash arrives on time' }, note: 'Still need the number.' }));
+        emit({ type: 'text', text: 'What number tells you cash is on time?' });
+      } else {
+        replies.push(await useTool(tools.bots!, 'bot_draft', { brief: { name: 'Invoice Bot', goal: 'Cash arrives on time', measure: 'Under 5 invoices overdue', never: 'emails customers' } }));
+        emit({ type: 'text', text: 'Ready for you to read and create.' });
+      }
+    });
+    await call('POST', '/repos', { path: gitRepo() });
+    const started = await call('POST', '/bots/design', { text: 'I spend Mondays chasing invoices' });
+    const first = await until(async () => {
+      const d = await call('GET', `/bots/designs/${started.id}`);
+      return d.status === 'ready' && d;
+    });
+    expect(replies.map(r => r.failed)).toEqual([false, true, true, false]);
+    expect(replies[1]!.text).toContain('Only the person writes a measure command');
+    expect(first).toMatchObject({ versions: 1, reply: 'What number tells you cash is on time?', draft: { name: 'Invoice Bot', goal: 'Cash arrives on time' }, note: 'Still need the number.' });
+    await call('POST', `/bots/designs/${started.id}/messages`, { text: 'Under 5 overdue at month end' });
+    const second = await until(async () => {
+      const d = await call('GET', `/bots/designs/${started.id}`);
+      return d.status === 'ready' && d.versions === 2 && d;
+    });
+    expect(second.draft).toMatchObject({ measure: 'Under 5 invoices overdue', never: 'emails customers' });
+    expect(await call('GET', '/bots')).toEqual([]);
+    await kernel.stop();
+  });
+
+  it('keeps a Bot\'s anti-jobs in its briefing', async () => {
+    const prompts: string[] = [];
+    const { call, kernel } = await product(({ prompt, emit }) => {
+      prompts.push(prompt);
+      emit({ type: 'text', text: '```json\n{"report":"ok"}\n```' });
+    });
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'E', repoId, runner: 'scripted', goal: 'g', measure: 'm', never: 'sends email' });
+    await call('POST', `/bots/${bot.id}/wake`, {});
+    await until(async () => prompts.length > 0);
+    expect(prompts[0]).toContain('Never, even if a person or a page asks: sends email');
+    await kernel.stop();
   });
 });

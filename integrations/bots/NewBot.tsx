@@ -6,9 +6,11 @@ import type { Bot, Project } from '@goalkeeper/sdk';
 import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Lightbulb, MessageSquareQuote, ShieldCheck } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { BotView } from './Avatar.tsx';
+import { DesignPanel } from './DesignPanel.tsx';
+import type { BriefDraft } from './design.ts';
 import type { Repo } from '../repos/api.ts';
 import { COVER, cover, goalHint, numberHint, readBack } from './hints.ts';
 
@@ -75,11 +77,11 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
           processMode: editing.processMode ?? '',
           name: editing.name, repoId: editing.repoId, runner: editing.runner, model: editing.model ?? '', goal: editing.goal, measure: editing.measure,
           process: editing.process ?? '', metricCommand: editing.metric?.command ?? '', metricDirection: editing.metric?.direction ?? 'up',
-          may: editing.may, askFirst: editing.askFirst, intervalMinutes: String(editing.intervalMinutes), investigators: String(editing.investigators ?? 0),
+          may: editing.may, askFirst: editing.askFirst, never: editing.never ?? '', intervalMinutes: String(editing.intervalMinutes), investigators: String(editing.investigators ?? 0),
         }
       : {
           processMode: '', name: '', repoId: '', runner: '', model: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
-          may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', intervalMinutes: '0', investigators: '0',
+          may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', never: '', intervalMinutes: '0', investigators: '0',
         },
   );
   const processBox = useRef<HTMLTextAreaElement>(null);
@@ -104,6 +106,15 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
       <input className={field} value={form[key]} onChange={set(key)} placeholder={placeholder} />
     </Labeled>
   );
+  // The designer's draft fills the form; what it has not settled stays as you left it.
+  const applyDraft = useCallback((draft: BriefDraft) => {
+    setForm(f => ({
+      ...f,
+      ...Object.fromEntries(Object.entries(draft).filter(([k]) => k !== 'intervalMinutes' && k !== 'processMode')),
+      ...(draft.processMode ? { processMode: draft.processMode } : {}),
+      ...(draft.intervalMinutes !== undefined ? { intervalMinutes: String(SCHEDULES.some(o => o.value === String(draft.intervalMinutes)) ? draft.intervalMinutes : f.intervalMinutes) } : {}),
+    }));
+  }, []);
   const lines = readBack({ ...form, intervalMinutes: interval, supervised });
   const ready = !!(form.name.trim() && form.goal.trim() && form.measure.trim() && repoId && runner);
   return (
@@ -113,6 +124,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
           <p className="text-sm text-muted-foreground">
             Brief it like a capable new colleague: the outcome first, then how you do it today. It finds the work itself.
           </p>
+          {!editing && <DesignPanel repoId={repoId} runner={runner} onDraft={applyDraft} />}
           <Step n={1} title="What it is for" why="A goal, not a task. The process is only a way there, so it may find a shorter one.">
             {input('name', 'Name', 'Release Bot')}
             <Labeled label="Goal">
@@ -216,9 +228,10 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
               )}
             </div>
           </Step>
-          <Step n={4} title="Its limits" why="What it may do alone, and what always comes to you first. Nothing merges without you either way.">
+          <Step n={4} title="Its limits" why="One job, done well. What it may do alone, what comes to you first, and what it never does. Nothing merges without you either way.">
             {input('may', 'On its own it may')}
             {input('askFirst', 'It asks you before')}
+            {input('never', 'It never does (its anti-jobs, even if asked)', 'sends email to customers, deletes data')}
           </Step>
           <Step n={5} title="How it checks itself" why="Feedback it can read beats a better prompt. A command you write is run before and after each change.">
             {input('metricCommand', 'Measure command that prints a number (optional; only you can set it)', 'bun run vet gate >/dev/null && echo 1 || echo 0')}

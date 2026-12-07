@@ -8,6 +8,7 @@ import { StoreService } from '../store/api.ts';
 import { LEAD_INSTRUCTIONS } from './plan.ts';
 import { BotsService, type NewBot } from './api.ts';
 import { createBots } from './service.ts';
+import { designer } from './design-server.ts';
 import { shareable } from '../universes/share.ts';
 
 const setup: ServerSetup = ctx => {
@@ -29,6 +30,7 @@ const setup: ServerSetup = ctx => {
   const timer = setInterval(() => bots.tick(), 60_000);
   ctx.onDispose(() => clearInterval(timer));
 
+  designer(ctx, { sessions, repos, bots });
   ctx.route('GET', '/bots', () => bots.list());
   /** What a person wrote, checked: the same rules for a new Bot and for a changed brief. */
   const brief = (body: any): NewBot => {
@@ -54,6 +56,7 @@ const setup: ServerSetup = ctx => {
       metric: command ? { command, direction: body.metricDirection === 'down' ? 'down' : 'up' } : undefined,
       may: String(body.may ?? ''),
       askFirst: String(body.askFirst ?? ''),
+      never: typeof body.never === 'string' && body.never.trim() ? body.never.trim() : undefined,
       intervalMinutes: interval,
       investigators: Math.min(3, Math.max(0, Math.trunc(Number(body.investigators) || 0))),
       // A new Bot earns its schedule: checked run by run until you let it go on its own.

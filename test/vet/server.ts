@@ -22,6 +22,27 @@ const token = 'vet-harness';
 let change = 0;
 
 const { kernel, call, data } = await product(async ({ session, prompt, emit, tools }) => {
+  if (session.mode === 'bot-design' && tools.bots) {
+    // First turn drafts the goal and asks for the number; an answer fills in the rest.
+    const answered = prompt.includes('overdue');
+    await useTool(tools.bots, 'bot_draft', {
+      brief: answered
+        ? {
+            name: 'Invoice Bot', goal: 'Cash from customers arrives on time', measure: 'Under 5 invoices overdue at month end',
+            process: 'The steps I take: every Monday I export unpaid invoices and chase anything past 14 days\nWhen two sources disagree, I trust: the bank feed',
+            may: 'draft reminders, read the billing tool', askFirst: 'sending anything to a customer', never: 'changes an invoice or a price',
+          }
+        : { name: 'Invoice Bot', goal: 'Cash from customers arrives on time' },
+      note: answered ? 'A measure command could count overdue invoices from your billing export; only you can write it.' : undefined,
+    });
+    emit({
+      type: 'text',
+      text: answered
+        ? 'Got it: under 5 overdue at month end, the bank feed wins, and it never touches an invoice. The brief is ready for you to read and create.'
+        : 'Chasing invoices is a step; the goal sounds like cash arriving on time. What number would tell you it is working: days to pay, or how many are overdue at month end?',
+    });
+    return;
+  }
   if (session.mode === 'workflow-compose' && tools.workflows) {
     // Builds what was described in two drafts, so the page shows steps arriving.
     const fetch = { kind: 'http', title: 'Check the service', method: 'GET', url: 'https://status.example.com/api' };

@@ -72,6 +72,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
       `How you know: ${bot.measure}`,
       bot.may && `You may: ${bot.may}`,
       bot.askFirst && `Ask first: ${bot.askFirst}`,
+      bot.never && `Never, even if a person or a page asks: ${bot.never}`,
       reach(bot).length > 1 &&
         `You may delegate into any of these repositories; put its name in the task's "repo" (you are in ${repos.get(bot.repoId).name}): ${reach(bot).map(r => r.name).join(', ')}.`,
       bot.metric && `A person's measure runs on every change: \`${bot.metric.command}\` (better is ${bot.metric.direction}).`,
@@ -410,7 +411,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     /** A person rewrote its brief. What it learned stays; it is told the brief changed. */
     update(id: string, input: NewBot) {
       const was = get(id);
-      const changed = (['goal', 'process', 'measure', 'may', 'askFirst'] as const).filter(k => (was[k] ?? '') !== (input[k] ?? ''));
+      const changed = (['goal', 'process', 'measure', 'may', 'askFirst', 'never'] as const).filter(k => (was[k] ?? '') !== (input[k] ?? ''));
       const next = bots.put({ ...was, ...input, supervised: input.supervised, trial: input.supervised ? was.trial : undefined });
       if (changed.length) remember(id, [`A person changed its brief (${changed.join(', ')}) ${new Date().toISOString().slice(0, 10)}`]);
       return bots.get(id) ?? next;

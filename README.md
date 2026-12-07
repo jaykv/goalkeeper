@@ -53,6 +53,10 @@ questions grounded in real cases, in Needs you, and changes nothing. "Is this it
 go ahead", "Ask me more first", or your own correction, which goes back to the same conversation
 until it is right. A scheduled Bot then earns its schedule: each run waits until you have read the last, and
 after three, Needs you asks whether it may run on its own (its changes still always wait for you).
+**Design it with me** on New Bot starts an interview: an agent asks one question at a time, helps
+word the goal, asks about real cases and anti-jobs, and fills the brief in as it learns. It only
+drafts (it cannot write the measure command or create anything); you read it and press Create.
+Every Bot can list what it **never** does (its anti-jobs), told to it on every wake.
 **Change the brief** on a Bot page reopens the same form; what it learned stays, and its memory
 notes which parts of the brief you changed.
 

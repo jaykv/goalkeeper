@@ -81,6 +81,8 @@ export interface Bot {
   metric?: { command: string; direction: 'up' | 'down' };
   may: string;
   askFirst: string;
+  /** Its anti-jobs: what it never does, even when asked, such as "never sends anything". */
+  never?: string;
   /** Agents that look at the code separately before the lead decides; 0 for none. */
   investigators?: number;
   /** Minutes between wake-ups; 0 means only when asked. */

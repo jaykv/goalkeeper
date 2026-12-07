@@ -50,6 +50,7 @@ export interface Brief {
   processMode?: string;
   may: string;
   askFirst: string;
+  never?: string;
   intervalMinutes: number;
   supervised: boolean;
 }
@@ -66,6 +67,7 @@ export function readBack(b: Brief): string[] {
         : 'I start from your process as you described it, and say so when a shorter way gets to the goal.'),
     b.may.trim() && `On my own I may ${clip(b.may)}.`,
     b.askFirst.trim() && `I ask you before ${clip(b.askFirst)}.`,
+    b.never?.trim() && `I never ${clip(b.never).replace(/^never\s+/i, '')}, even if asked.`,
     b.intervalMinutes
       ? b.supervised
         ? `I wake ${when(b.intervalMinutes)}, but each run waits until you have read the last one. After a few, I ask whether I may go on alone.`
