@@ -137,6 +137,18 @@ const setup: ServerSetup = ctx => {
     if (service.list(repoId).some(g => g.command === command)) throw new HttpError(409, 'That command is already a gate here');
     return gates.put({ id: randomUUID(), repoId, name: String(body.name ?? '').trim() || command, layer, command, createdAt: Date.now() });
   });
+  // Before a person merges a session by hand: its change, run through the gates in its own copy.
+  // Nothing is held back here; the answer goes next to the Merge button for the person to weigh.
+  ctx.route('POST', '/gates/session/:id', async ({ params }) => {
+    const s = sessions.get(params.id!);
+    if (s.status === 'working') throw new HttpError(409, 'Wait for the session to finish');
+    const own = service.list(s.repoId);
+    if (!own.length) return { gates: 0, passed: true, results: [] };
+    const results = await service.run(s.repoId, s.workdir);
+    const passed = results.every(r => r.passed);
+    runs.put({ id: randomUUID(), sessionId: s.id, repoId: s.repoId, botId: s.botId, revisions: 0, results, passed, createdAt: Date.now() });
+    return { gates: own.length, passed, results, summary: summary(results, 0) };
+  });
   ctx.route('DELETE', '/gates/:id', ({ params }) => {
     if (!gates.get(params.id!)) throw new HttpError(404, 'No such gate');
     gates.delete(params.id!);

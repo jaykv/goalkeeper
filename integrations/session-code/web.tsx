@@ -42,16 +42,24 @@ function Code({ session }: { session: Session }) {
   );
 }
 
+interface GateCheck {
+  gates: number;
+  passed: boolean;
+  summary?: string;
+}
+
 function Merge({ session }: { session: Session }) {
   const remote = !!useApi<Repo[]>('/repos').data?.find(r => r.id === session.repoId)?.url;
   const merge = useSend<void>(() => [`/sessions/${session.id}/merge`]);
+  // The repository's gates, run on this change before the person decides; off or none: nothing shown.
+  const gates = useSend<void, GateCheck>(() => [`/gates/session/${session.id}`]);
   // A second, deliberate click decides; the question backs off on its own if left.
   const [asking, setAsking] = useState(false);
   useEffect(() => {
-    if (!asking) return;
-    const timer = setTimeout(() => setAsking(false), 6000);
+    if (!asking || gates.isPending) return;
+    const timer = setTimeout(() => setAsking(false), gates.data && !gates.data.passed ? 20000 : 6000);
     return () => clearTimeout(timer);
-  }, [asking]);
+  }, [asking, gates.isPending, gates.data]);
   if (!session.hasChanges || session.status === 'working') return null;
   if (merge.isSuccess) {
     return (
@@ -61,14 +69,22 @@ function Merge({ session }: { session: Session }) {
     );
   }
   if (asking) {
+    const failed = gates.data && !gates.data.passed;
     return (
       <>
-        <span className="text-xs text-muted-foreground">{remote ? `Push ${session.branch}?` : `Merge into your checked-out branch?`}</span>
+        <span className="text-xs text-muted-foreground" data-testid="merge-gates">
+          {gates.isPending
+            ? 'Running the gates on this change…'
+            : gates.data?.gates
+              ? `Gates ${gates.data.summary}. `
+              : ''}
+          {!gates.isPending && (remote ? `Push ${session.branch}?` : `Merge into your checked-out branch?`)}
+        </span>
         <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
           Cancel
         </Button>
-        <Button size="sm" variant="primary" autoFocus disabled={merge.isPending} onClick={() => merge.mutate(undefined, { onSettled: () => setAsking(false) })}>
-          {remote ? 'Push' : 'Merge'}
+        <Button size="sm" variant={failed ? 'ghost' : 'primary'} autoFocus={!failed} disabled={merge.isPending || gates.isPending} onClick={() => merge.mutate(undefined, { onSettled: () => setAsking(false) })}>
+          {failed ? (remote ? 'Push anyway' : 'Merge anyway') : remote ? 'Push' : 'Merge'}
         </Button>
       </>
     );
@@ -76,7 +92,13 @@ function Merge({ session }: { session: Session }) {
   return (
     <>
       <Problem error={merge.error} />
-      <Button size="sm" onClick={() => setAsking(true)}>
+      <Button
+        size="sm"
+        onClick={() => {
+          setAsking(true);
+          gates.mutate();
+        }}
+      >
         {remote ? 'Push branch' : 'Merge'}
       </Button>
     </>
