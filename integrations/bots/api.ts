@@ -24,8 +24,9 @@ export const WakeHook = defineHook<{ bot: Bot; note?: string }, Session>('bot.wa
 
 /**
  * Before: a Bot's change is finished but not yet measured or shown to anyone. A handler may have it
- * revised, and add evidence for the person who will decide.
+ * revised, and add evidence for the person who will decide. Setting `held` says why it must not be
+ * offered for merging: the person is told, and the branch stays for them to look at.
  */
-export const ChangeHook = defineHook<{ bot: Bot; session: Session; evidence: { label: string; value: string }[] }>('bot.change');
+export const ChangeHook = defineHook<{ bot: Bot; session: Session; evidence: { label: string; value: string }[]; held?: string }>('bot.change');
 
 export const BotsService = defineService<Bots>('bots');

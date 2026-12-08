@@ -246,20 +246,21 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     delegating.add(bot.id);
     try {
       let added: { label: string; value: string }[];
+      let held: string | undefined;
       try {
-        ({ evidence: added } = await hooks.filter(ChangeHook, { bot, session: finished, evidence: [] }));
+        ({ evidence: added, held } = await hooks.filter(ChangeHook, { bot, session: finished, evidence: [] }));
       } catch (error) {
         // Whatever was meant to look at it failed. The change still goes to a person, who is told.
         added = [{ label: 'Not checked', value: error instanceof Error ? error.message : String(error) }];
       }
-      await present(bot, sessions.get(finished.id), work, added);
+      await present(bot, sessions.get(finished.id), work, added, held);
     } finally {
       settling.delete(finished.id);
       delegating.delete(bot.id);
     }
   }
 
-  async function present(bot: Bot, child: Session, work: { expectation: string; checkId?: string; note?: string }, noted: { label: string; value: string }[]) {
+  async function present(bot: Bot, child: Session, work: { expectation: string; checkId?: string; note?: string }, noted: { label: string; value: string }[], held?: string) {
     const diff = repos.diff(child.workdir, child.baseSha);
     if (!diff.trim()) {
       remember(bot.id, [`"${child.title}" ended with no change`]);
@@ -290,6 +291,20 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
       evidence.push({ label: 'Measured', value: work.note ? `not measured: ${work.note}` : 'no measure set for this Bot' });
     }
     if (measured?.verdict === 'not-held') remember(bot.id, [`"${child.title}" did not improve the measure`]);
+    if (held) {
+      // The codebase said no, so there is nothing to approve: the person reads why, and the branch
+      // stays on its session for them to look at or take over.
+      remember(bot.id, [`"${child.title}" was held back: ${held}`]);
+      inbox.add({
+        kind: 'read',
+        title: `Held back: ${child.title}`,
+        detail: `${held}\n\nIt is not offered for merging. Its branch ${child.branch} stays on the session if you want to finish it yourself.`,
+        botId: bot.id,
+        sessionId: child.id,
+        evidence,
+      });
+      return;
+    }
     inbox.add({
       kind: 'approve',
       title: `Review: ${child.title}`,

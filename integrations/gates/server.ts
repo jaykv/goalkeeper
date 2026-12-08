@@ -1,0 +1,154 @@
+import { randomUUID } from 'node:crypto';
+import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
+import { ChangeHook } from '../bots/api.ts';
+import { ReposService } from '../repos/api.ts';
+import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
+import { SessionsService } from '../sessions/api.ts';
+import { StoreService, type Store } from '../store/api.ts';
+import { GatesService, LAYERS, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';
+import { suggest } from './suggest.ts';
+
+/** Rounds of "here is what failed, fix it" before a change is held back. Cheap: no model judges. */
+export const REVISIONS = 2;
+const TAIL = 4000;
+
+export type Runner = (command: string, workdir: string) => Promise<{ exitCode: number; output: string }>;
+
+/** Runs a command in the sandbox, because the copy it runs in holds code an agent wrote. */
+export const sandboxed =
+  (hidden?: Hidden): Runner =>
+  async (command, workdir) => {
+    const sandbox = await privateSandbox({ workingDirectory: workdir, env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', CI: '1' } }, hidden);
+    await sandbox._start();
+    try {
+      const run = await sandbox.executeCommand!('sh', ['-c', command], { timeout: 15 * 60_000 });
+      return { exitCode: run.success ? 0 : (run.exitCode ?? 1), output: `${run.stdout ?? ''}${run.stderr ?? ''}` };
+    } finally {
+      await sandbox.destroy?.();
+    }
+  };
+
+/** What the agent is sent when its change fails: the failures, and the one thing it may not do. */
+export const feedback = (failed: GateResult[], gates: Gate[]) =>
+  [
+    `Your change fails ${failed.length === 1 ? 'one of the codebase’s own gates' : `${failed.length} of the codebase’s own gates`}. These are commands, not opinions: fix the code until they pass.`,
+    'Do not edit, skip, weaken or delete a gate, a test or a lint rule to get them green; if one is wrong, leave it and say why in your reply.',
+    ...failed.map(r => `## ${r.name}: \`${gates.find(g => g.id === r.gateId)?.command}\` (exit ${r.exitCode})\n\`\`\`\n${r.output.slice(-TAIL)}\n\`\`\``),
+  ].join('\n\n');
+
+/** One line for the person: which passed, which did not. */
+export const summary = (results: GateResult[], revisions: number) => {
+  const failed = results.filter(r => !r.passed);
+  const after = revisions ? `, after ${revisions} ${revisions === 1 ? 'revision' : 'revisions'}` : '';
+  return failed.length
+    ? `failed ${failed.map(r => r.name).join(', ')}; passed ${results.length - failed.length} of ${results.length}${after}`
+    : `passed all ${results.length} (${results.map(r => r.name).join(', ')})${after}`;
+};
+
+export function createGates(store: Store, runner: Runner): Gates & { runOne: (gate: Gate, workdir: string) => Promise<GateResult> } {
+  const gates = store.collection<Gate>('gates');
+  const runs = store.collection<GateRun>('gate-runs');
+  const runOne = async (gate: Gate, workdir: string): Promise<GateResult> => {
+    const started = Date.now();
+    try {
+      const { exitCode, output } = await runner(gate.command, workdir);
+      return { gateId: gate.id, name: gate.name, passed: exitCode === 0, exitCode, output: output.slice(-TAIL), ms: Date.now() - started };
+    } catch (error) {
+      return { gateId: gate.id, name: gate.name, passed: false, exitCode: -1, output: error instanceof Error ? error.message : String(error), ms: Date.now() - started };
+    }
+  };
+  const list = (repoId?: string) => gates.all().filter(g => !repoId || g.repoId === repoId).sort((a, b) => a.createdAt - b.createdAt);
+  return {
+    list,
+    runOne,
+    // One at a time: gates often share caches and ports, and the first failure is the most useful.
+    async run(repoId, workdir) {
+      const results: GateResult[] = [];
+      for (const gate of list(repoId)) results.push(await runOne(gate, workdir));
+      return results;
+    },
+    runs: () => runs.all().sort((a, b) => b.createdAt - a.createdAt),
+  };
+}
+
+const setup: ServerSetup = ctx => {
+  const store = ctx.use(StoreService);
+  const repos = ctx.use(ReposService);
+  const sessions = ctx.use(SessionsService);
+  const run = sandboxed(hiddenFrom(ctx.privatePaths));
+  const service = createGates(store, run);
+  const gates = store.collection<Gate>('gates');
+  const runs = store.collection<GateRun>('gate-runs');
+  ctx.provide(GatesService, service);
+
+  // Every agent working in a repository with gates is told them up front, so it can run them
+  // itself while it works: the fastest loop is the one that never leaves the agent's copy.
+  sessions.addContext(session => {
+    const own = service.list(session.repoId);
+    if (!own.length) return '';
+    return [
+      'This codebase checks itself. Before you finish, run its gates in your copy and make them pass; a change that fails them is not offered to anyone for merging:',
+      ...own.map(g => `- ${g.name}: \`${g.command}\``),
+      'Prefer making the right thing checkable (a type, a lint rule, a test) over a rule an agent has to remember.',
+    ].join('\n');
+  }, 'Gates');
+
+  // Runs first: a command is cheaper and surer than a reviewer, so a reviewer only sees code that passes.
+  ctx.before(
+    ChangeHook,
+    async change => {
+      const own = service.list(change.session.repoId);
+      if (!own.length) return { ...change, evidence: [...change.evidence, { label: 'Gates', value: 'none set for this repository' }] };
+      let results = await service.run(change.session.repoId, change.session.workdir);
+      let revisions = 0;
+      while (results.some(r => !r.passed) && revisions < REVISIONS) {
+        sessions.send(change.session.id, feedback(results.filter(r => !r.passed), own));
+        await sessions.settled(change.session.id);
+        revisions++;
+        results = await service.run(change.session.repoId, change.session.workdir);
+      }
+      const passed = results.every(r => r.passed);
+      runs.put({ id: randomUUID(), sessionId: change.session.id, repoId: change.session.repoId, botId: change.bot.id, revisions, results, passed, createdAt: Date.now() });
+      const evidence = [...change.evidence, { label: 'Gates', value: summary(results, revisions) }];
+      if (passed) return { ...change, evidence };
+      const failed = results.filter(r => !r.passed);
+      return { ...change, evidence, held: `It still fails the codebase’s own gates after ${revisions} ${revisions === 1 ? 'try' : 'tries'} to fix it: ${failed.map(r => r.name).join(', ')}.` };
+    },
+    { priority: -20, limitMs: 3 * 60 * 60_000 },
+  );
+
+  ctx.route('GET', '/gates', ({ query }) => ({ gates: service.list(query.repoId || undefined), layers: LAYERS }));
+  ctx.route('GET', '/gates/runs', ({ query }) => service.runs().filter(r => !query.repoId || r.repoId === query.repoId).slice(0, 50));
+  ctx.route('GET', '/gates/suggest/:repoId', ({ params }) => {
+    const repo = repos.get(params.repoId!);
+    const have = new Set(service.list(repo.id).map(g => g.command));
+    return suggest(repo.path).filter(s => !have.has(s.command));
+  });
+  ctx.route('POST', '/gates', ({ body }) => {
+    const repoId = requireString(body, 'repoId');
+    repos.get(repoId);
+    const layer = (Object.keys(LAYERS) as Layer[]).find(l => l === body.layer) ?? 'tests';
+    const command = requireString(body, 'command').trim();
+    if (service.list(repoId).some(g => g.command === command)) throw new HttpError(409, 'That command is already a gate here');
+    return gates.put({ id: randomUUID(), repoId, name: String(body.name ?? '').trim() || command, layer, command, createdAt: Date.now() });
+  });
+  ctx.route('DELETE', '/gates/:id', ({ params }) => {
+    if (!gates.get(params.id!)) throw new HttpError(404, 'No such gate');
+    gates.delete(params.id!);
+  });
+  // Tries one on the repository as it is now, in a fresh copy, so a person knows it passes
+  // before every change has to.
+  ctx.route('POST', '/gates/:id/try', async ({ params }) => {
+    const gate = gates.get(params.id!);
+    if (!gate) throw new HttpError(404, 'No such gate');
+    const copy = repos.createCopy(gate.repoId, randomUUID());
+    try {
+      await repos.prepare(gate.repoId, copy.workdir);
+      return await service.runOne(gate, copy.workdir);
+    } finally {
+      repos.removeCopy(copy.workdir);
+    }
+  });
+};
+
+export default setup;

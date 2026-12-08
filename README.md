@@ -464,10 +464,13 @@ Every layer of the app, including each tool call an agent makes, can be hooked f
 3. It delegates at most three tasks, each to its own session, stating what each should improve.
 4. goalkeeper runs your measure three times before and after. It is "held" only if every run after
    beats every run before. The agent that built the change has no say in this.
-5. With **Second opinion** on, a reviewer reads each change's diff first, and the builder revises once
+5. Its repository's **gates** run on the change: commands you pick (types, lint, import rules, tests,
+   evals) that exit 0 to pass. What fails goes back to the agent with the output, up to twice; what
+   still fails is held back as a report, with nothing to approve. Agents are told the gates up front.
+6. With **Second opinion** on, a reviewer reads each change's diff first, and the builder revises once
    if it would not merge. Its view is shown to you as advice; it can neither merge nor drop a change.
-6. **Needs you** gets one card per change, per choice, and a report.
-7. It remembers what was approved, turned down, answered, or failed to help.
+7. **Needs you** gets one card per change, per choice, and a report.
+8. It remembers what was approved, turned down, answered, or failed to help.
 
 ## What keeps agents in bounds
 
@@ -533,6 +536,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `themes` | Colours, type, spacing and where things sit |
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
+| `gates` | A repository's own checks (types, lint, import rules, tests, evals), found in its files or written by you, that every Bot change must pass before it is offered to you |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
@@ -579,6 +583,10 @@ reading them, a Slack action, and an agent drafting a workflow that is checked a
 A decide step is tested with the scripted agent answering, including a first answer that does not fit,
 and a branch acting on it. Not yet tried: describing a workflow to a real model, or a decide step
 answered by a real model.
+
+Gates are tested with the scripted agent: a failing change sent back with the output and fixed, one
+held back after two tries, and gates found in package.json and go.mod. Not yet tried: a real model
+fixing a real lint failure, or gates on a hand-started session.
 
 Forks are tested with the scripted agent asking, a person answering with another option, and the
 answer arriving as the next message. Not yet tried: whether a real model asks at the right moments,

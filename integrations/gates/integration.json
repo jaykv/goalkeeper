@@ -1,0 +1,7 @@
+{
+  "id": "gates",
+  "name": "Gates",
+  "description": "Your codebase's own checks (types, lint, import rules, tests, evals) that every Bot change must pass before it is offered to you. A command decides, not a model.",
+  "category": "Safety and governance",
+  "requires": ["store", "repos", "sessions", "bots"]
+}
