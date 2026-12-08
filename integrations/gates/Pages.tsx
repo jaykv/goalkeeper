@@ -1,10 +1,11 @@
 import { ago, AskFirst, Button, Card, Empty, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
-import { useApi, useSend } from '@goalkeeper/sdk/web';
+import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import type { Repo } from '../repos/api.ts';
 import { useCurrentRepo } from '../repos/current.ts';
 import type { Gate, GateResult, GateRun, Layer, Suggestion } from './api.ts';
+import type { Seen, Touched } from './learn.ts';
 
 const SHORT: Record<Layer, string> = { static: 'Static analysis', tests: 'Tests', formal: 'Formal', runtime: 'Runtime', evals: 'Evals' };
 
@@ -35,6 +36,10 @@ export function GatesSettings() {
   const add = useSend<{ name: string; layer: Layer; command: string }>(g => ['/gates', 'POST', { ...g, repoId }]);
   const remove = useSend<string>(id => [`/gates/${id}`, 'DELETE']);
   const tryIt = useSend<string, GateResult>(id => [`/gates/${id}/try`, 'POST']);
+  const learned = useApi<{ sessions: number; commands: Seen[]; touched: Touched[] }>(`/gates/learn/${repoId}`, { enabled: !!repoId, interval: false });
+  const principles = useSlots().rail.some(r => r.id === 'principles');
+  const protect = useSend<string>(file => ['/principles', 'POST', { kind: 'protect', pattern: file, text: 'It decides what passes. A change to it is a person’s call, not an agent’s.' }]);
+  const [guarded, setGuarded] = useState<string[]>([]);
   const gates = found.data?.gates ?? [];
   const layers = found.data?.layers;
   if (!repos.length) return <Empty>Add a repository first. Gates are the checks its code already has.</Empty>;
@@ -95,6 +100,38 @@ export function GatesSettings() {
               </Button>
             </div>
           ))}
+        </Card>
+      )}
+      {learned.data && (learned.data.commands.length > 0 || learned.data.touched.length > 0) && (
+        <Card className="space-y-2">
+          <p className="text-sm font-medium">Seen in agents’ work</p>
+          <p className="text-xs text-muted-foreground">Read from what agents did in the last {learned.data.sessions} sessions here, without a model. Guardrails worth adding come from watching where they go wrong.</p>
+          {learned.data.commands.map(c => (
+            <div key={c.command} className="flex items-center justify-between gap-3" data-testid="gate-learned">
+              <p className="min-w-0 text-sm">
+                Agents ran <code className="text-xs">{c.command}</code> themselves in {c.sessions} sessions. Make it a gate, so every change is held to it?
+              </p>
+              <Button size="sm" onClick={() => add.mutate({ name: c.name, layer: c.layer, command: c.command }, { onSuccess: () => void learned.refetch() })}>
+                Gate on it
+              </Button>
+            </div>
+          ))}
+          {learned.data.touched.map(t => (
+            <div key={t.file} className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-sm">
+                Agents changed <code className="text-xs">{t.file}</code> in {t.sessions} {t.sessions === 1 ? 'session' : 'sessions'}. It decides what passes.
+              </p>
+              {principles &&
+                (guarded.includes(t.file) ? (
+                  <span className="shrink-0 text-xs text-muted-foreground">Protected</span>
+                ) : (
+                  <AskFirst size="sm" ask={`Hold back any change to ${t.file} from merging until a person changes it?`} yes="Protect it" onYes={() => protect.mutate(t.file, { onSuccess: () => setGuarded(g => [...g, t.file]) })}>
+                    Protect it
+                  </AskFirst>
+                ))}
+            </div>
+          ))}
+          <Problem error={protect.error} />
         </Card>
       )}
       <Card className="space-y-2">

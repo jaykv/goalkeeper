@@ -47,3 +47,24 @@ describe('alerts wake Bots', () => {
     await p.kernel.stop();
   });
 });
+
+describe('handing a plan to a Bot', () => {
+  it('wakes the Bot with what a person worked out in a session', async () => {
+    const prompts: string[] = [];
+    const p = await product(({ session, emit, prompt }) => {
+      if (session.mode === 'lead') {
+        prompts.push(prompt);
+        return void emit({ type: 'text', text: plan });
+      }
+      emit({ type: 'text', text: 'Plan: add retries to the webhook, then a test for timeouts.' });
+    });
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const bot = await p.call('POST', '/bots', { name: 'Builder', repoId, runner: 'scripted', goal: 'g', measure: 'm' });
+    const talk = await p.call<Session>('POST', '/sessions', { prompt: 'How should we fix webhooks?', repoId, runner: 'scripted' });
+    await until(async () => (await p.call<Session>('GET', `/sessions/${talk.id}`)).status !== 'working');
+    await p.call('POST', `/bots/${bot.id}/hand-off`, { sessionId: talk.id });
+    await until(async () => prompts.length === 1);
+    expect(prompts[0]).toContain('Plan: add retries to the webhook');
+    await p.kernel.stop();
+  });
+});

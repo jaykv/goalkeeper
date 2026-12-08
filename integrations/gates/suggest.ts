@@ -10,7 +10,8 @@ const SCRIPTS: [RegExp, string, Layer][] = [
   [/^(knip|deadcode|unused|depcheck)$/, 'Dead code', 'static'],
   [/^(depcruise|deps|boundaries|lint:deps|arch)$/, 'Import boundaries', 'static'],
   [/^(test|test:unit|test:integration)$/, 'Tests', 'tests'],
-  [/^(e2e|test:e2e)$/, 'End-to-end tests', 'tests'],
+  [/^(e2e|test:e2e|smoke|test:smoke)$/, 'End-to-end tests', 'runtime'],
+  [/^(fuzz|test:fuzz|test:property)$/, 'Fuzzing', 'runtime'],
   [/^(evals?|test:evals?)$/, 'Evals', 'evals'],
 ];
 
@@ -48,6 +49,10 @@ export function suggest(dir: string): Suggestion[] {
     for (const name of Object.keys(scripts)) {
       const match = SCRIPTS.find(([pattern]) => pattern.test(name));
       if (match) found.push({ name: match[1], layer: match[2], command: `${pm} ${name}`, from: `package.json scripts.${name}` });
+    }
+    const playwright = ['ts', 'js', 'mjs', 'cjs'].some(ext => existsSync(join(dir, `playwright.config.${ext}`)));
+    if (playwright && !found.some(s => s.layer === 'runtime')) {
+      found.push({ name: 'End-to-end tests', layer: 'runtime', command: 'npx playwright test', from: 'playwright.config' });
     }
     if (!found.some(s => s.name === 'Types') && existsSync(join(dir, 'tsconfig.json'))) {
       found.push({ name: 'Types', layer: 'static', command: 'npx tsc --noEmit', from: 'tsconfig.json' });

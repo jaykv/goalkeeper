@@ -34,19 +34,52 @@ Cheapest and surest first. Reach for a lower number before a higher one.
 | 6   | Feedback loop   | CI gates, hermetic builds, sandboxes, fast test loops, evals: what makes 1 to 5 usable by agents   |
 | 7   | Agent judgment  | Rules, skills, prompts, review: only what no layer above can decide, and evaluated                 |
 
+## The same idea, said as five layers
+
+Another way to say it, from a second post on the same theme: a "factory" is really an agent-native
+codebase, and the codebase your agents work in is the thing you are building. Agent slop piles up
+when there are not enough guardrails, so invest in strictly enforced checks first and use prose last:
+
+1. **Codebase conventions**: good API design and architecture; your code is the documentation agents read.
+2. **Static analysis**: lint, types, tests, CI.
+3. **Runtime verification**: smoke tests, Playwright, fuzzing.
+4. **Prose**: skills, AGENTS.md. The last resort, not the first.
+5. **Human review**.
+
+Then work alongside your agents for a few days, read what they did, and add a guardrail wherever
+they went wrong. And keep two lanes: well-defined work (bugs, errors, slow queries, slow tests) goes
+straight to agents that run on their own, while open-ended work (goals, ideas, prototypes,
+trade-offs) happens in a session with a person until the plan is clear, and is then handed off.
+Alerts and bug reports should wake an agent without anyone passing them on.
+
+How goalkeeper does each of these:
+
+| Idea                                   | In goalkeeper                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Checks first, prose last               | Gates on every Bot change; Principles page asks whether a check could hold a rule before you write it         |
+| Runtime verification                   | Gates of the runtime kind: smoke and end-to-end scripts, `playwright.config`, fuzz scripts are suggested      |
+| Read the traces, add guardrails        | Gates › Seen in agents' work: checks agents kept running themselves (gate on it), and lint, type, test or CI config they kept changing (protect it). Read from session steps, no model |
+| Human review last                      | Needs you, after gates pass; a held-back change has nothing to approve                                       |
+| Lane 1: well-defined work runs alone   | Bots on a goal and schedule, workflows on triggers, hillclimb                                                 |
+| Lane 2: think it through with a person | Sessions, Plan first, forks; **Hand to a Bot** in a session's header sends the plan you reached to a Bot      |
+| Alerts prompt an agent                 | **Alerts** (Settings › Alerts): each Bot can have its own address; an alert wakes it, given as data; alerts during a run fold into one. Workflows have webhook triggers too |
+| One coordinator, a fleet of agents     | A Bot's lead session plans and delegates up to three sessions; Keeper drives the interface                    |
+
 ## Rules we hold ourselves to
 
 1. **Before writing a rule for agents, ask whether a check could hold it instead.** A line in
    AGENTS.md that a test could enforce becomes the test.
-2. **A failing check goes back to the agent with its output, not to a person.** A person sees a change
+2. **Guardrails come from evidence.** Read what agents actually did, and add a check where they went
+   wrong, rather than guessing up front.
+3. **A failing check goes back to the agent with its output, not to a person.** A person sees a change
    only after the codebase's own gates pass, or is told plainly that it did not.
-3. **The agent that made a change does not get to say whether it worked.** Measures, gates and
+4. **The agent that made a change does not get to say whether it worked.** Measures, gates and
    verdicts are run by goalkeeper, in a sandbox, on the agent's copy.
-4. **Label judgment where it appears.** Deterministic steps say "no model"; a model's answer says
+5. **Label judgment where it appears.** Deterministic steps say "no model"; a model's answer says
    "judged". People should always know which kind of yes they are looking at.
-5. **Judgment is measured.** A rule, skill, prompt or reviewer earns its place by changing outcomes
+6. **Judgment is measured.** A rule, skill, prompt or reviewer earns its place by changing outcomes
    that a command can count (gates passed, measures held, changes approved), not by sounding right.
-6. **People pick the checks.** goalkeeper finds the makings of gates in a repository, and a person
+7. **People pick the checks.** goalkeeper finds the makings of gates in a repository, and a person
    decides which ones they trust and are fast enough. No model decides what counts as passing.
 
 ## Where goalkeeper stands

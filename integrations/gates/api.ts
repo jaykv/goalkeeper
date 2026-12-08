@@ -6,9 +6,9 @@ import { defineService } from '@goalkeeper/sdk/server';
  */
 export const LAYERS = {
   static: 'Static analysis: types, lint, formatting, import boundaries, dead code',
-  tests: 'Tests: integration, end to end, snapshot, property-based, contract, mutation',
+  tests: 'Tests: integration, snapshot, golden, contract, mutation',
   formal: 'Formal: model checking, proofs, solvers, contracts',
-  runtime: 'Runtime: invariants, simulation, record and replay',
+  runtime: 'Runtime: smoke and end-to-end runs, fuzzing, invariants, simulation',
   evals: 'Evals: does a rule, skill or prompt actually improve results',
 } as const;
 export type Layer = keyof typeof LAYERS;

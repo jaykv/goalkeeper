@@ -3,7 +3,7 @@ import { ChecksService } from '../checks/api.ts';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { ProjectsService } from '../projects/api.ts';
 import { ReposService } from '../repos/api.ts';
-import { SessionsService, TurnHook } from '../sessions/api.ts';
+import { lastReply, SessionsService, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { LEAD_INSTRUCTIONS } from './plan.ts';
 import { BotsService, type NewBot } from './api.ts';
@@ -106,5 +106,15 @@ const setup: ServerSetup = ctx => {
   });
   ctx.route('DELETE', '/bots/:id', ({ params }) => bots.remove(params.id!));
   ctx.route('POST', '/bots/:id/wake', ({ params, body }) => bots.wake(params.id!, String(body.note ?? '').trim() || undefined));
+  // The two lanes meet here: a plan worked out with a person in a session goes to a Bot to carry out.
+  ctx.route('POST', '/bots/:id/hand-off', ({ params, body }) => {
+    const from = sessions.get(requireString(body, 'sessionId'));
+    const plan = lastReply(sessions.events(from.id)).trim();
+    if (!plan) throw new HttpError(409, 'That session has no reply to hand off yet');
+    return bots.wake(
+      params.id!,
+      `A person worked this out with an agent in "${from.title}" and handed it to you. Carry it out: split it into tasks, and ask at any choice it leaves open.\n\n${plan.slice(0, 12_000)}`,
+    );
+  });
 };
 export default setup;

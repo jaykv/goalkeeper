@@ -587,7 +587,9 @@ and a branch acting on it. Not yet tried: describing a workflow to a real model,
 answered by a real model.
 
 Gates are tested with the scripted agent: a failing change sent back with the output and fixed, one
-held back after two tries, and gates found in package.json and go.mod. Not yet tried: a real model
+held back after two tries, gates found in package.json and go.mod, and guardrails learned from
+session steps (checks agents ran themselves, rule files they changed). Alerts waking a Bot, folding
+while it works, and handing a session's plan to a Bot are tested the same way. Not yet tried: a real model
 fixing a real lint failure, or gates on a hand-started session. Evals are tested with a scripted
 agent that follows a rule only when told it, including a rule that is already a principle being
 taken out of the "without" runs. Not yet tried: an eval with a real model.

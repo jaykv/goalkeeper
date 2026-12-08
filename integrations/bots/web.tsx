@@ -9,6 +9,7 @@ const NewBot = lazyPart(() => import('./NewBot.tsx'), 'NewBot');
 const EditBot = lazyPart(() => import('./NewBot.tsx'), 'EditBot');
 const BotPageView = lazyPart(() => import('./BotPages.tsx'), 'BotPageView');
 const BotPage = lazyPart(() => import('./Pages.tsx'), 'BotPage');
+const HandOff = lazyPart(() => import('./HandOff.tsx'), 'HandOff');
 
 function BotList() {
   const found = useApi<BotView[]>('/bots');
@@ -46,4 +47,5 @@ export default defineWebIntegration({
     { path: '/bots/:id/pages/:page', element: <BotPageView /> },
   ],
   panel: [{ id: 'bots', order: 10, Component: BotList }],
+  sessionActions: [{ id: 'hand-off', Component: HandOff }],
 });

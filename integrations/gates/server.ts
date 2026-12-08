@@ -6,6 +6,7 @@ import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService, type Store } from '../store/api.ts';
 import { GatesService, LAYERS, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';
+import { learn } from './learn.ts';
 import { suggest } from './suggest.ts';
 
 /** Rounds of "here is what failed, fix it" before a change is held back. Cheap: no model judges. */
@@ -124,6 +125,17 @@ const setup: ServerSetup = ctx => {
     const repo = repos.get(params.repoId!);
     const have = new Set(service.list(repo.id).map(g => g.command));
     return suggest(repo.path).filter(s => !have.has(s.command));
+  });
+  // What agents did here, read for guardrails: checks they kept running that are not gates yet,
+  // and the files that decide what passes, which they kept changing.
+  ctx.route('GET', '/gates/learn/:repoId', ({ params }) => {
+    const repo = repos.get(params.repoId!);
+    const traces = sessions
+      .list()
+      .filter(s => s.repoId === repo.id && !s.hidden)
+      .slice(-200)
+      .map(s => ({ workdir: s.workdir, events: sessions.events(s.id) }));
+    return { sessions: traces.length, ...learn(traces, service.list(repo.id).map(g => g.command)) };
   });
   ctx.route('POST', '/gates', ({ body }) => {
     const repoId = requireString(body, 'repoId');

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Decision, Session } from '@goalkeeper/sdk';
 import { describe, expect, it } from 'vitest';
 import { summary } from '../integrations/gates/server.ts';
+import { learn, normalize } from '../integrations/gates/learn.ts';
 import { suggest } from '../integrations/gates/suggest.ts';
 import { gitRepo, product, until } from './helpers.ts';
 
@@ -63,6 +64,23 @@ describe('gates', () => {
     expect(suggest(dir).map(s => s.command)).toEqual(['pnpm typecheck', 'pnpm lint', 'pnpm test']);
     writeFileSync(join(dir, 'go.mod'), 'module x');
     expect(suggest(dir).map(s => s.command)).toContain('go test ./...');
+  });
+
+  it('learns guardrails from what agents did: checks they ran themselves, and rule files they changed', () => {
+    expect(normalize('cd web && CI=1 pnpm test:e2e 2>&1 | tail -20')).toBe('pnpm test:e2e');
+    const step = (verb: string, target: string) => ({ type: 'step' as const, verb, target, at: 0 });
+    const trace = (...events: ReturnType<typeof step>[]) => ({ workdir: '/w', events });
+    const found = learn(
+      [
+        trace(step('Ran', 'pnpm test:e2e'), step('Ran', 'pnpm lint'), step('Edited', '/w/eslint.config.js'), step('Ran', 'ls')),
+        trace(step('Ran', 'cd app && pnpm test:e2e | tail'), step('Ran', 'pnpm lint'), step('Ran', 'pnpm vitest run src/a.test.ts')),
+        trace(step('Ran', 'pnpm lint'), step('Edited', '/w/src/app.ts')),
+      ],
+      ['pnpm lint'],
+    );
+    // Already a gate, a one-off test file and a plain command are not suggested.
+    expect(found.commands).toEqual([{ command: 'pnpm test:e2e', name: 'End-to-end', layer: 'runtime', sessions: 2 }]);
+    expect(found.touched).toEqual([{ file: 'eslint.config.js', sessions: 1 }]);
   });
 
   it('says in one line what passed', () => {
