@@ -150,7 +150,7 @@ const setup: ServerSetup = ctx => {
     if (!h) throw new HttpError(404, `No agent "${id}"`);
     return h;
   };
-  ctx.route('GET', '/harnesses/:id/sign-in', ({ params }) => logins.get(known(params.id!).id) ?? null);
+  ctx.route('GET', '/harnesses/:id/sign-in', ({ params }) => ({ run: logins.get(known(params.id!).id) ?? null }));
   ctx.route('POST', '/harnesses/:id/sign-in', ({ params }) => {
     const h = known(params.id!);
     const cli = onPath(h.cli);

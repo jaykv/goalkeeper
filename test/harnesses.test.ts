@@ -106,13 +106,13 @@ describe('your agents in the product', () => {
 
     await p.call('POST', '/harnesses/codex/sign-in');
     const asked = await until(async () => {
-      const run = await p.call<any>('GET', '/harnesses/codex/sign-in');
+      const { run } = await p.call<any>('GET', '/harnesses/codex/sign-in');
       return run?.output.includes('Paste the code') && run;
     });
     expect(asked).toMatchObject({ running: true, url: 'https://auth.example.com/oauth?x=1' });
     expect(asked.output).not.toContain('\x1b');
     await p.call('POST', '/harnesses/codex/sign-in/type', { text: '42' });
-    expect(await until(async () => (await p.call<any>('GET', '/harnesses/codex/sign-in')).running === false)).toBe(true);
+    expect(await until(async () => (await p.call<any>('GET', '/harnesses/codex/sign-in')).run.running === false)).toBe(true);
     expect((await codex()).signIn).toMatchObject({ signedIn: true, as: 'Logged in using ChatGPT' });
     await p.kernel.stop();
   }, 30_000);

@@ -22,12 +22,12 @@ function Copy({ text }: { text: string }) {
 
 /** Starts the agent's own sign-in here and shows what it says: the page to open, and a box for a code if it asks. */
 function SignInHere({ h, onDone }: { h: HarnessState; onDone: () => void }) {
-  const run = useApi<SignInRun | null>(`/harnesses/${h.id}/sign-in`, { interval: 1500 });
+  const run = useApi<{ run: SignInRun | null }>(`/harnesses/${h.id}/sign-in`, { interval: 1500 });
   const start = useSend<void, SignInRun>(() => [`/harnesses/${h.id}/sign-in`, 'POST']);
   const stop = useSend<void>(() => [`/harnesses/${h.id}/sign-in`, 'DELETE']);
   const type = useSend<string, SignInRun>(text => [`/harnesses/${h.id}/sign-in/type`, 'POST', { text }]);
   const [code, setCode] = useState('');
-  const now = run.data;
+  const now = run.data?.run;
   // When its sign-in ends, read the agent again: it may now say who is signed in.
   const running = !!now?.running;
   const [was, setWas] = useState(running);
