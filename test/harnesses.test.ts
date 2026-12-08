@@ -89,4 +89,31 @@ describe('your agents in the product', () => {
     await p.call('POST', '/harnesses/gemini', { on: false });
     expect((await p.call<any[]>('GET', '/runners')).find(r => r.id === 'harness-gemini').unavailable).toMatch(/turned off/);
   }, 30_000);
+
+  it('signs an agent in from the page: shows its link, passes on the code typed, and reads it again', async () => {
+    // A stand-in Codex: signed in once its login has been given a code.
+    const flag = join(bin, 'codex-signed-in');
+    writeFileSync(
+      join(bin, 'codex'),
+      `#!/bin/sh\ncase "$1 $2" in\n"--version "*) echo codex 0.1;;\n"login status") test -f "${flag}" && echo "Logged in using ChatGPT" || exit 1;;\n"login ") printf '\\033[1mOpen https://auth.example.com/oauth?x=1.\\033[0m\\nPaste the code:\\n'; read code; test "$code" = 42 && touch "${flag}";;\nesac\n`,
+    );
+    chmodSync(join(bin, 'codex'), 0o755);
+    const p = await product(() => {});
+    const codex = async () => (await p.call<any[]>('POST', '/harnesses/check')).find(h => h.id === 'codex');
+    expect(await codex()).toMatchObject({ installed: true, canSignIn: true, signIn: { signedIn: false } });
+    expect((await p.call<any[]>('GET', '/harnesses')).find(h => h.id === 'gemini').canSignIn).toBe(false);
+    await expect(p.call('POST', '/harnesses/gemini/sign-in')).rejects.toThrow(/terminal/);
+
+    await p.call('POST', '/harnesses/codex/sign-in');
+    const asked = await until(async () => {
+      const run = await p.call<any>('GET', '/harnesses/codex/sign-in');
+      return run?.output.includes('Paste the code') && run;
+    });
+    expect(asked).toMatchObject({ running: true, url: 'https://auth.example.com/oauth?x=1' });
+    expect(asked.output).not.toContain('\x1b');
+    await p.call('POST', '/harnesses/codex/sign-in/type', { text: '42' });
+    expect(await until(async () => (await p.call<any>('GET', '/harnesses/codex/sign-in')).running === false)).toBe(true);
+    expect((await codex()).signIn).toMatchObject({ signedIn: true, as: 'Logged in using ChatGPT' });
+    await p.kernel.stop();
+  }, 30_000);
 });

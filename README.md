@@ -642,8 +642,9 @@ answered by a real model.
 Gates are tested with the scripted agent: a failing change sent back with the output and fixed, one
 held back after two tries, gates found in package.json and go.mod, and guardrails learned from
 session steps (checks agents ran themselves, rule files they changed). Alerts waking a Bot, folding
-while it works, and handing a session's plan to a Bot are tested the same way. Not yet tried: a real model
-fixing a real lint failure, or gates on a hand-started session. Evals are tested with a scripted
+while it works, and handing a session's plan to a Bot are tested the same way, as are gates on a
+hand-started session's review card and Merge, and on a workflow approval that merges. Not yet tried: a real model
+fixing a real lint failure. Evals are tested with a scripted
 agent that follows a rule only when told it, including a rule that is already a principle being
 taken out of the "without" runs. Not yet tried: an eval with a real model.
 
@@ -653,6 +654,6 @@ and how often, at each of the three settings.
 
 Role presets and Needs you rules are tested with the scripted agent: applying, switching, keeping and removing a preset, and a rule filing away a report but never an approval. Not yet tried: a preset's Bots and workflows with a real model, a workflow with a real model or on a real schedule, any agent working inside the container, a fallback set off by a real provider's rate limit or outage (tested with a scripted agent), a real ntfy server, Web Push delivered by a real browser's push service, a real custom provider, opening a pull
 request or merge request against real GitHub or GitLab (tested with stand-ins for gh and glab), a real glab sign-in, pushing an approved branch to a real remote, real Slack, Linear or Jira, a real telemetry
-collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake, the public share page served from real GitHub Pages (tested in Chromium from a local static server), a real Standard Agents runtime (tested with a stand-in for its thread API; the WebSocket stream itself is not exercised).
+collector, MCP tools listed for a real agent, `knowledge_search` chosen by a real agent, search by meaning against a real embedding model (tested with a stand-in endpoint), command hooks with a real agent, a timed wake, signing in to a real Claude Code or Codex from Your agents (tested with a stand-in CLI that prints a link and asks for a code; the real `claude auth login` was started and its link and code prompt read, but not finished), the public share page served from real GitHub Pages (tested in Chromium from a local static server), a real Standard Agents runtime (tested with a stand-in for its thread API; the WebSocket stream itself is not exercised).
 
 Licensed Apache-2.0. See [NOTICE](NOTICE).

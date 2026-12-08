@@ -1,8 +1,9 @@
-import { AskFirst, Button, Card, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, field, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { HarnessState } from './api.ts';
+import type { SignInRun } from './sign-in.ts';
 
 function Dot({ tone }: { tone: 'good' | 'warn' | 'off' }) {
   const color = tone === 'good' ? 'bg-emerald-500' : tone === 'warn' ? 'bg-amber-500' : 'bg-muted-foreground/40';
@@ -19,6 +20,70 @@ function Copy({ text }: { text: string }) {
   );
 }
 
+/** Starts the agent's own sign-in here and shows what it says: the page to open, and a box for a code if it asks. */
+function SignInHere({ h, onDone }: { h: HarnessState; onDone: () => void }) {
+  const run = useApi<SignInRun | null>(`/harnesses/${h.id}/sign-in`, { interval: 1500 });
+  const start = useSend<void, SignInRun>(() => [`/harnesses/${h.id}/sign-in`, 'POST']);
+  const stop = useSend<void>(() => [`/harnesses/${h.id}/sign-in`, 'DELETE']);
+  const type = useSend<string, SignInRun>(text => [`/harnesses/${h.id}/sign-in/type`, 'POST', { text }]);
+  const [code, setCode] = useState('');
+  const now = run.data;
+  // When its sign-in ends, read the agent again: it may now say who is signed in.
+  const running = !!now?.running;
+  const [was, setWas] = useState(running);
+  useEffect(() => {
+    if (was && !running) onDone();
+    setWas(running);
+  }, [running]);
+  if (!now?.running) {
+    return (
+      <div className="space-y-1">
+        <Button size="sm" disabled={start.isPending} onClick={() => start.mutate()}>
+          Sign in here
+        </Button>
+        {now && now.exitCode !== 0 && <p className="text-xs text-muted-foreground">The last try ended without signing in{now.output.trim() ? `: ${now.output.trim().split('\n').at(-1)}` : '.'}</p>}
+        <Problem error={start.error} />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-md border border-border p-2 text-sm" data-testid="sign-in-here">
+      {now.url ? (
+        <p>
+          <a className="font-medium underline" href={now.url} target="_blank" rel="noreferrer">
+            Open the {h.maker} sign-in page
+          </a>
+          <span className="text-muted-foreground">, finish there, and this card updates on its own.</span>
+        </p>
+      ) : (
+        <p className="text-muted-foreground">Starting {h.label}’s sign-in…</p>
+      )}
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={e => {
+          e.preventDefault();
+          if (code.trim()) type.mutate(code, { onSuccess: () => setCode('') });
+        }}
+      >
+        <input className={`${field} max-w-72`} value={code} onChange={e => setCode(e.target.value)} placeholder="If it asks for a code, paste it here" aria-label="Sign-in code" />
+        <Button size="sm" type="submit" disabled={!code.trim() || type.isPending}>
+          Send
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => stop.mutate()}>
+          Cancel
+        </Button>
+      </form>
+      {now.output.trim() && (
+        <details className="text-xs">
+          <summary className="cursor-pointer text-muted-foreground">What it said</summary>
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-muted p-2">{now.output.trim()}</pre>
+        </details>
+      )}
+      <Problem error={type.error} />
+    </div>
+  );
+}
+
 function signInWords(h: HarnessState): { tone: 'good' | 'warn' | 'off'; text: string } {
   if (!h.installed) return { tone: 'off', text: 'Not installed on this machine' };
   if (h.signIn.signedIn === true) return { tone: 'good', text: h.signIn.as ? `Signed in: ${h.signIn.as}` : 'Signed in' };
@@ -26,7 +91,7 @@ function signInWords(h: HarnessState): { tone: 'good' | 'warn' | 'off'; text: st
   return { tone: 'good', text: 'Installed. It says whether it is signed in the first time it runs' };
 }
 
-function AgentCard({ h }: { h: HarnessState }) {
+function AgentCard({ h, onSignedIn }: { h: HarnessState; onSignedIn: () => void }) {
   const toggle = useSend<boolean, HarnessState>(on => [`/harnesses/${h.id}`, 'POST', { on }]);
   const sign = signInWords(h);
   return (
@@ -62,9 +127,10 @@ function AgentCard({ h }: { h: HarnessState }) {
         <Dot tone={sign.tone} />
         <span>{sign.text}</span>
       </p>
+      {h.canSignIn && h.signIn.signedIn !== true && <SignInHere h={h} onDone={onSignedIn} />}
       {h.installed && h.signIn.signedIn !== true && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>To sign in, run this in a terminal on the machine goalkeeper runs on:</span>
+          <span>{h.canSignIn ? 'Or run this in a terminal on the machine goalkeeper runs on:' : 'To sign in, run this in a terminal on the machine goalkeeper runs on:'}</span>
           <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{h.signInCommand}</code>
           <Copy text={h.signInCommand} />
         </div>
@@ -112,7 +178,7 @@ export function YourAgents() {
       {!agents.data && !agents.error && <p className="text-sm text-muted-foreground">Looking for agents…</p>}
       <Problem error={agents.error ?? check.error} />
       {installed.map(h => (
-        <AgentCard key={h.id} h={h} />
+        <AgentCard key={h.id} h={h} onSignedIn={() => check.mutate(undefined)} />
       ))}
       {agents.data && !installed.length && <p className="text-sm">No coding agent is installed on this machine yet.</p>}
       {missing.length > 0 && (

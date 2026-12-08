@@ -6,6 +6,7 @@ import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { StoreService } from '../store/api.ts';
 import { SessionsService, TurnHook, type AgentRunner } from '../sessions/api.ts';
 import { confined, discoverModels, othersSignIns, runAcp, type AcpModel } from '../runner-acp/api.ts';
+import { signIns } from './sign-in.ts';
 import { HARNESSES, readSignIn, runnerId, type Harness, type HarnessState, type SignIn } from './api.ts';
 
 const FRESH_MS = 60_000;
@@ -110,6 +111,7 @@ const setup: ServerSetup = ctx => {
       version: version || undefined,
       signIn,
       signInCommand: h.signIn,
+      canSignIn: !!found && !!h.login,
       install: h.install,
       note: h.note,
       on: native ? !!runner : isOn(h),
@@ -138,6 +140,32 @@ const setup: ServerSetup = ctx => {
   ctx.route('POST', '/harnesses/check', async () => {
     await Promise.all(HARNESSES.map(learn));
     return Promise.all(HARNESSES.map(h => state(h, true)));
+  });
+
+  // Sign in from the page: the agent's own login, started here, its words shown there.
+  const logins = signIns(id => checked.delete(id));
+  ctx.onDispose(() => logins.stopAll());
+  const known = (id: string) => {
+    const h = HARNESSES.find(x => x.id === id);
+    if (!h) throw new HttpError(404, `No agent "${id}"`);
+    return h;
+  };
+  ctx.route('GET', '/harnesses/:id/sign-in', ({ params }) => logins.get(known(params.id!).id) ?? null);
+  ctx.route('POST', '/harnesses/:id/sign-in', ({ params }) => {
+    const h = known(params.id!);
+    const cli = onPath(h.cli);
+    if (!h.login) throw new HttpError(409, `${h.label} signs in from a terminal: ${h.signIn}`);
+    if (!cli) throw new HttpError(409, `${h.label} is not installed here: \`${h.cli}\` is not on the PATH`);
+    return logins.start(h.id, cli, h.login);
+  });
+  ctx.route('POST', '/harnesses/:id/sign-in/type', ({ params, body }) => {
+    const h = known(params.id!);
+    const text = typeof body?.text === 'string' ? body.text.trim() : '';
+    if (!text || !logins.type(h.id, text)) throw new HttpError(409, 'Its sign-in is not waiting for anything');
+    return logins.get(h.id);
+  });
+  ctx.route('DELETE', '/harnesses/:id/sign-in', ({ params }) => {
+    logins.stop(known(params.id!).id);
   });
 
   ctx.route('POST', '/harnesses/:id', async ({ params, body }) => {

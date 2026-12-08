@@ -16,6 +16,8 @@ export interface Harness {
   status?: { args: string[]; read: 'claude-json' | 'exit-code' };
   /** What a person types in a terminal on this machine to sign in. */
   signIn: string;
+  /** The same sign-in, as arguments goalkeeper can start for them from the page. Left out: terminal only. */
+  login?: string[];
   install: string;
   /** Anything a person should know before turning it on. */
   note?: string;
@@ -30,6 +32,7 @@ export const HARNESSES: Harness[] = [
     runs: { native: 'claude-code' },
     status: { args: ['auth', 'status', '--json'], read: 'claude-json' },
     signIn: 'claude auth login',
+    login: ['auth', 'login'],
     install: 'https://code.claude.com/docs/en/setup',
   },
   {
@@ -40,6 +43,7 @@ export const HARNESSES: Harness[] = [
     runs: { acp: { command: 'npx', args: ['-y', '@agentclientprotocol/codex-acp@1.1.9'] } },
     status: { args: ['login', 'status'], read: 'exit-code' },
     signIn: 'codex login',
+    login: ['login'],
     install: 'https://developers.openai.com/codex/cli',
     note: 'Runs through codex-acp, which npx fetches the first time.',
   },
@@ -164,6 +168,8 @@ export interface HarnessState {
   version?: string;
   signIn: SignIn;
   signInCommand: string;
+  /** goalkeeper can start its sign-in from the page. */
+  canSignIn: boolean;
   install: string;
   note?: string;
   /** ACP agents only: a person turned it on. Native ones are on while their integration is. */
