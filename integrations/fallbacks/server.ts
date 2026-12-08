@@ -16,7 +16,7 @@ const label = (s: Step) => s.model ?? s.runner;
 
 /** How many of a chain's conditions a session meets, or -1 if it misses one. */
 function fit(chain: Chain, session: Session): number {
-  const have: Record<keyof Chain['when'], string | undefined> = { runner: session.runner, model: session.model, bot: session.botId, project: session.projectId, mode: session.mode };
+  const have: Record<keyof Chain['when'], string | undefined> = { runner: session.runner, model: session.model, bot: session.botId, project: session.projectId, mode: session.mode, purpose: session.purpose };
   let n = 0;
   for (const [field, wanted] of Object.entries(chain.when) as [keyof Chain['when'], string | undefined][]) {
     if (!wanted) continue;
@@ -133,8 +133,8 @@ const setup: ServerSetup = ctx => {
       return { runner: runner.id, ...(model && { model }) };
     });
     const on = (Array.isArray(body.on) ? body.on : DEFAULT_CHAIN.on).filter((k: string) => KINDS.some(kind => kind.id === k));
-    const when = id === 'default' ? {} : Object.fromEntries(['runner', 'model', 'bot', 'project', 'mode'].flatMap(k => (typeof body.when?.[k] === 'string' && body.when[k] ? [[k, body.when[k]]] : [])));
-    if (id !== 'default' && !Object.keys(when).length) throw new HttpError(400, 'Say which turns it covers: an agent, model, bot, project or mode');
+    const when = id === 'default' ? {} : Object.fromEntries(['runner', 'model', 'bot', 'project', 'mode', 'purpose'].flatMap(k => (typeof body.when?.[k] === 'string' && body.when[k] ? [[k, body.when[k]]] : [])));
+    if (id !== 'default' && !Object.keys(when).length) throw new HttpError(400, 'Say which turns it covers: an agent, model, bot, project, mode or job');
     const number = (value: unknown, fallback: number, max: number) => Math.max(0, Math.min(max, Math.round(Number(value ?? fallback)) || 0));
     return {
       id,

@@ -25,7 +25,7 @@ export interface Chain {
   id: string;
   name: string;
   /** Which turns it covers. Each field set must match; the chain matching the most fields wins. */
-  when: { runner?: string; model?: string; bot?: string; project?: string; mode?: string };
+  when: { runner?: string; model?: string; bot?: string; project?: string; mode?: string; purpose?: string };
   /** Tried in order after the session's own choice. */
   then: Step[];
   /** Failures that move on to the next step. */

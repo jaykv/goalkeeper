@@ -1,0 +1,8 @@
+{
+  "id": "purposes",
+  "name": "Who does what",
+  "description": "Choose the agent and model for each job: writing code, planning, second opinions, Keeper, summaries and quick decisions. A Bot or workflow step that names its own still wins.",
+  "category": "Agents and models",
+  "requires": ["sessions", "store"],
+  "portable": [{ "collection": "purposes", "label": "Who does what" }]
+}

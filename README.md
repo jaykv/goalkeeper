@@ -156,8 +156,8 @@ Settings → Fallbacks. When a try fails, its message is read as rate limited or
 out, a server or network error, a refused key or bill, a conversation too long for the model, a
 content filter, or something else. A passing failure is tried again on the same model, after the
 wait the provider asked for (`Retry-After`) or 2, 4, 8… seconds, at most 30. Then the turn moves
-along a chain: ordered agents and models, chosen for turns by a given agent, model, Bot, project or
-mode, the chain matching the most of those winning. A model that just failed rests (a minute when
+along a chain: ordered agents and models, chosen for turns by a given agent, model, Bot, project,
+mode or job, the chain matching the most of those winning. A model that just failed rests (a minute when
 busy, 30 seconds when down or slow, ten minutes when its key is refused), and new turns start on
 the next one meanwhile. A chain can also give up on a try that says nothing for so many seconds.
 
@@ -167,7 +167,21 @@ on. The chat shows each retry and fallback, Provenance records `model.failed` an
 the settings page shows how each model has been doing since the server started. Over the API:
 `GET /api/fallbacks`, `POST /api/fallbacks/:id` (`default` for the catch-all), `DELETE`, and
 `GET /api/fallbacks/for/:session` for the order a session would go in. A mod can decide instead with
-the `model.attempt` hook. Claude Code is offered as one agent: it runs on its own default model.
+the `model.attempt` hook.
+
+### Who does what
+
+Settings → Who does what. One row per job: Writing code, Planning, Second opinion, Keeper, Reading
+and summing up, Quick decisions; each takes an agent and model. Unset, a row says its default in
+plain words: writing code goes to the first agent that can run; planning goes with it; a second
+opinion goes to a different agent from the one that wrote the change, or the same agent on its
+strongest model; the rest take the writing agent's fastest model. Checks and scores show "No model".
+A session's job comes from what started it, or its mode. A person, Bot or workflow step that names
+an agent still wins; every session's header says its model, its job and who chose it. Claude Code
+offers Opus, Sonnet and Haiku (the CLI's aliases) as well as its own default. Over the API:
+`GET /api/purposes`, `POST /api/purposes/:job` with `runner` and `model` (an empty `runner` clears it).
+Tested with the scripted agent; not yet with Claude Code choosing between real models. Design and
+what comes next (harness sign-in, Codex): [docs/harnesses-and-models.md](docs/harnesses-and-models.md).
 
 ## Projects
 

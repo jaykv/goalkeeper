@@ -1,7 +1,7 @@
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { HttpError } from '@goalkeeper/sdk/server';
 import { InboxService } from '../needs-you/api.ts';
-import { lastReply, SessionsService, TurnHook } from '../sessions/api.ts';
+import { carried, lastReply, SessionsService, TurnHook } from '../sessions/api.ts';
 
 const INSTRUCTIONS = `Plan the work; change nothing. Read the code first. Reply with the plan only: what will change and in which files, how it will be verified, what could go wrong, and any question a person must answer. Keep it short enough to read in two minutes.`;
 
@@ -36,8 +36,8 @@ const setup: ServerSetup = ctx => {
       shown: `Build the approved plan: ${planned.title}`,
       title: planned.title,
       repoId: planned.repoId,
-      runner: planned.runner,
-      model: planned.model,
+      purpose: 'code',
+      ...carried(planned),
       parentId: planned.id,
     });
   });

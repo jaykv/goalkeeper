@@ -36,6 +36,10 @@ export interface Session {
   notice?: string;
   /** For runners that offer a choice of model. */
   model?: string;
+  /** The job it was started for, such as "review" or "keeper", which decides its default agent and model. */
+  purpose?: string;
+  /** Who chose its agent and model, in plain words: "You", "Bot", "Workflow step", "Who does what". */
+  chosenBy?: string;
   botId?: string;
   parentId?: string;
   /** Part of the app itself rather than your work: left out of lists. */

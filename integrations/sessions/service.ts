@@ -313,6 +313,8 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         projectId: input.projectId,
         runner: runner.id,
         model: input.model ?? offered[0]?.id,
+        purpose: input.purpose,
+        chosenBy: input.chosenBy ?? (input.runner || input.model ? (input.botId ? 'Bot' : input.person ? 'You' : 'What started it') : 'Default'),
         mode,
         status: 'waiting',
         activity: '',

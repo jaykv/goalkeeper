@@ -4,6 +4,7 @@ import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { JOBS } from '../purposes/api.ts';
 import type { Chain, Fallback, FailureKind, Health, Step } from './api.ts';
 
 interface State {
@@ -107,6 +108,12 @@ function Editor({ state, chain, bots, projects, onDone }: { state: State; chain:
             <select className={field} value={draft.when.mode ?? ''} onChange={when('mode')}>
               <option value="">Any mode</option>
               {state.modes.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </Labeled>
+          <Labeled label="Job">
+            <select className={field} value={draft.when.purpose ?? ''} onChange={when('purpose')}>
+              <option value="">Any job</option>
+              {JOBS.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}
             </select>
           </Labeled>
         </div>

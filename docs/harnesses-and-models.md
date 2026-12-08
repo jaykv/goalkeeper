@@ -213,7 +213,8 @@ panel groups by job, so "Keeper used 3% of your plan this week" is readable at a
 
 ## Plan, smallest slice first
 
-**Phase 1: Who does what, with the agents we have.** This alone answers "different models for
+**Phase 1: Who does what, with the agents we have.** Built 2026-12-08 (`integrations/purposes`),
+except per-job picks on a Bot, which come with phase 2. This alone answers "different models for
 different purposes".
 
 - `integrations/purposes`: the table, `pick()`, Settings page, the session chip.

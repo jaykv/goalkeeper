@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { SessionsService, type AgentRunner, type RunRequest, type ToolServer } from '../sessions/api.ts';
+import { SessionsService, type AgentRunner, type RunRequest, type RunnerModel, type ToolServer } from '../sessions/api.ts';
 import { readInside } from '../repos/files.ts';
 import { createParser } from './parse.ts';
 import { serveToolHooks } from './tool-hooks.ts';
@@ -33,7 +33,10 @@ export function claudeArgs(
   network: RunRequest['network'] = { allowedHosts: [], localServer: false },
   private_: string[] = [],
   hooks?: object,
+  /** One of MODELS; 'default' or nothing leaves it to GOALKEEPER_CLAUDE_MODEL or the CLI. */
+  model?: string,
 ): string[] {
+  const chosen = model && model !== 'default' ? model : process.env.GOALKEEPER_CLAUDE_MODEL;
   const tools = readOnly ? 'Bash,Read,Glob,Grep' : 'Bash,Read,Edit,Write,Glob,Grep';
   const allowed = [tools, ...Object.keys(servers).map(name => `mcp__${name}`)].join(',');
   return [
@@ -50,7 +53,7 @@ export function claudeArgs(
     // be able to add hooks or loosen the sandbox on its next turn.
     '--setting-sources', '',
     '--strict-mcp-config',
-    ...(process.env.GOALKEEPER_CLAUDE_MODEL ? ['--model', process.env.GOALKEEPER_CLAUDE_MODEL] : []),
+    ...(chosen ? ['--model', chosen] : []),
     ...(instructions ? ['--append-system-prompt', instructions] : []),
     ...(resumeId ? ['--resume', resumeId] : []),
   ];
@@ -77,6 +80,14 @@ const mcpServers = (tools: Record<string, ToolServer>) =>
 
 const LINGER_MS = 5000;
 
+/** The CLI's own aliases, which follow its newest model of each kind. */
+export const MODELS: RunnerModel[] = [
+  { id: 'default', label: 'Claude Code default' },
+  { id: 'opus', label: 'Opus (strongest)', tier: 'strongest' },
+  { id: 'sonnet', label: 'Sonnet (balanced)', tier: 'balanced' },
+  { id: 'haiku', label: 'Haiku (fastest)', tier: 'fast' },
+];
+
 let installed: boolean | undefined;
 const hasCli = () => {
   if (installed === undefined) {
@@ -94,6 +105,7 @@ const runner = (private_: string[], exchange: string): AgentRunner => ({
   id: 'claude-code',
   label: 'Claude Code',
   unavailable: () => (hasCli() ? undefined : 'the `claude` CLI is not installed'),
+  models: () => MODELS,
   run: ({ session, prompt, instructions, readOnly, env, tools, network, signal, emit, toolHooks }) =>
     new Promise((resolve, reject) => {
       // Each session stands alone: no memory carried in from, or written to, your own Claude Code.
@@ -102,7 +114,7 @@ const runner = (private_: string[], exchange: string): AgentRunner => ({
       delete childEnv.CLAUDECODE;
       delete childEnv.CLAUDE_CODE_ENTRYPOINT;
       const mods = toolHooks && serveToolHooks(join(exchange, session.id), toolHooks);
-      const child = spawn('claude', claudeArgs(readOnly, [instructions, repoGuide(session.workdir)].filter(Boolean).join('\n\n'), session.resumeId, mcpServers(tools), network, private_, mods?.settings), {
+      const child = spawn('claude', claudeArgs(readOnly, [instructions, repoGuide(session.workdir)].filter(Boolean).join('\n\n'), session.resumeId, mcpServers(tools), network, private_, mods?.settings, session.model), {
         cwd: session.workdir,
         env: childEnv,
         signal,

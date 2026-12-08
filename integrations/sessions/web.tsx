@@ -28,13 +28,14 @@ function Home() {
   const [model, setModel] = useState('');
   const navigate = useNavigate();
   const ready = (runners.data ?? []).filter(r => !r.unavailable);
-  const models = ready.find(r => r.id === (runner || ready[0]?.id))?.models ?? [];
+  // No agent picked: the job's own choice (Settings › Who does what), or the first that can run.
+  const models = ready.find(r => r.id === runner)?.models ?? [];
   const chosen = models.find(m => m.id === model)?.id;
   const repo = repos.data?.find(r => r.id === current)?.id ?? repos.data?.[0]?.id ?? '';
   const create = useSend<{ prompt: string; mode: string }, Session>(({ prompt, mode }) => [
     '/sessions',
     'POST',
-    { prompt, mode, repoId: repo, projectId: project?.id, runner: runner || ready[0]?.id, model: chosen },
+    { prompt, mode, repoId: repo, projectId: project?.id, runner: runner || undefined, model: runner ? chosen : undefined },
   ]);
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-4">
@@ -64,6 +65,7 @@ function Home() {
             ))}
           </select>
           <select className="bg-transparent outline-none" value={runner} onChange={e => setRunner(e.target.value)} aria-label="Agent">
+            <option value="">Default agent</option>
             {ready.map(r => (
               <option key={r.id} value={r.id}>
                 {r.label}

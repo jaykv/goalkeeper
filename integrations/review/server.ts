@@ -20,7 +20,6 @@ const setup: ServerSetup = ctx => {
     return sessions.create({
       prompt: `Review the change on ${target.branch} against ${target.baseSha}.\n\n\`\`\`diff\n${diff.slice(0, 80_000)}\n\`\`\``,
       repoId: target.repoId,
-      runner: target.runner,
       mode: 'review',
       title: `Review: ${target.title}`,
       parentId: target.id,

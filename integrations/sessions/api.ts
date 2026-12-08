@@ -66,8 +66,15 @@ export interface AgentRunner {
   /** Why it cannot run right now, or undefined when it can. */
   unavailable(): string | undefined;
   /** Models a session may choose from, the default first. */
-  models?(): { id: string; label: string }[];
+  models?(): RunnerModel[];
   run(request: RunRequest): Promise<{ resumeId?: string; usage?: Usage }>;
+}
+
+export interface RunnerModel {
+  id: string;
+  label: string;
+  /** Where it sits among this runner's models, so a job can ask for "the fastest" without naming one. */
+  tier?: 'fast' | 'balanced' | 'strongest';
 }
 
 export interface SessionMode {
@@ -85,6 +92,10 @@ export interface NewSession {
   projectId?: string;
   runner?: string;
   model?: string;
+  /** The job it is for ("code", "plan", "review", "keeper", "summaries", "quick"); left out, its mode decides. */
+  purpose?: string;
+  /** Who chose `runner` and `model`, in plain words. Left out: worked out from who started it. */
+  chosenBy?: string;
   mode?: string;
   title?: string;
   /** A person typed this prompt, rather than another agent or a trigger. */
@@ -212,6 +223,13 @@ export function progressLabel(tool: string, input: unknown, workdir = ''): strin
   const shown = verb === 'Writing' || verb === 'Editing' || verb === 'Reading' ? strip(target).split('/').pop()! : strip(target).split('\n')[0]!;
   return `${verb} ${shown}`.slice(0, 120);
 }
+
+/**
+ * The agent and model to carry over from an earlier session, such as a plan to its build: only what
+ * someone chose. A choice the Who does what table made is left for the table to make again.
+ */
+export const carried = (s: Session): { runner?: string; model?: string } =>
+  s.chosenBy && s.chosenBy !== 'Who does what' && s.chosenBy !== 'Default' ? { runner: s.runner, model: s.model } : {};
 
 /** The conversation so far, for a runner that keeps none of its own. */
 export const transcript = (history: SessionEvent[]) =>
