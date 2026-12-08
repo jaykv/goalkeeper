@@ -38,6 +38,7 @@ export default defineConfig({
     briefing: screen('/knowledge', 'integrations/knowledge/Pages.tsx', 'tap "What agents read"', 'see "Knowledge"', 'see "tokens"'),
     'knowledge-search': screen('/knowledge', 'integrations/knowledge/Pages.tsx', 'tap "Try a search"', 'see "Searching by words"'),
     gates: screen('/settings/gates', 'integrations/gates/Pages.tsx', 'see "Score is a number"', 'tap "Try it now"', 'see "Passes in"'),
+    evals: screen('/principles', 'integrations/evals/Pages.tsx', 'tap "Does it help?"', 'see "Real tasks from this repository"'),
     secrets: screen('/settings/secrets', 'integrations/secrets/Pages.tsx', 'see "Save"'),
     integrations: screen('/settings/integrations', 'integrations/integrations-manager/Pages.tsx', 'see "Slack notices"'),
     editor: screen('/', 'integrations/session-editor/web.tsx', 'tap "Add a health check"', 'tap "Editor"', 'see "Save"'),

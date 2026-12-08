@@ -61,7 +61,7 @@ Cheapest and surest first. Reach for a lower number before a higher one.
 | 4 Formal methods  | A gate can run any checker (TLC, Lean, Z3) as a command                                                                           | No templates or hints yet                                                                 |
 | 5 Runtime         | Measures sampled three times before and after ("held" only if every run beats every run); Protect and Forbid rules enforced at merge and tool call; watchdog; provenance; OpenTelemetry traces | No record and replay of a session; no canary step                                         |
 | 6 Feedback loop   | Each session in its own clone, sandboxed; failures sent back with output (gates, workflow checks); hillclimb keeps only measured gains; deterministic workflow steps marked "no model" | Gate results over time per repository on Overview                                         |
-| 7 Agent judgment  | Principles, taste, Bot briefs, Second opinion, `decide` steps (marked "judged"); trust earned through supervised runs               | No eval of whether a principle, brief or reviewer improves outcomes                       |
+| 7 Agent judgment  | Principles, taste, Bot briefs, Second opinion, `decide` steps (marked "judged"); trust earned through supervised runs. **Evals** (Settings › Evals, or "Does it help?" on a principle): real tasks run with and without a rule, scored by a command | Evals for taste lines, Bot briefs and the reviewer; reading outcomes already recorded without new runs |
 
 ### In goalkeeper's own repository
 
@@ -75,9 +75,9 @@ Cheapest and surest first. Reach for a lower number before a higher one.
 
 ## Next, in order
 
-1. **Evals for judgment.** For a principle, taste line, Bot brief or reviewer: does a change made with it
-   pass gates and hold measures more often than without it? Start from what is already recorded
-   (gate runs, check verdicts, approvals) before running anything new.
+1. **More evals for judgment.** Evals exist for any rule, skill or prompt (with and without, scored
+   by a command). Next: taste lines, Bot briefs and the Second opinion reviewer, and reading what
+   is already recorded (gate runs, check verdicts, approvals) before running anything new.
 2. **Gates everywhere.** Hand-started sessions and workflow changes run the same gates before Merge
    is offered.
 3. **Gate health on Overview.** Pass rate and time per gate, so a slow or flaky gate is visible

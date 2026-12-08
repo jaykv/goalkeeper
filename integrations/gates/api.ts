@@ -61,6 +61,8 @@ export interface Gates {
   /** Runs a repository's gates in a copy of its code. */
   run(repoId: string, workdir: string): Promise<GateResult[]>;
   runs(): GateRun[];
+  /** Runs any command the same way a gate runs: in the sandbox, in that copy. */
+  command(name: string, command: string, workdir: string): Promise<GateResult>;
 }
 
 export const GatesService = defineService<Gates>('gates');

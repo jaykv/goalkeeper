@@ -1,0 +1,8 @@
+{
+  "id": "evals",
+  "name": "Evals",
+  "description": "Find out whether a rule, skill or prompt actually helps: the same tasks run with and without it, scored by a command rather than a model. Each run costs agent sessions.",
+  "extra": true,
+  "category": "Goals and loops",
+  "requires": ["store", "repos", "sessions", "gates"]
+}

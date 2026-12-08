@@ -1,5 +1,5 @@
 import { AskFirst, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
-import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
+import { useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Landmark, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -34,6 +34,8 @@ export function Principles() {
   const lock = useSend<Principle>(p => [`/principles/${p.id}/lock`, 'POST', { locked: !p.locked }]);
   const remove = useSend<string>(id => [`/principles/${id}`, 'DELETE']);
   const rule = kind === 'forbid' || kind === 'protect';
+  // A principle is judgment an agent is told; with evals on, it can be put to the test.
+  const evals = useSlots().settings.some(s => s.id === 'evals');
   return (
     <Page title="Principles">
       <div className="mx-auto max-w-2xl space-y-3">
@@ -54,7 +56,12 @@ export function Principles() {
                 {meta(p)}
               </p>
             </div>
-            <div className="flex shrink-0 gap-1">
+            <div className="flex shrink-0 items-center gap-1">
+              {evals && p.kind === 'principle' && (
+                <Link className="rounded-md px-2 py-1 text-sm hover:bg-muted" to={`/settings/evals?subject=${encodeURIComponent(p.text)}`} title="Run real tasks with and without it, scored by a command" data-testid="principle-eval">
+                  Does it help?
+                </Link>
+              )}
               {(p.kind === 'principle' || p.kind === 'goal') && (
                 <Button size="sm" variant="ghost" onClick={() => lock.mutate(p)} title={p.locked ? 'Let people’s taste lean away from it' : 'Hold it for everyone'} data-testid="principle-lock">
                   {/* The button names what it does; the line beside it says how things stand. */}

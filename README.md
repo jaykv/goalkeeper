@@ -537,6 +537,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `gates` | A repository's own checks (types, lint, import rules, tests, evals), found in its files or written by you, that every Bot change must pass before it is offered to you |
+| `evals` | Whether a rule, skill or prompt helps: the same real tasks run with and without it, scored by a command or the repository's gates, never by a model. Off by default (each run costs agent sessions) |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
@@ -586,7 +587,9 @@ answered by a real model.
 
 Gates are tested with the scripted agent: a failing change sent back with the output and fixed, one
 held back after two tries, and gates found in package.json and go.mod. Not yet tried: a real model
-fixing a real lint failure, or gates on a hand-started session.
+fixing a real lint failure, or gates on a hand-started session. Evals are tested with a scripted
+agent that follows a rule only when told it, including a rule that is already a principle being
+taken out of the "without" runs. Not yet tried: an eval with a real model.
 
 Forks are tested with the scripted agent asking, a person answering with another option, and the
 answer arriving as the next message. Not yet tried: whether a real model asks at the right moments,

@@ -68,6 +68,7 @@ export function createGates(store: Store, runner: Runner): Gates & { runOne: (ga
       return results;
     },
     runs: () => runs.all().sort((a, b) => b.createdAt - a.createdAt),
+    command: (name, command, workdir) => runOne({ id: name, repoId: '', name, layer: 'tests', command, createdAt: 0 }, workdir),
   };
 }
 
