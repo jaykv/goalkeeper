@@ -1,6 +1,6 @@
 import { field, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
-import type { Choice, Job, Pick } from './api.ts';
+import type { Choice, Job, Lately, Pick } from './api.ts';
 
 interface Runner {
   id: string;
@@ -13,6 +13,7 @@ interface Row extends Job {
   chosen: Choice | null;
   now: Pick;
   byDefaultNow: Pick;
+  lately: Lately | null;
 }
 
 interface Answer {
@@ -22,11 +23,11 @@ interface Answer {
 }
 
 /** "Claude Code · Haiku (fastest)", or the plain default when nothing is picked. */
-export function said(p: Pick, runners: Runner[]): string {
+export function said(p: Pick, runners: Runner[], short = false): string {
   const runner = runners.find(r => r.id === p.runner);
   if (!runner) {
     const first = runners.find(r => !r.unavailable);
-    return first ? `${first.label}, the first that can run` : 'No agent can run yet';
+    return first ? (short ? first.label : `${first.label}, the first that can run`) : 'No agent can run yet';
   }
   const model = runner.models.find(m => m.id === p.model);
   return model ? `${runner.label} · ${model.label}` : runner.label;
@@ -54,7 +55,7 @@ function JobRow({ job, runners }: { job: Row; runners: Runner[] }) {
           disabled={save.isPending}
           onChange={e => save.mutate(e.target.value)}
         >
-          <option value="">Default: {said(job.byDefaultNow, runners)}</option>
+          <option value="">Default ({said(job.byDefaultNow, runners, true)})</option>
           {runners.map(r =>
             r.models.length ? (
               <optgroup key={r.id} label={r.unavailable ? `${r.label} (not ready)` : r.label}>
@@ -75,6 +76,14 @@ function JobRow({ job, runners }: { job: Row; runners: Runner[] }) {
             : `Default: ${job.byDefault.toLowerCase()}`}</p>
         <Problem error={save.error} />
       </div>
+      <p className="text-xs text-muted-foreground sm:col-span-2" data-testid="job-lately">
+        {job.lately
+          ? `This week: ${job.lately.sessions} ${job.lately.sessions === 1 ? 'session' : 'sessions'}${job.lately.costUsd ? `, $${job.lately.costUsd.toFixed(2)}` : ''}, on ${job.lately.on
+              .slice(0, 3)
+              .map(o => (job.lately!.on.length > 1 ? `${o.label} (${o.sessions})` : o.label))
+              .join(', ')}`
+          : 'Not used this week.'}
+      </p>
     </li>
   );
 }

@@ -2,7 +2,7 @@ import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { BotsService } from '../bots/api.ts';
 import { StoreService } from '../store/api.ts';
 import { SessionHook, SessionsService } from '../sessions/api.ts';
-import { JOBS, NO_MODEL, jobOf, pick, type Choice, type JobId, type RunnerInfo } from './api.ts';
+import { JOBS, NO_MODEL, jobOf, pick, type Choice, type JobId, type Lately, type RunnerInfo } from './api.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
@@ -31,11 +31,30 @@ const setup: ServerSetup = ctx => {
     return { ...input, purpose, runner: chosen.runner, model: chosen.model, chosenBy: 'Who does what' };
   });
 
+  // What each job actually ran on this past week, and what it cost: what a person decides from.
+  const lately = () => {
+    const since = Date.now() - 7 * 86_400_000;
+    const out: Partial<Record<JobId, Lately>> = {};
+    for (const s of sessions.list()) {
+      if (s.createdAt < since) continue;
+      const job = (out[jobOf(s.purpose, s.mode)] ??= { sessions: 0, costUsd: 0, on: [] });
+      job.sessions++;
+      job.costUsd += s.usage?.costUsd ?? 0;
+      const label = [sessions.runners().find(r => r.id === s.runner)?.label ?? s.runner, s.model].filter(Boolean).join(' · ');
+      const row = job.on.find(o => o.label === label);
+      if (row) row.sessions++;
+      else job.on.push({ label, sessions: 1 });
+    }
+    for (const job of Object.values(out)) job!.on.sort((a, b) => b.sessions - a.sessions);
+    return out;
+  };
+
   ctx.route('GET', '/purposes', () => {
     const now = ready();
     const set = choices();
+    const week = lately();
     return {
-      jobs: JOBS.map(job => ({ ...job, chosen: set[job.id] ?? null, now: pick(job.id, set, now), byDefaultNow: pick(job.id, {}, now) })),
+      jobs: JOBS.map(job => ({ ...job, chosen: set[job.id] ?? null, now: pick(job.id, set, now), byDefaultNow: pick(job.id, {}, now), lately: week[job.id] ?? null })),
       noModel: NO_MODEL,
       runners: sessions.runners().map(r => ({ id: r.id, label: r.label, unavailable: r.unavailable() ?? null, models: r.models?.() ?? [] })),
     };

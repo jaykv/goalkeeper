@@ -95,6 +95,9 @@ describe('the table in the product', () => {
 
     const rows = await p.call('GET', '/purposes');
     expect(rows.jobs.find((j: any) => j.id === 'keeper').now).toMatchObject({ runner: 'fast', model: 'small' });
+    // What each job ran on this week, for deciding from.
+    expect(rows.jobs.find((j: any) => j.id === 'review').lately).toMatchObject({ sessions: 2 });
+    expect(rows.jobs.find((j: any) => j.id === 'review').lately.on.map((o: any) => o.label)).toContain('Scripted');
     await expect(p.call('POST', '/purposes/keeper', { runner: 'fast', model: 'huge' })).rejects.toThrow(/no model "huge"/);
     await p.call('POST', '/purposes/code', { runner: '' });
     expect((await p.call('GET', '/purposes')).jobs[0].chosen).toBeNull();

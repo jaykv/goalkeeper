@@ -40,6 +40,14 @@ export const MODE_JOBS: Record<string, JobId> = {
 export const jobOf = (purpose: string | undefined, mode: string | undefined): JobId =>
   JOBS.some(j => j.id === purpose) ? (purpose as JobId) : (MODE_JOBS[mode ?? ''] ?? 'code');
 
+/** What a job ran on this past week. */
+export interface Lately {
+  sessions: number;
+  costUsd: number;
+  /** Agent and model, most used first. */
+  on: { label: string; sessions: number }[];
+}
+
 /** A row someone set. No runner: the default. */
 export interface Choice {
   id: JobId;
