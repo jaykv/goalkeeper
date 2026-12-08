@@ -1,18 +1,28 @@
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService, type AgentRunner, type RunRequest, type RunnerModel, type ToolServer } from '../sessions/api.ts';
 import { readInside } from '../repos/files.ts';
+import { othersSignIns } from '../runner-acp/api.ts';
 import { createParser } from './parse.ts';
 import { serveToolHooks } from './tool-hooks.ts';
+
+const isFile = (path: string) => {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+};
 
 /** Agent shell commands run in Claude Code's OS sandbox, with no way to opt out of it. */
 export const sandboxSettings = (network: RunRequest['network'], private_: string[] = [], hooks?: object) =>
   JSON.stringify({
     ...(hooks ? { hooks } : {}),
     // The server's own records, provider keys and secrets among them.
-    permissions: { deny: private_.map(path => `Read(/${path}/**)`) },
+    permissions: { deny: private_.map(path => (isFile(path) ? `Read(/${path})` : `Read(/${path}/**)`)) },
     sandbox: {
       filesystem: { denyRead: private_ },
       enabled: true,
@@ -144,5 +154,6 @@ const runner = (private_: string[], exchange: string): AgentRunner => ({
     }),
 });
 
-const setup: ServerSetup = ctx => ctx.use(SessionsService).registerRunner(runner(ctx.privatePaths, join(ctx.dataDir, 'tool-hooks')));
+// Other agents' sign-ins too: a command Claude Code runs cannot copy Codex's token.
+const setup: ServerSetup = ctx => ctx.use(SessionsService).registerRunner(runner([...ctx.privatePaths, ...othersSignIns('claude')], join(ctx.dataDir, 'tool-hooks')));
 export default setup;

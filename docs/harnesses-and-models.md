@@ -226,8 +226,9 @@ different purposes".
   test starts a real model.
 
 **Phase 2: Harnesses you can see.** Built 2026-12-08 (`integrations/harnesses`): detection, sign-in
-status and command, turn on, bubblewrap on Linux. Not yet: running the CLI's sign-in from the page,
-Test, ACP resume and model choice, login folders made private. Presets and detection, Sign in in a terminal tab, `account()`,
+status and command, turn on, bubblewrap on Linux, ACP resume and model choice, other agents' sign-in
+files hidden, Bots kept off agents that cannot be sandboxed. Not yet: running the CLI's sign-in from
+the page, Test. Presets and detection, Sign in in a terminal tab, `account()`,
 Test, ACP resume and model choice where the agent offers them, bubblewrap for ACP on Linux, login
 folders made private.
 

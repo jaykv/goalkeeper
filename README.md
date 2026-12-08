@@ -180,7 +180,11 @@ never reads or keeps it. Claude Code runs through its own runner; the rest run o
 turns them on, which makes them choosable in Who does what, on a Bot or a session (runner id
 `harness-<id>`). On Linux an ACP agent runs under bubblewrap with goalkeeper's records hidden, as
 `sandbox-exec` does on macOS. Over the API: `GET /api/harnesses`, `POST /api/harnesses/check`,
-`POST /api/harnesses/:id` with `on`. Tested with a stand-in agent that speaks ACP; none of the real
+`POST /api/harnesses/:id` with `on`. An ACP agent keeps its own conversation from turn to turn where
+it can load or resume a session (otherwise the conversation is replayed in the prompt), and the
+models it offers (asked when it is turned on, without calling one) can be picked like Claude Code's.
+Each agent is kept out of every other agent's sign-in file, and a Bot never runs on an agent that
+cannot be sandboxed on this machine. Tested with a stand-in agent that speaks ACP; none of the real
 CLIs has been run through it yet.
 
 ### Who does what

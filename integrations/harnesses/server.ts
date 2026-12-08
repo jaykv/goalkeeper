@@ -4,8 +4,8 @@ import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { StoreService } from '../store/api.ts';
-import { SessionsService, type AgentRunner } from '../sessions/api.ts';
-import { confined, runAcp } from '../runner-acp/api.ts';
+import { SessionsService, TurnHook, type AgentRunner } from '../sessions/api.ts';
+import { confined, discoverModels, othersSignIns, runAcp, type AcpModel } from '../runner-acp/api.ts';
 import { HARNESSES, readSignIn, runnerId, type Harness, type HarnessState, type SignIn } from './api.ts';
 
 const FRESH_MS = 60_000;
@@ -31,9 +31,18 @@ const run = (command: string, args: string[]) =>
     ),
   );
 
+/** Why a turn may not run on this agent, if it may not: a Bot works while nobody watches, so never on an agent we cannot confine. */
+export function floor(session: { runner: string; botId?: string }, isConfined: boolean): string | undefined {
+  const h = HARNESSES.find(x => 'acp' in x.runs && runnerId(x) === session.runner);
+  if (!h || !session.botId || isConfined) return undefined;
+  return `${h.label} is not sandboxed on this machine, so Bots do not run on it. Install bubblewrap, or choose another agent for this Bot.`;
+}
+
 interface Toggle {
   id: string;
   on: boolean;
+  /** What it offered when last asked, so sessions can choose before it next runs. */
+  models?: AcpModel[];
 }
 
 const setup: ServerSetup = ctx => {
@@ -42,6 +51,17 @@ const setup: ServerSetup = ctx => {
   const isOn = (h: Harness) => toggles.get(h.id)?.on === true;
   const checked = new Map<string, Promise<HarnessState>>();
   const at = new Map<string, number>();
+
+  const remember = (h: Harness, models: AcpModel[]) => {
+    const t = toggles.get(h.id);
+    if (t && JSON.stringify(t.models) !== JSON.stringify(models)) toggles.put({ ...t, models });
+  };
+  /** Asks a turned-on agent which models it offers, without calling any of them. */
+  const learn = async (h: Harness) => {
+    if (!('acp' in h.runs) || !isOn(h) || !onPath(h.runs.acp.command)) return;
+    const models = await discoverModels(h.runs.acp, ctx.privatePaths);
+    if (models) remember(h, models);
+  };
 
   const registered = new Set<string>();
   /** An ACP agent becomes something sessions can run on once a person turns it on. */
@@ -52,12 +72,23 @@ const setup: ServerSetup = ctx => {
       id: runnerId(h),
       label: h.label,
       unavailable: () => (!isOn(h) ? 'turned off in Settings › Your agents' : !onPath(h.cli) || !onPath(acp.command) ? `\`${!onPath(h.cli) ? h.cli : acp.command}\` is not installed` : undefined),
-      run: request => runAcp(acp, request, ctx.privatePaths),
+      models: () => [{ id: 'default', label: `${h.label} default` }, ...(toggles.get(h.id)?.models ?? [])],
+      run: async request => {
+        const { resumeId, models } = await runAcp(acp, request, [...ctx.privatePaths, ...othersSignIns(h.cli)]);
+        if (models) remember(h, models);
+        return { resumeId };
+      },
     };
     sessions.registerRunner(runner);
     registered.add(h.id);
   }
   for (const h of HARNESSES) if (isOn(h)) register(h);
+
+  ctx.before(TurnHook, turn => {
+    const refused = floor(turn.session, confined());
+    if (refused) throw new Error(refused);
+    return turn;
+  });
 
   async function probe(h: Harness): Promise<HarnessState> {
     const native = 'native' in h.runs;
@@ -104,7 +135,10 @@ const setup: ServerSetup = ctx => {
 
   ctx.route('GET', '/harnesses', async () => Promise.all(HARNESSES.map(fresh)));
 
-  ctx.route('POST', '/harnesses/check', async () => Promise.all(HARNESSES.map(h => state(h, true))));
+  ctx.route('POST', '/harnesses/check', async () => {
+    await Promise.all(HARNESSES.map(learn));
+    return Promise.all(HARNESSES.map(h => state(h, true)));
+  });
 
   ctx.route('POST', '/harnesses/:id', async ({ params, body }) => {
     const h = HARNESSES.find(x => x.id === params.id);
@@ -112,8 +146,12 @@ const setup: ServerSetup = ctx => {
     if ('native' in h.runs) throw new HttpError(409, `${h.label} is turned on and off with its integration, in Settings › Integrations`);
     const on = body?.on === true;
     if (on && !onPath(h.cli)) throw new HttpError(409, `${h.label} is not installed here: \`${h.cli}\` is not on the PATH`);
-    toggles.put({ id: h.id, on });
-    if (on) register(h);
+    toggles.put({ ...toggles.get(h.id), id: h.id, on });
+    if (on) {
+      register(h);
+      await learn(h);
+    }
+    checked.delete(h.id);
     return fresh(h);
   });
 };

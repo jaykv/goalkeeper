@@ -4,7 +4,9 @@
  * which is less than we control with the other runners.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 import { transcript, type RunRequest, type ToolServer } from '../sessions/api.ts';
@@ -23,6 +25,27 @@ export function parseAgents(text: string): Record<string, AcpAgent> {
       return [name, { command: agent.command, args: (agent.args ?? []).map(String), env: agent.env }];
     }),
   );
+}
+
+/**
+ * Where coding agents keep their sign-in, by the program that owns it. Each agent is kept out of every
+ * other agent's: a command Gemini runs cannot copy Claude Code's token. Only files that exist count.
+ */
+export const SIGN_IN_FILES: Record<string, string[]> = {
+  claude: ['.claude/.credentials.json'],
+  codex: ['.codex/auth.json'],
+  gemini: ['.gemini/oauth_creds.json'],
+  opencode: ['.local/share/opencode/auth.json'],
+  pi: ['.pi/agent/auth.json'],
+  hermes: ['.hermes/.env'],
+};
+
+/** Every agent's sign-in file on this machine but `own`'s. */
+export function othersSignIns(own: string | undefined, home = homedir()): string[] {
+  return Object.entries(SIGN_IN_FILES)
+    .filter(([cli]) => cli !== own)
+    .flatMap(([, files]) => files.map(f => join(home, f)))
+    .filter(f => existsSync(f));
 }
 
 let found: string | null | undefined;
@@ -48,7 +71,9 @@ export function wrapped(agent: AcpAgent, privatePaths: string[], platform = proc
   if (!privatePaths.length) return [agent.command, agent.args];
   if (platform === 'linux' && bwrap) {
     // Everything as it is, but each private folder replaced by an empty one.
-    return [bwrap, ['--dev-bind', '/', '/', ...privatePaths.filter(p => existsSync(p)).flatMap(p => ['--tmpfs', p]), '--die-with-parent', '--', agent.command, ...agent.args]];
+    // Each private folder replaced by an empty one, each private file by an empty file.
+    const hide = privatePaths.filter(p => existsSync(p)).flatMap(p => (statSync(p).isDirectory() ? ['--tmpfs', p] : ['--ro-bind', '/dev/null', p]));
+    return [bwrap, ['--dev-bind', '/', '/', ...hide, '--die-with-parent', '--', agent.command, ...agent.args]];
   }
   if (platform !== 'darwin') return [agent.command, agent.args];
   const profile = `(version 1)(allow default)(deny file-read* file-write* ${privatePaths.map(p => `(subpath ${JSON.stringify(p)})`).join(' ')})`;
@@ -65,7 +90,40 @@ const mcpServers = (tools: Record<string, ToolServer>, http: boolean) =>
 
 const CHANGES = ['edit', 'delete', 'move'];
 
-export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths: string[] = []): Promise<{}> {
+export interface AcpModel {
+  id: string;
+  label: string;
+}
+
+interface ConfigOption {
+  id: string;
+  name?: string;
+  type?: string;
+  category?: string | null;
+  currentValue?: string;
+  options?: ({ value: string; name: string } | { group: string; name: string; options: { value: string; name: string }[] })[];
+}
+
+/** The models an agent offers, from the session settings it reports (the select whose category is "model"). */
+export function modelsOf(config: ConfigOption[] | null | undefined): { configId?: string; current?: string; models: AcpModel[] } {
+  const option = (config ?? []).find(o => o.category === 'model' && (o.type ?? 'select') === 'select');
+  if (!option) return { models: [] };
+  const flat = (option.options ?? []).flatMap(o => ('group' in o ? o.options : [o]));
+  return { configId: option.id, current: option.currentValue, models: flat.map(o => ({ id: o.value, label: o.name || o.value })) };
+}
+
+interface Capabilities {
+  loadSession?: boolean;
+  mcpCapabilities?: { http?: boolean };
+  sessionCapabilities?: { resume?: object | null } | null;
+}
+
+/**
+ * One turn. Where the agent can resume or load a session it keeps its own conversation (the session's
+ * `resumeId` is the agent's session id); otherwise the conversation so far is replayed in the prompt.
+ * Where it offers models, the session's model is chosen before the prompt; the models it offered come back.
+ */
+export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths: string[] = []): Promise<{ resumeId?: string; models?: AcpModel[] }> {
   const { session, readOnly, emit, signal, toolHooks } = request;
   const [command, args] = wrapped(agent, privatePaths);
   const child = spawn(command, args, { cwd: session.workdir, env: { ...process.env, ...agent.env, ...request.env }, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -78,6 +136,8 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
   gone.catch(() => {});
 
   const calls = new Map<string, { kind: string; title: string; input: unknown }>();
+  let loading = false;
+  let result: { resumeId?: string; models?: AcpModel[] } = {};
   let text = '';
   const flush = () => {
     if (text.trim()) emit({ type: 'text', text });
@@ -101,6 +161,8 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
       return { outcome: chosen ? { outcome: 'selected' as const, optionId: chosen.optionId } : { outcome: 'cancelled' as const } };
     })
     .onNotification('session/update', async ({ params }) => {
+      // A loaded session replays what was said before; it is already in our record.
+      if (loading) return;
       const update = params.update;
       if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
         text += update.content.text;
@@ -125,20 +187,77 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
     await Promise.race([
       gone,
       app.connectWith(stream, async cx => {
-        const { agentCapabilities } = await cx.request<{ agentCapabilities?: { mcpCapabilities?: { http?: boolean } } }>('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} });
-        const { sessionId } = await cx.request<{ sessionId: string }>('session/new', { cwd: session.workdir, mcpServers: mcpServers(request.tools, !!agentCapabilities?.mcpCapabilities?.http) });
-        const earlier = transcript(request.history);
-        // The protocol has no separate place for instructions, so they lead the prompt.
-        const prompt = [request.instructions, earlier && `Earlier in this session:\n${earlier}`, request.prompt].filter(Boolean).join('\n\n---\n\n');
+        const { agentCapabilities: can = {} } = await cx.request<{ agentCapabilities?: Capabilities }>('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} });
+        const servers = mcpServers(request.tools, !!can.mcpCapabilities?.http);
+        let sessionId: string | undefined;
+        let config: ConfigOption[] | null | undefined;
+        if (session.resumeId && (can.sessionCapabilities?.resume || can.loadSession)) {
+          loading = true;
+          try {
+            const params = { sessionId: session.resumeId, cwd: session.workdir, mcpServers: servers };
+            ({ configOptions: config } = await cx.request<{ configOptions?: ConfigOption[] | null }>(can.sessionCapabilities?.resume ? 'session/resume' : 'session/load', params));
+            sessionId = session.resumeId;
+          } catch {
+            // Gone on the agent's side: start again, with the conversation in the prompt.
+          } finally {
+            loading = false;
+          }
+        }
+        const resumed = !!sessionId;
+        if (!sessionId) ({ sessionId, configOptions: config } = await cx.request<{ sessionId: string; configOptions?: ConfigOption[] | null }>('session/new', { cwd: session.workdir, mcpServers: servers }));
+        const offered = modelsOf(config);
+        if (session.model && offered.configId && session.model !== offered.current && offered.models.some(m => m.id === session.model)) {
+          await cx.request('session/set_config_option', { sessionId, configId: offered.configId, value: session.model });
+        }
+        result = { resumeId: sessionId, models: offered.models.length ? offered.models : undefined };
+        const earlier = resumed ? '' : transcript(request.history);
+        // The protocol has no separate place for instructions, so they lead the first prompt.
+        const prompt = resumed ? request.prompt : [request.instructions, earlier && `Earlier in this session:\n${earlier}`, request.prompt].filter(Boolean).join('\n\n---\n\n');
         const { stopReason } = await cx.request<{ stopReason: string }>('session/prompt', { sessionId, prompt: [{ type: 'text', text: prompt }] });
         flush();
         if (stopReason !== 'end_turn') throw new Error(`The agent stopped: ${stopReason}`);
       }),
     ]);
-    return {};
+    return result;
   } finally {
     flush();
     signal.removeEventListener('abort', abort);
     child.kill('SIGTERM');
+  }
+}
+
+/**
+ * Starts the agent only to ask which models it offers: a new session in an empty folder, no prompt,
+ * so no model is called. Undefined when it offers none or does not answer in time.
+ */
+export async function discoverModels(agent: AcpAgent, privatePaths: string[] = [], timeoutMs = 20_000): Promise<AcpModel[] | undefined> {
+  const dir = mkdtempSync(join(tmpdir(), 'gk-acp-models-'));
+  const [command, args] = wrapped(agent, privatePaths);
+  const child = spawn(command, args, { cwd: dir, env: { ...process.env, ...agent.env }, stdio: ['pipe', 'pipe', 'ignore'] });
+  const gone = new Promise<undefined>(resolve => {
+    child.on('error', () => resolve(undefined));
+    child.on('exit', () => resolve(undefined));
+  });
+  const timer = new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), timeoutMs).unref());
+  try {
+    const stream = ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>);
+    const app = client({ name: 'goalkeeper' })
+      .onRequest('session/request_permission', async () => ({ outcome: { outcome: 'cancelled' as const } }))
+      .onNotification('session/update', async () => {});
+    let found: AcpModel[] | undefined;
+    await Promise.race([
+      gone,
+      timer,
+      app.connectWith(stream, async cx => {
+        await cx.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} });
+        const { configOptions } = await cx.request<{ configOptions?: ConfigOption[] | null }>('session/new', { cwd: dir, mcpServers: [] });
+        const { models } = modelsOf(configOptions);
+        found = models.length ? models : undefined;
+      }),
+    ]).catch(() => undefined);
+    return found;
+  } finally {
+    child.kill('SIGTERM');
+    rmSync(dir, { recursive: true, force: true });
   }
 }

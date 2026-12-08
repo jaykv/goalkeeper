@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bwrapPath, parseAgents, runAcp, wrapped } from '../integrations/runner-acp/api.ts';
+import { bwrapPath, discoverModels, parseAgents, runAcp, wrapped } from '../integrations/runner-acp/api.ts';
 import type { RunnerEvent, RunRequest } from '../integrations/sessions/api.ts';
 
 const fixture = resolve(import.meta.dirname, 'fixtures/acp-agent.mjs');
@@ -75,4 +75,31 @@ describe('the ACP runner', () => {
     expect(execFileSync(command, args, { encoding: 'utf8' }).trim()).toBe('');
     expect(readdirSync(secret)).toEqual(['key']);
   });
+
+  it('keeps its own conversation where the agent can load it, and runs on the chosen model', async () => {
+    const state = mkdtempSync(join(tmpdir(), 'gk-acp-state-'));
+    const keeper = { command: process.execPath, args: [resolve(import.meta.dirname, 'fixtures/acp-agent-models.mjs')], env: { ACP_STATE: state } };
+    expect(await discoverModels(keeper)).toEqual([{ id: 'small-1', label: 'Small' }, { id: 'big-1', label: 'Big' }]);
+
+    const first = request({ instructions: 'Be brief.', prompt: 'One' });
+    const one = await runAcp(keeper, first.run);
+    expect(one.resumeId).toMatch(/^s-/);
+    expect(one.models?.map(m => m.id)).toEqual(['small-1', 'big-1']);
+    expect(first.events.findLast(e => e.type === 'text')).toMatchObject({ text: expect.stringMatching(/^turn 1 on small-1/) });
+
+    // The next turn loads the same session: no instructions or history in the prompt, and nothing replayed into the chat.
+    const second = request({ prompt: 'Two', history: [{ type: 'user', text: 'One', at: 0 }, { type: 'text', text: 'long reply '.repeat(50), at: 1 }] });
+    second.run.session = { ...second.run.session, resumeId: one.resumeId, model: 'big-1' } as any;
+    const two = await runAcp(keeper, second.run);
+    expect(two.resumeId).toBe(one.resumeId);
+    const said = second.events.filter(e => e.type === 'text').map(e => (e as any).text);
+    expect(said).toEqual(['turn 2 on big-1, prompt 3 long']);
+
+    // A session the agent no longer has starts again, with the conversation in the prompt.
+    const third = request({ prompt: 'Three', history: [{ type: 'user', text: 'One', at: 0 }] });
+    third.run.session = { ...third.run.session, resumeId: 'gone' } as any;
+    const three = await runAcp(keeper, third.run);
+    expect(three.resumeId).not.toBe('gone');
+    expect(third.events.findLast(e => e.type === 'text')).toMatchObject({ text: expect.stringMatching(/^turn 1 on small-1, prompt \d{2,} long/) });
+  }, 30_000);
 });
