@@ -16,6 +16,7 @@ import { Trends } from './Trends.tsx';
 import { ConnectionMap } from './Map.tsx';
 import { Gates } from './Gates.tsx';
 import { gateRows, gatesNeedLook } from './gateRows.ts';
+import { spendByJob } from './byJob.ts';
 import type { Gate, GateRun } from '../gates/api.ts';
 
 const DAY = 86_400_000;
@@ -346,8 +347,12 @@ function Spend({ sessions }: { sessions: Session[] }) {
   const week = days.slice(-7).reduce((n, d) => n + value(d), 0);
   const before = days.slice(0, 7).reduce((n, d) => n + value(d), 0);
   const top = Math.max(...days.map(value), 1e-9);
+  const jobs = spendByJob(sessions, today - 6 * DAY);
+  const jobValue = (j: (typeof jobs)[number]) => (byCost ? j.costUsd : j.tokens);
+  const jobTop = Math.max(...jobs.map(jobValue), 1e-9);
   return (
-    <Card className="gk-viz flex flex-wrap items-end gap-x-6 gap-y-2">
+    <Card className="gk-viz space-y-3">
+    <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
       <div className="space-y-1">
         <p className="text-xs text-muted-foreground">{byCost ? 'Spent this week' : 'Tokens this week'}</p>
         <p className="text-2xl font-semibold tabular-nums">{show(week)}</p>
@@ -363,6 +368,32 @@ function Spend({ sessions }: { sessions: Session[] }) {
           />
         ))}
       </div>
+    </div>
+      {jobs.some(j => jobValue(j) > 0) && (
+        <div className="space-y-1" data-testid="spend-by-job">
+          <p className="text-xs text-muted-foreground">
+            By job this week ·{' '}
+            <Link className="underline" to="/settings/who-does-what">
+              choose who does each
+            </Link>
+          </p>
+          <table className="w-full text-sm">
+            <tbody>
+              {jobs.map(j => (
+                <tr key={j.id}>
+                  <td className="w-48 whitespace-nowrap py-0.5 pr-3">{j.label}</td>
+                  <td className="py-0.5">
+                    <i className="block h-2 rounded-sm bg-[var(--s1)]" style={{ width: `${Math.max(1, (jobValue(j) / jobTop) * 100)}%`, maxWidth: '100%' }} aria-hidden />
+                  </td>
+                  <td className="w-40 py-0.5 pl-3 text-right text-xs tabular-nums text-muted-foreground">
+                    {show(jobValue(j))} · {j.sessions} {j.sessions === 1 ? 'session' : 'sessions'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
