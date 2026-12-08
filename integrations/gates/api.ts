@@ -65,4 +65,13 @@ export interface Gates {
   command(name: string, command: string, workdir: string): Promise<GateResult>;
 }
 
+/** One line for the person: which passed, which did not. */
+export const summary = (results: GateResult[], revisions: number) => {
+  const failed = results.filter(r => !r.passed);
+  const after = revisions ? `, after ${revisions} ${revisions === 1 ? 'revision' : 'revisions'}` : '';
+  return failed.length
+    ? `failed ${failed.map(r => r.name).join(', ')}; passed ${results.length - failed.length} of ${results.length}${after}`
+    : `passed all ${results.length} (${results.map(r => r.name).join(', ')})${after}`;
+};
+
 export const GatesService = defineService<Gates>('gates');

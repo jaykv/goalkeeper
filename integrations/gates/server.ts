@@ -5,12 +5,13 @@ import { ReposService } from '../repos/api.ts';
 import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService, type Store } from '../store/api.ts';
-import { GatesService, LAYERS, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';
+import { GatesService, LAYERS, summary, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';
 import { learn } from './learn.ts';
 import { suggest } from './suggest.ts';
 
 /** Rounds of "here is what failed, fix it" before a change is held back. Cheap: no model judges. */
 export const REVISIONS = 2;
+export { summary };
 const TAIL = 4000;
 
 export type Runner = (command: string, workdir: string) => Promise<{ exitCode: number; output: string }>;
@@ -36,15 +37,6 @@ export const feedback = (failed: GateResult[], gates: Gate[]) =>
     'Do not edit, skip, weaken or delete a gate, a test or a lint rule to get them green; if one is wrong, leave it and say why in your reply.',
     ...failed.map(r => `## ${r.name}: \`${gates.find(g => g.id === r.gateId)?.command}\` (exit ${r.exitCode})\n\`\`\`\n${r.output.slice(-TAIL)}\n\`\`\``),
   ].join('\n\n');
-
-/** One line for the person: which passed, which did not. */
-export const summary = (results: GateResult[], revisions: number) => {
-  const failed = results.filter(r => !r.passed);
-  const after = revisions ? `, after ${revisions} ${revisions === 1 ? 'revision' : 'revisions'}` : '';
-  return failed.length
-    ? `failed ${failed.map(r => r.name).join(', ')}; passed ${results.length - failed.length} of ${results.length}${after}`
-    : `passed all ${results.length} (${results.map(r => r.name).join(', ')})${after}`;
-};
 
 export function createGates(store: Store, runner: Runner): Gates & { runOne: (gate: Gate, workdir: string) => Promise<GateResult> } {
   const gates = store.collection<Gate>('gates');

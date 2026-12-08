@@ -1,4 +1,5 @@
 import type { ServerSetup } from '@goalkeeper/sdk/server';
+import { GatesService, summary } from '../gates/api.ts';
 import { InboxService } from '../needs-you/api.ts';
 import { MergeHook, ReposService } from '../repos/api.ts';
 import { lastReply, SessionsService } from '../sessions/api.ts';
@@ -49,21 +50,41 @@ const setup: ServerSetup = ctx => {
     return unreviewed([s], decisions, rules(at)).length ? { at } : {};
   });
 
+  // Your own session's change runs through the repository's gates too, so the card says what a
+  // command found before you merge. It is not held back: you started it, so the call is yours.
+  const gates = ctx.optional(GatesService);
+  const checking = new Set<string>();
+  const raise = async (s: (typeof due)[number]) => {
+    const changed = repos.changed(s.workdir, s.baseSha);
+    const own = gates?.list(s.repoId) ?? [];
+    let found: string | undefined;
+    if (own.length) {
+      try {
+        found = summary(await gates!.run(s.repoId, s.workdir), 0);
+      } catch (error) {
+        found = `could not run: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+    inbox.add({
+      kind: 'approve',
+      title: `Review: ${s.title}`,
+      detail: lastReply(sessions.events(s.id)).slice(0, 1200),
+      sessionId: s.id,
+      evidence: [
+        { label: 'Change', value: `${changed.length} ${changed.length === 1 ? 'file' : 'files'} on ${s.branch}` },
+        ...(gates ? [{ label: 'Gates', value: found ?? 'none set for this repository' }] : []),
+        { label: 'Why now', value: `You started it; it has waited ${Math.round((Date.now() - s.updatedAt) / 60_000)} minutes unmerged` },
+      ],
+      action: { type: repos.get(s.repoId).url ? 'push' : 'merge', payload: { repoId: s.repoId, workdir: s.workdir, branch: s.branch } },
+    });
+  };
+  let due: ReturnType<typeof unreviewed> = [];
   const check = () => {
-    const due = unreviewed(sessions.list(), inbox.list(), rules(Date.now()));
+    due = unreviewed(sessions.list(), inbox.list(), rules(Date.now()));
     for (const s of due) {
-      const changed = repos.changed(s.workdir, s.baseSha);
-      inbox.add({
-        kind: 'approve',
-        title: `Review: ${s.title}`,
-        detail: lastReply(sessions.events(s.id)).slice(0, 1200),
-        sessionId: s.id,
-        evidence: [
-          { label: 'Change', value: `${changed.length} ${changed.length === 1 ? 'file' : 'files'} on ${s.branch}` },
-          { label: 'Why now', value: `You started it; it has waited ${Math.round((Date.now() - s.updatedAt) / 60_000)} minutes unmerged` },
-        ],
-        action: { type: repos.get(s.repoId).url ? 'push' : 'merge', payload: { repoId: s.repoId, workdir: s.workdir, branch: s.branch } },
-      });
+      if (checking.has(s.id)) continue;
+      checking.add(s.id);
+      void raise(s).finally(() => checking.delete(s.id));
     }
   };
   const timer = setInterval(check, 60_000);
