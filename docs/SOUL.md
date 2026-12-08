@@ -6,7 +6,7 @@ What goalkeeper is for, and what it will not become. Read this before deciding w
 
 goalkeeper is a workshop where people and agents build software together. You give a Bot a goal,
 not a backlog. Agents do the work, check it against the codebase's own gates, and bring you only the
-decisions that are yours.
+decisions that are yours. Its motto: **if a command can decide it, a command decides it.**
 
 ## What we believe
 
@@ -44,9 +44,17 @@ decisions that are yours.
    its first rounds, and only then runs on its own. The floor (forbidden actions, protected paths)
    holds no matter whose taste says otherwise.
 
+9. **Commands decide what they can.** If a type, a lint rule, a test or a gate can decide something,
+   it decides it, not an agent's judgment and not a person's review. Every change runs through its
+   codebase's own gates before anyone sees it; failures go back to the agent with the output. Agent
+   judgment (rules, prompts, review) is kept for what no check can decide, labelled where it
+   appears, and measured. See [Commands decide what they can](commands-decide.md).
+
 ## What it will not become
 
-- A software factory that turns people into reviewers of output they did not shape.
+- A software factory, a word that now means nothing; we name the techniques instead.
+- A place where a prompt does a job a check could do.
+- A process that turns people into reviewers of output they did not shape.
 - A place where the AI quietly makes the calls that were yours to make.
 - A platform where sharing an agent means writing, publishing and installing a package.
 - Another issue tracker with agents attached.

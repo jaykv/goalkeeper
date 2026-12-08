@@ -11,5 +11,7 @@ Read `README.md` and `docs/integrations.md`.
   Never skip or `allow` a check to get green. `pnpm vet note "<what>"` when vet gets in the way.
 - Tests and the vet harness must never start a real model: `test/helpers.ts` leaves the runners out.
 - To explore the running app by hand, `pnpm exec agent-browser` (`agent-browser skills get core`).
+- Commands decide what they can (`docs/commands-decide.md`): before adding a rule here, ask whether a
+  test could hold it, and write the test. `test/boundaries.test.ts` holds the import rule above.
 - Nothing may let an agent merge, push or answer a decision without a person.
 - Keep "What is missing" and "Tested, and not" in the README true.

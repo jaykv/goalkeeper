@@ -298,7 +298,7 @@ lean away from it). Forbid and protect are always locked.
 
 ### Forks and your taste
 
-The thinking behind this: [Workshop, not factory](docs/workshop-not-factory.md).
+The thinking behind this: [Workshop, not factory](docs/workshop-not-factory.md) and [Commands decide what they can](docs/commands-decide.md).
 
 Agents do not only stop at go/no-go. At a fork in the implementation, a choice where reasonable
 people would go different ways, an agent calls `fork_ask` with two to four options, a trade-off for

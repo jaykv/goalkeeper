@@ -53,7 +53,7 @@ answer as taste in one tap, so the agent stops asking that kind of question.
 
 ## Features, ranked
 
-The top four are shipped on main (`integrations/taste`, locked principles); the rest are next, in
+The top four and number 6 are shipped on main (`integrations/taste`, locked principles); the rest are next, in
 this order.
 
 | Rank | Feature                       | What it gives                                                                                                                                       | Status                                         |
@@ -63,7 +63,7 @@ this order.
 | 3    | Locked vs default standards   | Org marks each principle locked or default; your taste can lean away from a default, never a locked one; overrides are counted                      | Shipped                                        |
 | 4    | Where you changed the outcome | Per fork: did you pick the agent's lean or not; a running share shows where your judgment differs                                                   | Shipped (on the Taste page)                    |
 | 5    | Guided standards setup        | An interview that writes org and codebase standards into shared markdown in the repo                                                                | Next                                           |
-| 6    | Required checks per codebase  | Tests, lint, static analysis and security scans every change must pass before it reaches Needs you                                                  | Next (Checks and protect exist; needs a required gate) |
+| 6    | Required checks per codebase  | Tests, lint, static analysis and security scans every change must pass before it reaches Needs you                                                  | Shipped as Gates; see [Commands decide](commands-decide.md) |
 | 7    | Watch it being tested         | Per agent: live test output, or screenshots of a UI change, with feedback sent straight back                                                        | Next                                           |
 | 8    | Try it yourself               | One click to run the session's branch locally for manual testing                                                                                    | Later                                          |
 | 9    | Agent pool by intent          | Configured agents by job and model sharing the same layers                                                                                          | Later (Bots and runners cover part)            |
