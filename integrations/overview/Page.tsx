@@ -14,6 +14,9 @@ import { Away } from './Away.tsx';
 import { Now } from './Now.tsx';
 import { Trends } from './Trends.tsx';
 import { ConnectionMap } from './Map.tsx';
+import { Gates } from './Gates.tsx';
+import { gateRows, gatesNeedLook } from './gateRows.ts';
+import type { Gate, GateRun } from '../gates/api.ts';
 
 const DAY = 86_400_000;
 const DAYS = 14;
@@ -504,8 +507,10 @@ function Overview() {
   const checksQ = useApi<Check[]>('/checks', { interval: 10000 });
   const workflowsQ = useApi<Workflow[]>('/workflows', { interval: 10000 });
   const runsQ = useApi<Run[]>('/workflows/runs?limit=200', { interval: 5000 });
-  const reposQ = useApi<{ id: string; name: string }[]>('/repos', { interval: 30000 });
+  const reposQ = useApi<{ id: string; name: string; hidden?: boolean }[]>('/repos', { interval: 30000 });
   const projectsQ = useApi<Project[]>('/projects', { interval: 30000 });
+  const gatesQ = useApi<{ gates: Gate[] }>('/gates', { interval: 30000 });
+  const gateRunsQ = useApi<GateRun[]>('/gates/runs', { interval: 30000 });
   const hasGallery = useCommands().some(c => c.id === 'gallery.open');
   const workflows = inProject(workflowsQ.data ?? []);
   const sessions = inProject(sessionsQ.data ?? []);
@@ -569,6 +574,12 @@ function Overview() {
                 </div>
               ),
             },
+            ...(gatesQ.data
+              ? (() => {
+                  const rows = gateRows((reposQ.data ?? []).filter(r => !r.hidden), bots, gatesQ.data.gates, gateRunsQ.data ?? []);
+                  return rows.length ? [{ id: 'gates', label: 'Gates', later: !gatesNeedLook(rows), node: <Gates rows={rows} /> }] : [];
+                })()
+              : []),
             { id: 'trends', label: 'You and your agents', node: <Trends sessions={sessions} decisions={decisions} checks={checks} bots={bots} /> },
             ...(cost > 0 || tokens > 0 ? [{ id: 'spend', later: true, label: 'Spend', node: <Spend sessions={sessions} /> }] : []),
             {

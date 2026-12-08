@@ -24,8 +24,8 @@ function Result({ result }: { result: GateResult }) {
 export function GatesSettings() {
   const repos = useApi<Repo[]>('/repos', { interval: false }).data?.filter(r => !r.hidden) ?? [];
   const current = useCurrentRepo();
-  const [picked, setPicked] = useState('');
-  const repoId = picked || (repos.some(r => r.id === current) ? current : repos[0]?.id) || '';
+  const [picked, setPicked] = useState(() => new URLSearchParams(location.search).get('repo') ?? '');
+  const repoId = (repos.some(r => r.id === picked) && picked) || (repos.some(r => r.id === current) ? current : repos[0]?.id) || '';
   const found = useApi<{ gates: Gate[]; layers: Record<Layer, string> }>(`/gates?repoId=${repoId}`, { enabled: !!repoId });
   const suggestions = useApi<Suggestion[]>(`/gates/suggest/${repoId}`, { enabled: !!repoId, interval: false });
   const runs = useApi<GateRun[]>(`/gates/runs?repoId=${repoId}`, { enabled: !!repoId });
