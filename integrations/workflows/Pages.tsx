@@ -585,7 +585,7 @@ function ModelPicker({ step, set }: { step: Extract<Step, { kind: 'agent' }>; se
   return (
     <>
       <select className={small} aria-label="Agent" value={step.runner ?? ''} onChange={e => set({ runner: e.target.value || undefined, model: undefined })}>
-        <option value="">Workflow's agent</option>
+        <option value="">Workflow's agent, else Who does what</option>
         {list.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
       </select>
       {!!runner?.models?.length && (

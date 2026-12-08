@@ -195,7 +195,7 @@ plain words: writing code goes to the first agent that can run; planning goes wi
 opinion goes to a different agent from the one that wrote the change, or the same agent on its
 strongest model; the rest take the writing agent's fastest model. Checks and scores show "No model".
 A session's job comes from what started it, or its mode. A person, Bot or workflow step that names
-an agent still wins; every session's header says its model, its job and who chose it. Claude Code
+an agent still wins, and a Bot can name its own second opinion ("Second opinion from" on its brief); every session's header says its model, its job and who chose it. Claude Code
 offers Opus, Sonnet and Haiku (the CLI's aliases) as well as its own default. Over the API:
 `GET /api/purposes`, `POST /api/purposes/:job` with `runner` and `model` (an empty `runner` clears it).
 Tested with the scripted agent; not yet with Claude Code choosing between real models. Design and

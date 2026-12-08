@@ -97,12 +97,13 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
     editing
       ? {
           processMode: editing.processMode ?? '',
-          name: editing.name, repoId: editing.repoId, runner: editing.runner, model: editing.model ?? '', goal: editing.goal, measure: editing.measure,
+          name: editing.name, repoId: editing.repoId, runner: editing.runner, model: editing.model ?? '',
+          reviewer: editing.reviewer ? `${editing.reviewer.runner}|${editing.reviewer.model ?? ''}` : '', goal: editing.goal, measure: editing.measure,
           process: editing.process ?? '', metricCommand: editing.metric?.command ?? '', metricDirection: editing.metric?.direction ?? 'up',
           may: editing.may, askFirst: editing.askFirst, never: editing.never ?? '', intervalMinutes: String(editing.intervalMinutes), investigators: String(editing.investigators ?? 0),
         }
       : {
-          processMode: '', name: '', repoId: '', runner: '', model: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
+          processMode: '', name: '', repoId: '', runner: '', model: '', reviewer: '', goal: '', measure: '', process: '', metricCommand: '', metricDirection: 'up',
           may: 'investigate, delegate work', askFirst: 'merging, spending money, changing how the product looks', never: '', intervalMinutes: '0', investigators: '0',
         },
   );
@@ -120,7 +121,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
   const create = useSend<void, Bot>(() => [
     editing ? `/bots/${editing.id}/brief` : '/bots',
     'POST',
-    { ...form, model: form.model || undefined, projectId: project?.id, repoId, runner, intervalMinutes: interval, supervised, sayBack },
+    { ...form, model: form.model || undefined, reviewerRunner: form.reviewer.split('|')[0] || undefined, reviewerModel: form.reviewer.split('|')[1] || undefined, projectId: project?.id, repoId, runner, intervalMinutes: interval, supervised, sayBack },
   ]);
   const again = useSend<string>(id => [`/bots/${id}/say-back`, 'POST']);
   const input = (key: keyof typeof form, label: string, placeholder = '') => (
@@ -256,6 +257,17 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
                   </select>
                 </Labeled>
               )}
+              <Labeled label="Second opinion from">
+                <select className={field} value={form.reviewer} onChange={set('reviewer')}>
+                  <option value="">As set in Who does what</option>
+                  {runners.data?.filter(r => !r.unavailable).flatMap(r => [
+                    <option key={r.id} value={`${r.id}|`}>{r.label}</option>,
+                    ...(r.models ?? []).map(m => (
+                      <option key={`${r.id}|${m.id}`} value={`${r.id}|${m.id}`}>{`${r.label} · ${m.label}`}</option>
+                    )),
+                  ])}
+                </select>
+              </Labeled>
             </div>
           </Step>
           <Step n={4} title="Its limits" why="One job, done well. What it may do alone, what comes to you first, and what it never does. Nothing merges without you either way.">

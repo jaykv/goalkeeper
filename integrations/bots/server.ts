@@ -60,6 +60,10 @@ const setup: ServerSetup = ctx => {
       projectId,
       runner: requireString(body, 'runner'),
       model: typeof body.model === 'string' && body.model.trim() ? body.model.trim() : undefined,
+      reviewer:
+        typeof body.reviewerRunner === 'string' && body.reviewerRunner
+          ? { runner: body.reviewerRunner, model: typeof body.reviewerModel === 'string' && body.reviewerModel ? body.reviewerModel : undefined }
+          : undefined,
       goal: requireString(body, 'goal'),
       process: typeof body.process === 'string' && body.process.trim() ? body.process.trim() : undefined,
       processMode: body.processMode === 'exact' ? 'exact' : undefined,
@@ -100,6 +104,8 @@ const setup: ServerSetup = ctx => {
         projectId,
         runner: runner || bot.runner,
         model: !runner || runner === bot.runner ? bot.model : undefined,
+        // Another setup's agents may not be here: its own Who does what decides.
+        reviewerRunner: undefined,
         metricCommand: bot.metric?.command,
         metricDirection: bot.metric?.direction,
       }),

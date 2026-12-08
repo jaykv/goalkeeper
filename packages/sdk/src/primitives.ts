@@ -74,6 +74,8 @@ export interface Bot {
   runner: string;
   /** The runner's model; unset is the runner's own default. */
   model?: string;
+  /** Who reads its changes for a second opinion; unset, Settings › Who does what decides. */
+  reviewer?: { runner: string; model?: string };
   goal: string;
   /** How the person does the job today, in their words. The goal wins where a shorter way exists. */
   process?: string;

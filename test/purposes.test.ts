@@ -87,6 +87,12 @@ describe('the table in the product', () => {
     const review = sessions.create({ prompt: 'look', repoId, mode: 'review', parentId: table.id });
     expect(review).toMatchObject({ runner: 'scripted', purpose: 'review', chosenBy: 'Who does what' });
 
+    // A Bot that names its own reviewer gets it.
+    const bot = await p.call('POST', '/bots', { name: 'Fixer', repoId, runner: 'scripted', goal: 'Fix bugs', measure: 'Fewer bugs', reviewerRunner: 'fast', reviewerModel: 'small' });
+    const botWork = sessions.create({ prompt: 'fix', repoId, runner: 'scripted', botId: bot.id });
+    await until(async () => sessions.get(botWork.id).status !== 'working');
+    expect(sessions.create({ prompt: 'look', repoId, mode: 'review', parentId: botWork.id })).toMatchObject({ runner: 'fast', model: 'small', chosenBy: 'Bot' });
+
     const rows = await p.call('GET', '/purposes');
     expect(rows.jobs.find((j: any) => j.id === 'keeper').now).toMatchObject({ runner: 'fast', model: 'small' });
     await expect(p.call('POST', '/purposes/keeper', { runner: 'fast', model: 'huge' })).rejects.toThrow(/no model "huge"/);

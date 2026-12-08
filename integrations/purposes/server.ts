@@ -1,4 +1,5 @@
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
+import { BotsService } from '../bots/api.ts';
 import { StoreService } from '../store/api.ts';
 import { SessionHook, SessionsService } from '../sessions/api.ts';
 import { JOBS, NO_MODEL, jobOf, pick, type Choice, type JobId, type RunnerInfo } from './api.ts';
@@ -17,7 +18,12 @@ const setup: ServerSetup = ctx => {
     let writer: string | undefined;
     if (purpose === 'review' && input.parentId) {
       try {
-        writer = sessions.get(input.parentId).runner;
+        const parent = sessions.get(input.parentId);
+        writer = parent.runner;
+        // A Bot that names its own reviewer has it, whatever the table says.
+        const reviewer = parent.botId ? ctx.optional(BotsService)?.list().find(b => b.id === parent.botId)?.reviewer : undefined;
+        const theirs = reviewer && ready().find(r => r.id === reviewer.runner);
+        if (theirs) return { ...input, purpose, runner: theirs.id, model: theirs.models.some(m => m.id === reviewer!.model) ? reviewer!.model : undefined, chosenBy: 'Bot' };
       } catch {}
     }
     const chosen = pick(purpose, choices(), ready(), writer);
