@@ -537,6 +537,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `redact` | Keeps your secrets' values out of chats, the board, memory and decisions |
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `gates` | A repository's own checks (types, lint, import rules, tests, evals), found in its files or written by you, that every Bot change must pass before it is offered to you |
+| `bot-alerts` | Gives a Bot its own address (`/in/alerts`) for monitoring, error trackers and uptime checks: each alert wakes it to find the cause and fix it, alerts during a run fold into one. Off by default |
 | `evals` | Whether a rule, skill or prompt helps: the same real tasks run with and without it, scored by a command or the repository's gates, never by a model. Off by default (each run costs agent sessions) |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |

@@ -1,0 +1,8 @@
+{
+  "id": "bot-alerts",
+  "name": "Alerts wake Bots",
+  "description": "Your monitoring posts a bug, alert or slow page to a Bot's own address, and that Bot wakes to find the cause and fix it. Its change still waits for you.",
+  "extra": true,
+  "category": "Goals and loops",
+  "requires": ["store", "bots"]
+}
