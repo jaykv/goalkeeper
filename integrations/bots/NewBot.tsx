@@ -7,12 +7,34 @@ import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui'
 import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Lightbulb, MessageSquareQuote, ShieldCheck } from 'lucide-react';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { BotView } from './Avatar.tsx';
 import { DesignPanel } from './DesignPanel.tsx';
 import type { BriefDraft } from './design.ts';
 import type { Repo } from '../repos/api.ts';
 import { COVER, cover, goalHint, numberHint, readBack } from './hints.ts';
+
+/** What the repository itself will hold every change to, so nobody writes as a rule what a check already decides. */
+function RepoGates({ repoId }: { repoId: string }) {
+  const found = useApi<{ gates: { name: string }[] }>(`/gates?repoId=${repoId}`, { enabled: !!repoId, interval: false });
+  if (!found.data) return null;
+  const names = found.data.gates.map(g => g.name);
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-muted-foreground" data-testid="bot-gates">
+      <ShieldCheck size={13} className="mt-px shrink-0" />
+      {names.length ? (
+        <span>Every change it makes must also pass this repository’s gates ({names.join(', ')}). What fails goes back to it with the output, not to you.</span>
+      ) : (
+        <span>
+          This repository has no gates yet, so its changes reach you on its own word.{' '}
+          <Link className="underline" to="/settings/gates">
+            Gate on the checks it already has
+          </Link>
+        </span>
+      )}
+    </p>
+  );
+}
 
 const SCHEDULES = [
   { value: '0', label: 'Only when I ask' },
@@ -241,8 +263,9 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
             {input('askFirst', 'It asks you before')}
             {input('never', 'It never does (its anti-jobs, even if asked)', 'sends email to customers, deletes data')}
           </Step>
-          <Step n={5} title="How it checks itself" why="Feedback it can read beats a better prompt. A command you write is run before and after each change.">
+          <Step n={5} title="How it checks itself" why="Feedback it can read beats a better prompt. If a command can decide it, a command decides it: your measure runs before and after each change.">
             {input('metricCommand', 'Measure command that prints a number (optional; only you can set it)', 'bun run vet gate >/dev/null && echo 1 || echo 0')}
+            <RepoGates repoId={repoId} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Labeled label="Better is">
                 <select className={field} value={form.metricDirection} onChange={set('metricDirection')}>

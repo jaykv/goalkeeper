@@ -2,6 +2,7 @@ import { AskFirst, Button, Card, Empty, field, Labeled, Page, Problem } from '@g
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Landmark, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { Principle } from './rules.ts';
 
 const LABELS = {
@@ -39,6 +40,10 @@ export function Principles() {
         <p className="text-sm text-muted-foreground">
           {projectId ? 'Added here, it applies to this project, on top of the organization’s.' : 'Added here, it applies to everything every agent does.'} Agents cannot change these.
           {' '}A locked principle holds for everyone. The rest are defaults: each person may lean away from them in their own taste.
+        </p>
+        <p className="text-sm text-muted-foreground" data-testid="principles-commands-decide">
+          If a command can decide it, a command decides it. Before telling agents something, ask whether a type, a lint rule or a test could hold it instead, and make it one of the
+          repository’s <Link className="underline" to="/settings/gates">gates</Link>: a check holds every time, costs nothing to read, and no agent can talk its way past it.
         </p>
         {found.data && list.length === 0 && <Empty>Nothing yet. Start with what you would tell a new colleague.</Empty>}
         {list.map(p => (

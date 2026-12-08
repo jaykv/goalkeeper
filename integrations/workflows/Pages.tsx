@@ -948,7 +948,7 @@ export function Builder() {
           projectId={form.projectId}
           onDraft={takeDraft}
         />
-        <p className="text-sm text-muted-foreground">Steps run in order. Agent steps build one change together; it reaches your repository only through an approval step or a review card in Needs you. Steps marked “no model” run the same way every time.</p>
+        <p className="text-sm text-muted-foreground">Steps run in order. Agent steps build one change together; it reaches your repository only through an approval step or a review card in Needs you. Steps marked “no model” run the same way every time: if a command can decide it, use one of those, and keep agents for what no command can.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Labeled label="Name"><input className={field} value={form.name} onChange={e => set({ name: e.target.value })} data-testid="workflow-name" /></Labeled>
           <Labeled label="Project">
