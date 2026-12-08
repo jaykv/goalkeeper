@@ -84,6 +84,47 @@ function SignInHere({ h, onDone }: { h: HarnessState; onDone: () => void }) {
   );
 }
 
+interface Tried {
+  ok: boolean;
+  reply: string;
+  ms: number;
+  costUsd?: number;
+}
+
+/** One short real turn on this agent, on the person's own plan: does it answer? */
+function TestIt({ h }: { h: HarnessState }) {
+  const [model, setModel] = useState('');
+  const test = useSend<void, Tried>(() => [`/harnesses/${h.id}/test`, 'POST', { model }]);
+  return (
+    <div className="space-y-1 text-xs" data-testid="agent-test">
+      <div className="flex flex-wrap items-center gap-2">
+        {h.models.length > 1 && (
+          <select className={`${field} max-w-56`} value={model} onChange={e => setModel(e.target.value)} aria-label={`Model to test ${h.label} on`}>
+            {h.models.map(m => (
+              <option key={m.id} value={m.id === 'default' ? '' : m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        )}
+        <Button size="sm" variant="ghost" disabled={test.isPending} onClick={() => test.mutate()}>
+          {test.isPending ? 'Asking…' : 'Test it'}
+        </Button>
+        {!test.data && !test.isPending && <span className="text-muted-foreground">Sends one short message, on your plan, and shows the answer.</span>}
+      </div>
+      {test.data && (
+        <p className="flex items-baseline gap-2">
+          <Dot tone={test.data.ok ? 'good' : 'warn'} />
+          <span>
+            {test.data.ok ? 'Answered' : 'Did not answer'} in {(test.data.ms / 1000).toFixed(1)}s{test.data.costUsd ? `, $${test.data.costUsd.toFixed(4)}` : ''}: <q>{test.data.reply}</q>
+          </span>
+        </p>
+      )}
+      <Problem error={test.error} />
+    </div>
+  );
+}
+
 function signInWords(h: HarnessState): { tone: 'good' | 'warn' | 'off'; text: string } {
   if (!h.installed) return { tone: 'off', text: 'Not installed on this machine' };
   if (h.signIn.signedIn === true) return { tone: 'good', text: h.signIn.as ? `Signed in: ${h.signIn.as}` : 'Signed in' };
@@ -143,6 +184,7 @@ function AgentCard({ h, onSignedIn }: { h: HarnessState; onSignedIn: () => void 
           , then press Check again.
         </p>
       )}
+      {h.on && h.installed && <TestIt h={h} />}
       {h.installed && (
         <p className="text-xs text-muted-foreground">
           {h.sandboxed ? 'Kept away from goalkeeper’s records and keys.' : 'Not sandboxed on this machine: it can read what your user account can read.'}

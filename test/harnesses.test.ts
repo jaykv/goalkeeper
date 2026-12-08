@@ -86,8 +86,15 @@ describe('your agents in the product', () => {
     });
     expect(events.some(e => e.type === 'text' && e.text.includes('I was told'))).toBe(true);
 
+    // Test it: one short turn, hidden from the session list, its answer shown.
+    const tried = await p.call<any>('POST', '/harnesses/gemini/test', {});
+    expect(tried).toMatchObject({ ok: true });
+    expect(tried.reply).toContain('I was told');
+    expect((await p.call<Session>('GET', `/sessions/${tried.sessionId}`)).hidden).toBe(true);
+
     await p.call('POST', '/harnesses/gemini', { on: false });
     expect((await p.call<any[]>('GET', '/runners')).find(r => r.id === 'harness-gemini').unavailable).toMatch(/turned off/);
+    await expect(p.call('POST', '/harnesses/gemini/test', {})).rejects.toThrow(/cannot run/);
   }, 30_000);
 
   it('signs an agent in from the page: shows its link, passes on the code typed, and reads it again', async () => {

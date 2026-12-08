@@ -3,8 +3,9 @@ import { accessSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
+import { ReposService } from '../repos/api.ts';
 import { StoreService } from '../store/api.ts';
-import { SessionsService, TurnHook, type AgentRunner } from '../sessions/api.ts';
+import { lastReply, SessionsService, TurnHook, type AgentRunner } from '../sessions/api.ts';
 import { confined, discoverModels, othersSignIns, runAcp, type AcpModel } from '../runner-acp/api.ts';
 import { signIns } from './sign-in.ts';
 import { HARNESSES, readSignIn, runnerId, type Harness, type HarnessState, type SignIn } from './api.ts';
@@ -48,6 +49,7 @@ interface Toggle {
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
+  const repos = ctx.use(ReposService);
   const toggles = ctx.use(StoreService).collection<Toggle>('harnesses');
   const isOn = (h: Harness) => toggles.get(h.id)?.on === true;
   const checked = new Map<string, Promise<HarnessState>>();
@@ -140,6 +142,26 @@ const setup: ServerSetup = ctx => {
   ctx.route('POST', '/harnesses/check', async () => {
     await Promise.all(HARNESSES.map(learn));
     return Promise.all(HARNESSES.map(h => state(h, true)));
+  });
+
+  // One small real turn, so a person knows the agent answers before a Bot depends on it. It reads
+  // nothing and changes nothing; it costs one short reply on the person's own plan.
+  sessions.registerMode({ id: 'agent-test', label: 'Test', readOnly: true, instructions: 'This is a check that you can answer. Do not use any tools. Reply with one short sentence naming yourself and your model.' });
+  ctx.route('POST', '/harnesses/:id/test', async ({ params, body }) => {
+    const h = known(params.id!);
+    const runner = sessions.runners().find(r => r.id === runnerId(h));
+    const why = runner ? runner.unavailable() : `${h.label} is not turned on`;
+    if (!runner || why) throw new HttpError(409, `${h.label} cannot run: ${why}`);
+    const repo = repos.list().find(r => !r.hidden);
+    if (!repo) throw new HttpError(409, 'Add a repository first: every session, even a test, runs in a copy of one');
+    const model = typeof body?.model === 'string' && body.model ? body.model : undefined;
+    const started = Date.now();
+    const s = sessions.create({ prompt: 'Say hello.', repoId: repo.id, runner: runner.id, model, mode: 'agent-test', purpose: 'quick', chosenBy: 'You', title: `Test: ${h.label}`, hidden: true });
+    const done = await sessions.settled(s.id);
+    const events = sessions.events(s.id);
+    const reply = lastReply(events).trim();
+    const error = events.findLast(e => e.type === 'error');
+    return { ok: done.status !== 'failed' && !!reply, reply: reply.slice(0, 400) || (error && 'text' in error ? error.text.slice(0, 400) : 'It gave no answer.'), ms: Date.now() - started, costUsd: done.usage?.costUsd, sessionId: s.id };
   });
 
   // Sign in from the page: the agent's own login, started here, its words shown there.
