@@ -63,6 +63,11 @@ function manifest(root: string, problems: string[]) {
   return { name, version: m.version as string | undefined, description: m.description as string | undefined };
 }
 
+/** The skills in `<root>/skills/<name>/SKILL.md`, each checked against the Agent Skills rules; what fails is said in `problems`. */
+export function readSkills(root: string, problems: string[]): Skill[] {
+  return skills(root, problems);
+}
+
 function skills(root: string, problems: string[]): Skill[] {
   let dir: string | undefined;
   try {

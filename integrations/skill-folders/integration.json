@@ -1,0 +1,7 @@
+{
+  "id": "skill-folders",
+  "name": "Skill folders",
+  "description": "Agents see the skills you already keep: ~/.agents/skills and ~/.claude/skills on this machine, and .agents/skills and .claude/skills in each repository. Each is listed by name and description; an agent reads one only when it fits the task.",
+  "category": "Agents and models",
+  "requires": ["sessions", "repos"]
+}

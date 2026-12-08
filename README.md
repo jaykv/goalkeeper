@@ -187,6 +187,15 @@ Each agent is kept out of every other agent's sign-in file, and a Bot never runs
 cannot be sandboxed on this machine. Tested with a stand-in agent that speaks ACP; none of the real
 CLIs has been run through it yet.
 
+### Skills from your folders
+
+Every agent is told the name and description of each skill in `~/.agents/skills` and
+`~/.claude/skills` on goalkeeper's machine, and in `.agents/skills` and `.claude/skills` of the
+repository it works in (read from its own copy), and reads one only when it fits. A repository's
+skill wins over yours of the same name; `!name` at the start of a message points the agent at one.
+Links in your own folders are followed; a repository's skill may not link outside the repository.
+Settings → Skills lists them. `GET /api/skill-folders`.
+
 ### Who does what
 
 Settings → Who does what. One row per job: Writing code, Planning, Second opinion, Keeper, Reading
