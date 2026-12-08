@@ -8,6 +8,7 @@ import type { Session } from '@goalkeeper/sdk';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Artifacts } from '../artifacts/api.ts';
+import { summary, type Gates } from '../gates/api.ts';
 import type { Board } from '../board/api.ts';
 import { verdict } from '../checks/measure.ts';
 import type { Inbox } from '../needs-you/api.ts';
@@ -40,6 +41,8 @@ export interface Deps {
   /** Absent while those integrations are off. */
   artifacts?: () => Artifacts | undefined;
   board?: () => Board | undefined;
+  /** The repository's gates, run on a change before an approval offers to merge it. */
+  gates?: () => Gates | undefined;
 }
 
 /** What a stretch of steps works in: the run's own session, or a parallel branch's. */
@@ -530,14 +533,27 @@ export function createWorkflows(d: Deps): Workflows & {
     return session && session.mode !== LOOK_MODE && hasChange(session.id) && d.repos.head(session.workdir) !== r.merged?.[session.id] ? session : undefined;
   };
 
+  /** What the repository's gates say about a change, or nothing when it has none. */
+  const gated = async (session: Session) => {
+    const gates = d.gates?.();
+    if (!gates?.list(session.repoId).length) return [];
+    try {
+      return [{ label: 'Gates', value: summary(await gates.run(session.repoId, session.workdir), 0) }];
+    } catch (error) {
+      return [{ label: 'Gates', value: `could not run: ${error instanceof Error ? error.message : String(error)}` }];
+    }
+  };
+
   /** Puts an approval in Needs you, for the change on this line so far. */
-  function ask(runId: string, step: Extract<Step, { kind: 'approval' }>, line: Line) {
+  async function ask(runId: string, step: Extract<Step, { kind: 'approval' }>, line: Line) {
+    const session = step.merge ? unmerged(run(runId), line.sessionId) : undefined;
+    const checked = session ? await gated(session) : [];
     const r = run(runId);
-    const session = step.merge ? unmerged(r, line.sessionId) : undefined;
     const evidence = [
       { label: 'Workflow', value: r.workflow.name },
       { label: 'Started', value: r.cause },
       ...(session ? [{ label: 'Change', value: diffstat(session) }] : []),
+      ...checked,
       ...Object.entries(r.steps)
         .filter(([, s]) => s.status === 'done' && s.note)
         .slice(-4)
@@ -565,11 +581,11 @@ export function createWorkflows(d: Deps): Workflows & {
    * Asks once and waits. The card's id is written down first, so after a restart the same card is
    * waited on, or its answer used if it was given meanwhile.
    */
-  async function answerFor(runId: string, stepId: string, key: string, raise: () => { id: string }): Promise<Answer> {
+  async function answerFor(runId: string, stepId: string, key: string, raise: () => { id: string } | Promise<{ id: string }>): Promise<Answer> {
     const known = run(runId).progress?.[key]?.decisionId;
     const existing = known ? d.inbox.list().find(x => x.id === known) : undefined;
     if (existing?.status === 'resolved') return existing;
-    const id = existing?.id ?? raise().id;
+    const id = existing?.id ?? (await raise()).id;
     remember(runId, key, { decisionId: id });
     mark(runId, stepId, { status: 'waiting' });
     const answer = await wait(runId, stepId, id);
@@ -636,7 +652,10 @@ export function createWorkflows(d: Deps): Workflows & {
     // Work a person has not yet approved is never dropped, and never merged without them: the
     // workflow's own change, and any branch's that no pick took or dropped.
     const loose = [...new Set([r.sessionId, ...r.sessionIds])].flatMap(id => (id && !r.settled?.includes(id) && unmerged(r, id) ? [unmerged(r, id)!] : []));
-    for (const session of loose) {
+    // Gates first, then the card; with no gates this adds the cards at once.
+    for (const session of loose) void raiseLoose(session);
+    async function raiseLoose(session: Session) {
+      const checked = d.gates?.()?.list(session.repoId).length ? await gated(session) : [];
       d.inbox.add({
         kind: 'approve',
         title: session.id === r.sessionId ? `${wf.name}: review the change` : `${wf.name}: review ${session.title.replace(`${wf.name}: `, '')}`,
@@ -645,6 +664,7 @@ export function createWorkflows(d: Deps): Workflows & {
         evidence: [
           { label: 'Workflow', value: wf.name },
           { label: 'Change', value: diffstat(session) },
+          ...checked,
         ],
         action: mergeAction(session),
       });
@@ -663,7 +683,7 @@ export function createWorkflows(d: Deps): Workflows & {
         const step = r.workflow.steps[r.cursor]!;
         if (step.kind === 'approval') {
           // At the top level a run waits on disk, so it carries on even after a restart.
-          const decision = ask(runId, step, line);
+          const decision = await ask(runId, step, line);
           mark(runId, step.id, { status: 'waiting', startedAt: Date.now(), decisionId: decision.id, note: 'Waiting for you in Needs you' });
           announce(patch(runId, r => ({ ...r, status: 'waiting' })));
           return;

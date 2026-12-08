@@ -13,7 +13,8 @@
   "optional": [
     "projects",
     "artifacts",
-    "board"
+    "board",
+    "gates"
   ],
   "portable": [
     {

@@ -22,6 +22,7 @@ describe('workflows', () => {
       emit({ type: 'text', text: prompt.includes('failed') ? 'Fixed.' : 'Built.' });
     });
     const { id: repoId } = await call('POST', '/repos', { path: repo });
+    await call('POST', '/gates', { repoId, name: 'Score is a number', layer: 'tests', command: 'grep -qE "^[0-9]+$" score' });
     const wf = await call('POST', '/workflows', {
       name: 'Ship it',
       repoId,
@@ -39,6 +40,8 @@ describe('workflows', () => {
     const card = (await call<Decision[]>('GET', '/decisions')).find(d => d.id === waiting.steps.ok!.decisionId)!;
     expect(card).toMatchObject({ kind: 'approve', title: 'Ship it: Merge', action: { type: 'merge' } });
     expect(card.evidence.find(e => e.label === 'Change')?.value).toMatch(/^\+1 −1/);
+    // The repository's gates ran on the change before it was offered.
+    expect(card.evidence.find(e => e.label === 'Gates')?.value).toBe('passed all 1 (Score is a number)');
     await expect(call('POST', `/workflows/${wf.id}/run`, {})).rejects.toThrow('already running');
 
     await call('POST', `/decisions/${card.id}`, { resolution: 'approve' });

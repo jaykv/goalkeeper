@@ -6,6 +6,7 @@ import { ArtifactsService } from '../artifacts/api.ts';
 import { BoardPostHook, BoardService } from '../board/api.ts';
 import { ChecksService } from '../checks/api.ts';
 import { ChainHook } from '../fallbacks/api.ts';
+import { GatesService } from '../gates/api.ts';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { ProjectsService } from '../projects/api.ts';
 import { hiddenFrom } from '../repos/sandbox.ts';
@@ -46,6 +47,7 @@ const setup: ServerSetup = ctx => {
     measure: (command, workdir) => checks.baseline(command, workdir),
     artifacts: () => ctx.optional(ArtifactsService),
     board: () => ctx.optional(BoardService),
+    gates: () => ctx.optional(GatesService),
   });
   ctx.provide(WorkflowsService, workflows);
   ctx.onDispose(workflows.recover());
