@@ -7,5 +7,7 @@
   taste; forks; locked vs default principles; what is next.
 - [Standard Agents spec](standard-agents.md): verdict (interoperate and borrow, not the core format)
   and the phased design.
+- [Harnesses and models for each job](harnesses-and-models.md): wrapping Claude Code, Codex and
+  ACP agents with their own logins, and who does each job (design, not built).
 - [Writing an integration](integrations.md): folders, `integration.json`, server and web parts,
   hooks.
