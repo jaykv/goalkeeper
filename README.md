@@ -169,6 +169,20 @@ the settings page shows how each model has been doing since the server started. 
 `GET /api/fallbacks/for/:session` for the order a session would go in. A mod can decide instead with
 the `model.attempt` hook.
 
+### Your agents
+
+Settings → Your agents. goalkeeper looks for the coding agents installed on its machine: Claude
+Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, Antigravity, Pi, Oh My Pi, Hermes Agent
+and goose. Each card says whether it is installed, its version, whether it is signed in (where the
+CLI can be asked: `claude auth status --json`, `codex login status`), the command to sign in, and
+whether it is kept away from goalkeeper's records. Sign-in stays in each CLI's own folder; goalkeeper
+never reads or keeps it. Claude Code runs through its own runner; the rest run over ACP once a person
+turns them on, which makes them choosable in Who does what, on a Bot or a session (runner id
+`harness-<id>`). On Linux an ACP agent runs under bubblewrap with goalkeeper's records hidden, as
+`sandbox-exec` does on macOS. Over the API: `GET /api/harnesses`, `POST /api/harnesses/check`,
+`POST /api/harnesses/:id` with `on`. Tested with a stand-in agent that speaks ACP; none of the real
+CLIs has been run through it yet.
+
 ### Who does what
 
 Settings → Who does what. One row per job: Writing code, Planning, Second opinion, Keeper, Reading

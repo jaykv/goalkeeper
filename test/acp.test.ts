@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, realpathSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseAgents, runAcp, wrapped } from '../integrations/runner-acp/server.ts';
+import { bwrapPath, parseAgents, runAcp, wrapped } from '../integrations/runner-acp/api.ts';
 import type { RunnerEvent, RunRequest } from '../integrations/sessions/api.ts';
 
 const fixture = resolve(import.meta.dirname, 'fixtures/acp-agent.mjs');
@@ -60,6 +61,18 @@ describe('the ACP runner', () => {
   it('is configured by name and command', () => {
     expect(parseAgents('{"gemini":{"command":"gemini","args":["--experimental-acp"]}}').gemini!.args).toEqual(['--experimental-acp']);
     expect(() => parseAgents('{"Bad Name":{"command":"x"}}')).toThrow();
-    expect(wrapped(agent, ['/private/x'], 'linux')[0]).toBe(process.execPath);
+    expect(wrapped(agent, ['/private/x'], 'linux', null)[0]).toBe(process.execPath);
+    const [bwrap, args] = wrapped(agent, ['/private/x'], 'linux', '/usr/bin/bwrap');
+    expect(bwrap).toBe('/usr/bin/bwrap');
+    expect(args.slice(0, 3)).toEqual(['--dev-bind', '/', '/']);
+    expect(args.slice(args.indexOf('--') + 1)).toEqual([agent.command, ...agent.args]);
+  });
+
+  it.runIf(process.platform === 'linux' && bwrapPath())('hides our records from the agent with bubblewrap on Linux', () => {
+    const secret = realpathSync(mkdtempSync(join(tmpdir(), 'gk-private-')));
+    writeFileSync(join(secret, 'key'), 'x');
+    const [command, args] = wrapped({ command: 'ls', args: ['-A', secret] }, [secret], 'linux');
+    expect(execFileSync(command, args, { encoding: 'utf8' }).trim()).toBe('');
+    expect(readdirSync(secret)).toEqual(['key']);
   });
 });

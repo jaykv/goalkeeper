@@ -11,3 +11,8 @@ Public License 2.0, used unmodified as a published package.
 
 The layout follows what Cognition has published about Devin. goalkeeper is not affiliated with,
 endorsed by, or built from any code or assets of Cognition or Mastra.
+
+Your agents (integrations/harnesses) follows T3 Code (https://github.com/pingdotgg/t3code), MIT
+License, Copyright (c) 2026 T3 Tools Inc.: running each coding agent's own CLI with its own sign-in,
+and reading `claude auth status --json`. No T3 Code source is copied. ACP launch commands follow the
+ACP registry (https://agentclientprotocol.com/registry).

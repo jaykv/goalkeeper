@@ -1,0 +1,8 @@
+{
+  "id": "harnesses",
+  "name": "Your agents",
+  "description": "Finds the coding agents installed on this machine (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Antigravity, Pi, Oh My Pi, Hermes, goose), shows whether each is signed in, and lets you turn one on. Each runs with its own sign-in; goalkeeper never holds it.",
+  "category": "Agents and models",
+  "requires": ["sessions", "store"],
+  "optional": ["runner-claude-code"]
+}
