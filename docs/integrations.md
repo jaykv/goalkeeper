@@ -250,3 +250,23 @@ nothing declares stays behind.
 
 Integrations of your own go in the universe's `integrations/` folder (`server.mjs` or `server.ts`)
 and are loaded only while switched on.
+
+## Slash commands
+
+What a person types after `/` in the composer. Offer them from the server, where they can rewrite the
+message before the agent reads it:
+
+```ts
+sessions.addCommands(({ repoId, session }) => [
+  { name: 'triage', description: 'Sort new issues by severity', hint: 'which label', from: 'Issue triage', expand: rest => `Triage the open issues${rest ? ` labelled ${rest}` : ''}.` },
+]);
+```
+
+`from` is the heading it is listed under. Without `expand` the message goes to the agent as typed.
+Or from `web.tsx`, for something that acts in the app instead of talking to the agent:
+
+```tsx
+chatCommands: [{ name: 'review', description: 'Another agent reads this change', run: async ({ sessionId, navigate }) => { /* ... */ } }]
+```
+
+Names are lower-case letters, digits and dashes; the first integration to take a name keeps it.

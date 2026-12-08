@@ -192,9 +192,21 @@ CLIs has been run through it yet.
 Every agent is told the name and description of each skill in `~/.agents/skills` and
 `~/.claude/skills` on goalkeeper's machine, and in `.agents/skills` and `.claude/skills` of the
 repository it works in (read from its own copy), and reads one only when it fits. A repository's
-skill wins over yours of the same name; `!name` at the start of a message points the agent at one.
+skill wins over yours of the same name; `/name` at the start of a message points the agent at one.
 Links in your own folders are followed; a repository's skill may not link outside the repository.
 Settings → Skills lists them. `GET /api/skill-folders`.
+
+### Slash commands
+
+Type `/` in a session or on the home composer and a menu lists every command that can be used
+there, grouped: Actions that run in goalkeeper (`/review`), Modes on the home composer (`/plan`,
+`/ask`), skills (yours, the repository's, plugins', learned), playbooks, and the agent's own
+commands as it last listed them (ACP agents report theirs). Arrow keys move, Tab or Enter picks,
+Escape closes; the footer and a chip under the box say what sending will do. A skill or playbook is
+filled in before the agent reads the message, the chat keeps what you typed, and an unknown `/name`
+goes to the agent as written. The older `!name` still works. Integrations add their own: on the
+server `sessions.addCommands(scope => [...])` (with `expand` to rewrite the message), in the browser
+`chatCommands` (run in the app). `GET /api/commands?sessionId=` or `?repoId=`.
 
 ### Who does what
 

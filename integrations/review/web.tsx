@@ -1,6 +1,6 @@
 import type { Session } from '@goalkeeper/sdk';
 import { Button, Problem } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useSend } from '@goalkeeper/sdk/web';
+import { api, defineWebIntegration, useSend } from '@goalkeeper/sdk/web';
 import { useNavigate } from 'react-router';
 
 function ReviewButton({ session }: { session: Session }) {
@@ -17,4 +17,17 @@ function ReviewButton({ session }: { session: Session }) {
   );
 }
 
-export default defineWebIntegration({ sessionActions: [{ id: 'review', Component: ReviewButton }] });
+export default defineWebIntegration({
+  sessionActions: [{ id: 'review', Component: ReviewButton }],
+  chatCommands: [
+    {
+      name: 'review',
+      description: 'Another agent reads this session’s change and says whether it would merge it',
+      async run({ sessionId, navigate }) {
+        if (!sessionId) throw new Error('Open a session with changes to review it');
+        const review = await api<Session>('/reviews', 'POST', { sessionId });
+        navigate(`/sessions/${review.id}`);
+      },
+    },
+  ],
+});

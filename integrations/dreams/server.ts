@@ -164,6 +164,10 @@ const setup: ServerSetup = ctx => {
 
   const adopted = (repoId: string) => skills.all().filter(s => s.repoId === repoId && s.status === 'adopted');
   sessions.addContext(session => (session.mode === 'dream' ? '' : index(memories.all(), session.repoId, adopted(session.repoId))), 'Learned memory');
+  // A skill a person approved can also be started by name: "/run-tests the api package".
+  sessions.addCommands(({ repoId }) =>
+    adopted(repoId).map(s => ({ name: s.name, description: s.description, from: 'Learned skills', expand: (rest: string) => `${s.body}\n\n${rest}`.trim() })),
+  );
 
   // ---- tools for a working agent
   const turns = new Map<string, string>();

@@ -80,12 +80,18 @@ const setup: ServerSetup = ctx => {
       .map(s => `- ${s.name}: ${s.description} (${s.path})`)
       .join('\n')}`;
   }, 'Skills from your folders');
-  // "!name do this" points the agent at that skill.
-  sessions.addExpander((prompt, session) => {
-    const match = /^!([a-z0-9-]+)\s*([\s\S]*)$/.exec(prompt);
-    const skill = match && of(session).find(s => s.name === match[1]);
-    return skill ? `Read ${skill.path} and follow it.\n\n${match![2]}`.trim() : prompt;
-  });
+  // "/name do this" points the agent at that skill.
+  sessions.addCommands(({ repoId, session }) =>
+    skillsIn(home, session?.workdir || repos.get(repoId).path).map(s => ({
+      name: s.name,
+      description: s.description,
+      from: s.from === 'yours' ? 'Your skills' : 'This repository’s skills',
+      expand: (rest, at) => {
+        const here = of(at).find(x => x.name === s.name) ?? s;
+        return `Read ${here.path} and follow it.\n\n${rest}`.trim();
+      },
+    })),
+  );
 
   ctx.route('GET', '/skill-folders', () => {
     const problems: string[] = [];

@@ -37,7 +37,7 @@ export function SkillFolders() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Every agent is told the name and description of each skill below, and reads one only when it fits the task. Type <code>!name</code> at the start of a
+        Every agent is told the name and description of each skill below, and reads one only when it fits the task. Type <code>/name</code> at the start of a
         message to point it at one. A repository’s skill wins over yours of the same name.
       </p>
       <section className="space-y-1.5">

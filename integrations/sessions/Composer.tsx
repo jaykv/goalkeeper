@@ -1,7 +1,9 @@
 import { Problem } from '@goalkeeper/sdk/ui';
-import { useSlots } from '@goalkeeper/sdk/web';
-import { ArrowUp, Square } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useApi, useSlots } from '@goalkeeper/sdk/web';
+import { ArrowUp, Slash, Square } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { commandIn, filterCommands, grouped, slashQuery, type MenuCommand } from './commands.ts';
 
 interface Props {
   placeholder: string;
@@ -14,25 +16,156 @@ interface Props {
   pickMode?: boolean;
   /** Starting points under an empty box: tapping one fills it in, for you to change and send. */
   suggestions?: string[];
+  /** Where slash commands are looked up: a session, or a repository a new session would start in. */
+  commandScope?: { sessionId?: string; repoId?: string };
 }
 
-export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions }: Props) {
-  const { composerModes, composerActions } = useSlots();
+type Entry = MenuCommand & { run?: (rest: string) => void | Promise<void>; mode?: string; modeLabel?: string };
+
+/** What happens when you send a message that starts with this command, in a few words. */
+const effect = (c: Entry) =>
+  c.run ? 'Runs here; nothing is sent to the agent' : c.mode ? `Starts a session in “${c.modeLabel}” mode with the rest` : c.asTyped
+          ? 'Goes to the agent as you typed it'
+          : /skill/i.test(c.from)
+            ? 'The agent reads this skill and follows it, with the rest of your message'
+            : /playbook/i.test(c.from)
+              ? 'The playbook’s steps go to the agent with the rest of your message'
+              : 'Filled in for the agent before it reads your message';
+
+export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope }: Props) {
+  const { composerModes, composerActions, chatCommands } = useSlots();
   const [text, setText] = useState('');
   const [mode, setMode] = useState('normal');
+  const [failed, setFailed] = useState<Error | null>(null);
+  const [picked, setPicked] = useState(0);
+  // Escape closes the menu for what is typed now; typing on opens it again.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const navigate = useNavigate();
   const box = useRef<HTMLTextAreaElement>(null);
-  // Grows with what you write, up to about ten lines, then scrolls.
+
+  const where = commandScope?.sessionId ? `sessionId=${encodeURIComponent(commandScope.sessionId)}` : commandScope?.repoId ? `repoId=${encodeURIComponent(commandScope.repoId)}` : '';
+  const served = useApi<MenuCommand[]>(`/commands?${where}`, { interval: false, enabled: !!where });
+  const entries: Entry[] = !commandScope
+    ? []
+    : [
+        ...chatCommands.map(c => ({ name: c.name, description: c.description, hint: c.hint, from: 'Actions', run: (rest: string) => c.run({ ...commandScope, rest, navigate }) })),
+        ...(pickMode
+          ? [{ id: 'normal', label: 'Make changes', hint: 'Does the work: changes code on its own branch, and asks before merging.' }, ...composerModes].map(m => ({
+              name: m.id === 'normal' ? 'make' : m.id,
+              description: `${m.label}: ${m.hint ?? ''}`.replace(/: $/, ''),
+              hint: 'what to do',
+              from: 'Modes',
+              mode: m.id,
+              modeLabel: m.label,
+            }))
+          : []),
+        ...(served.data ?? []),
+      ].filter((c, i, all) => all.findIndex(o => o.name === c.name) === i);
+
+  const query = dismissed === text ? undefined : slashQuery(text);
+  const matches = query === undefined ? [] : filterCommands(entries, query, 40);
+  const groups = grouped(matches);
+  // The highlight walks the list in the order it is drawn.
+  const ordered = groups.flatMap(g => g.items);
+  const open = query !== undefined && !!commandScope;
+  const active = ordered[Math.min(picked, ordered.length - 1)];
+  // The command the message starts with, once its name is complete: said under the box.
+  const asked = commandIn(text);
+  const using = text.startsWith('/') && asked && /\s/.test(text) ? entries.find(c => c.name === asked.name) : undefined;
+
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
   }, [text]);
-  const send = () => {
-    if (text.trim() && !busy) onSend(text.trim(), mode, () => setText(''));
+  useEffect(() => {
+    if (open && served.isStale) void served.refetch();
+    // Only when the menu opens: what the agent offers can change between turns.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  useEffect(() => {
+    document.getElementById(active ? `slash-${active.name}` : '')?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
+  const choose = (c: Entry) => {
+    setText(`/${c.name} `);
+    setPicked(0);
+    box.current?.focus();
   };
+  const send = () => {
+    const typed = text.trim();
+    if (!typed || busy) return;
+    setFailed(null);
+    const command = typed.startsWith('/') ? commandIn(typed) : undefined;
+    const entry = command && entries.find(c => c.name === command.name);
+    if (entry?.run) {
+      Promise.resolve()
+        .then(() => entry.run!(command!.rest))
+        .then(() => setText(''), (e: Error) => setFailed(e));
+      return;
+    }
+    if (entry?.mode) {
+      if (!command!.rest) return setFailed(new Error(`Say what to do after /${entry.name}`));
+      onSend(command!.rest, entry.mode, () => setText(''));
+      return;
+    }
+    onSend(typed, mode, () => setText(''));
+  };
+
   return (
-    <div className="w-full space-y-1">
+    <div className="relative w-full space-y-1">
+      {open && (
+        <div className="absolute inset-x-0 bottom-full z-20 mb-2 overflow-hidden rounded-xl border border-border bg-card text-sm shadow-lg">
+          {ordered.length ? (
+            <ul id="slash-menu" role="listbox" aria-label="Commands" className="max-h-80 overflow-auto p-1">
+              {groups.map(g => (
+                <li key={g.heading} role="presentation">
+                  <p className="px-2 pb-0.5 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.heading}</p>
+                  <ul role="presentation">
+                    {g.items.map(c => {
+                      const on = c === active;
+                      return (
+                        <li
+                          key={c.name}
+                          id={`slash-${c.name}`}
+                          role="option"
+                          aria-selected={on}
+                          className={`flex cursor-pointer items-baseline gap-3 rounded-lg px-2 py-1.5 ${on ? 'bg-muted' : ''}`}
+                          onMouseEnter={() => setPicked(ordered.indexOf(c))}
+                          onMouseDown={e => (e.preventDefault(), choose(c))}
+                        >
+                          <span className="shrink-0 font-mono text-[13px]">
+                            /{c.name}
+                            {c.hint && <span className="ml-1.5 font-sans text-xs italic text-muted-foreground">{c.hint}</span>}
+                          </span>
+                          <span className={`min-w-0 flex-1 text-xs text-muted-foreground ${on ? '' : 'truncate'}`}>{c.description}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-3 py-2.5 text-xs text-muted-foreground">
+              {entries.length ? (
+                <>
+                  Nothing called <span className="font-mono text-foreground">/{query}</span> here. Sent as written, the agent may still know it.
+                </>
+              ) : (
+                'No commands here yet. Skills in ~/.agents/skills or this repository’s .agents/skills show up as /name.'
+              )}
+            </p>
+          )}
+          <p className="flex gap-3 border-t border-border bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+            {ordered.length > 0 && <span>↑↓ to move</span>}
+            {ordered.length > 0 && <span>Tab or Enter to pick</span>}
+            <span>Esc to close</span>
+            {active && <span className="ml-auto truncate">{effect(active)}</span>}
+          </p>
+        </div>
+      )}
       <div className="rounded-2xl border border-border bg-card p-3 transition-colors focus-within:border-foreground/30">
         <textarea
           ref={box}
@@ -40,19 +173,56 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
           rows={2}
           aria-label={placeholder}
           data-testid="composer"
-          placeholder={placeholder}
+          placeholder={commandScope ? `${placeholder}. Type / for commands` : placeholder}
           value={text}
-          onChange={e => setText(e.target.value)}
+          role={open ? 'combobox' : undefined}
+          aria-expanded={open ? ordered.length > 0 : undefined}
+          aria-controls={open && ordered.length ? 'slash-menu' : undefined}
+          aria-activedescendant={open && active ? `slash-${active.name}` : undefined}
+          onChange={e => (setText(e.target.value), setPicked(0), setFailed(null))}
           onKeyDown={e => {
+            if (open && e.key === 'Escape') {
+              e.preventDefault();
+              setDismissed(text);
+              return;
+            }
+            if (open && ordered.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+              e.preventDefault();
+              const at = ordered.indexOf(active!);
+              setPicked((at + (e.key === 'ArrowDown' ? 1 : ordered.length - 1)) % ordered.length);
+              return;
+            }
+            // Picking fills the name in; with it complete, Enter sends as usual.
+            if (open && active && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && active.name !== query))) {
+              e.preventDefault();
+              choose(active);
+              return;
+            }
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               send();
             }
           }}
         />
+        {using && (
+          <p className="mb-1.5 flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground" data-testid="using-command">
+            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground">/{using.name}</span>
+            <span className="truncate">{effect(using)}</span>
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
           <div className="flex items-center gap-2">
+            {commandScope && (
+              <button
+                className="grid size-7 place-items-center rounded-full transition-colors hover:bg-muted hover:text-foreground"
+                aria-label="Commands"
+                title="Commands: skills, playbooks and actions"
+                onClick={() => (setText(t => (t.startsWith('/') ? t : `/${t}`)), setDismissed(null), box.current?.focus())}
+              >
+                <Slash size={13} />
+              </button>
+            )}
             {composerActions.map(({ id, Component }) => (
               <Component key={id} insert={spoken => setText(current => `${current}${current && ' '}${spoken}`)} />
             ))}
@@ -90,7 +260,7 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
           </div>
         </div>
       </div>
-      <Problem error={error} />
+      <Problem error={failed ?? error} />
       {suggestions && !text && (
         <div className="flex flex-wrap justify-center gap-2 pt-2">
           {suggestions.map(idea => (

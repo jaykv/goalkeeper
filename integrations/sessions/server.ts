@@ -16,6 +16,12 @@ const setup: ServerSetup = ctx => {
     events: sessions.events(params.id!),
     partial: sessions.partial(params.id!),
   }));
+  ctx.route('GET', '/commands', ({ query }) => {
+    const session = query.sessionId ? sessions.get(String(query.sessionId)) : undefined;
+    const repoId = session?.repoId ?? String(query.repoId ?? '');
+    if (!repoId) return [];
+    return sessions.commands({ repoId, session }).map(({ name, description, hint, from, expand }) => ({ name, description, hint, from, asTyped: !expand }));
+  });
   ctx.route('GET', '/runners', () => sessions.runners().map(r => ({ id: r.id, label: r.label, unavailable: r.unavailable() ?? null, models: r.models?.() })));
   ctx.route('POST', '/sessions', ({ body }) =>
     sessions.create({

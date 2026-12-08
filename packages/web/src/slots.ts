@@ -22,6 +22,7 @@ export function collect(active: string[], integrations: Record<string, WebIntegr
     chatBlocks: guarded(list.flatMap(p => p.chatBlocks ?? [])),
     overlays: guarded(list.flatMap(p => p.overlays ?? [])),
     composerModes: list.flatMap(p => p.composerModes ?? []),
+    chatCommands: list.flatMap(p => p.chatCommands ?? []).filter((c, i, all) => /^[a-z0-9][a-z0-9-]*$/.test(c.name) && all.findIndex(o => o.name === c.name) === i),
     composerActions: guarded(list.flatMap(p => p.composerActions ?? [])),
     settings: guarded(sorted(list.flatMap(p => p.settings ?? []))),
     // One id, one command: the first integration to name it keeps it.

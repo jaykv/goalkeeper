@@ -193,6 +193,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
           error={send.error ?? stop.error ?? restore.error}
           onSend={(text, _mode, done) => send.mutate(text, { onSuccess: done })}
           onStop={() => stop.mutate()}
+          commandScope={{ sessionId }}
         />
       </div>
     </div>

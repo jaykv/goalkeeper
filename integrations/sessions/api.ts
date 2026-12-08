@@ -13,7 +13,35 @@ export type RunnerEvent =
    * What a tool is about to do, said before it runs (and, where the runner can, before its arguments
    * finish arriving): "Writing Share.tsx". Shown live as the session's activity; not kept.
    */
-  | { type: 'progress'; label: string };
+  | { type: 'progress'; label: string }
+  /** The agent's own slash commands, as it last listed them (ACP's available_commands_update). Not kept in the chat. */
+  | { type: 'commands'; commands: AgentCommand[] };
+
+export interface AgentCommand {
+  name: string;
+  description: string;
+  /** What to type after it. */
+  hint?: string;
+}
+
+/**
+ * Something a person can start a message with: "/name what to do". Integrations add their own, so the
+ * list grows with what is turned on. With `expand`, goalkeeper rewrites the message before the agent
+ * sees it; without, the agent gets it as typed (the agent's own commands).
+ */
+export interface SlashCommand extends AgentCommand {
+  /** Who offers it, in plain words: "Skill", "Playbook", "Gemini CLI". */
+  from: string;
+  expand?: (rest: string, session: Session) => string;
+}
+
+/** Where a command would be typed: a session, or a new one in this repository. */
+export interface CommandScope {
+  repoId: string;
+  session?: Session;
+}
+
+export { commandIn } from './commands.ts';
 
 export interface ToolCall {
   /** The runner's own name for the tool: "Bash" in Claude Code, "mastra_workspace_execute_command" in Mastra. */
@@ -136,6 +164,10 @@ export interface Sessions {
   recordEdit(id: string, message: string): Session;
   /** Rewrites what a person typed before the agent sees it. */
   addExpander(expand: (prompt: string, session: Session) => string): void;
+  /** Slash commands an integration offers. */
+  addCommands(provider: (scope: CommandScope) => SlashCommand[]): void;
+  /** Every slash command a person could use here: integrations' first, then the agent's own. */
+  commands(scope: CommandScope): SlashCommand[];
 }
 
 /** What a turn is about to be given. */
@@ -152,7 +184,7 @@ export const SessionHook = defineHook<NewSession, Session>('session.create');
 /** Before: the turn is about to run. After: it has ended, however it ended. */
 export const TurnHook = defineHook<TurnStart, Session>('turn');
 /** Each thing the agent says or does, before it is kept or shown. */
-export const TurnEventHook = defineHook<{ session: Session; event: Exclude<RunnerEvent, { type: 'delta' | 'compacted' | 'progress' }> }>('turn.event');
+export const TurnEventHook = defineHook<{ session: Session; event: Exclude<RunnerEvent, { type: 'delta' | 'compacted' | 'progress' | 'commands' }> }>('turn.event');
 /** Before: the agent is about to use a tool. Change the input, or throw to deny. */
 export const ToolCallHook = defineHook<ToolCall & { session: Session }, ToolCall & { session: Session; output: unknown }>('tool.call');
 /** Before the agent reads a result: set `feedback` to tell it something, such as what a linter found. */

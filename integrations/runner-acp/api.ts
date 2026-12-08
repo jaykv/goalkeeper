@@ -161,9 +161,14 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
       return { outcome: chosen ? { outcome: 'selected' as const, optionId: chosen.optionId } : { outcome: 'cancelled' as const } };
     })
     .onNotification('session/update', async ({ params }) => {
+      const update = params.update;
+      if (update.sessionUpdate === 'available_commands_update') {
+        const listed = (update as { availableCommands?: { name: string; description?: string; input?: { hint?: string } | null }[] }).availableCommands ?? [];
+        emit({ type: 'commands', commands: listed.filter(c => c?.name).map(c => ({ name: c.name, description: c.description ?? '', hint: c.input?.hint ?? undefined })) });
+        return;
+      }
       // A loaded session replays what was said before; it is already in our record.
       if (loading) return;
-      const update = params.update;
       if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
         text += update.content.text;
         emit({ type: 'delta', text: update.content.text });

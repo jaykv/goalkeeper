@@ -130,7 +130,7 @@ describe('dreaming', () => {
     const next = await p.call<Session>('POST', '/sessions', { prompt: 'again', repoId, runner: 'scripted' });
     await done(next.id);
     expect(contexts.at(-1)).toContain('Tests run with bun');
-    expect(contexts.at(-1)).toContain('!run-tests: when testing');
+    expect(contexts.at(-1)).toContain('/run-tests: when testing');
     expect(contexts.at(-1)).not.toContain('one number');
     await p.kernel.stop();
   });

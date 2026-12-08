@@ -46,7 +46,7 @@ export function index(memories: Memory[], repoId: string, skills: { name: string
     size += line.length;
     lines.push(line);
   }
-  const known = skills.map(s => `- !${s.name}: ${s.description}`);
+  const known = skills.map(s => `- /${s.name}: ${s.description}`);
   if (!lines.length && !known.length) return '';
   return [
     '## Memory',

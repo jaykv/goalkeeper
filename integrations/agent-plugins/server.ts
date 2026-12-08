@@ -79,12 +79,14 @@ const setup: ServerSetup = ctx => {
       .map(s => `- ${s.name}: ${s.description} (${s.path})`)
       .join('\n')}`;
   }, 'Agent plugin skills');
-  // "!name do this" points the agent at that skill.
-  sessions.addExpander((prompt, session) => {
-    const match = /^!([a-z0-9-]+)\s*([\s\S]*)$/.exec(prompt);
-    const skill = match && active(session).flatMap(({ plugin }) => plugin.skills).find(s => s.name === match[1]);
-    return skill ? `Read ${skill.path} and follow it.\n\n${match![2]}`.trim() : prompt;
-  });
+  // "/name do this" points the agent at that skill.
+  sessions.addCommands(({ session }) =>
+    !session
+      ? []
+      : active(session).flatMap(({ record, plugin }) =>
+          plugin.skills.map(s => ({ name: s.name, description: s.description, from: `Plugin: ${record.id}`, expand: (rest: string) => `Read ${s.path} and follow it.\n\n${rest}`.trim() })),
+        ),
+  );
   sessions.addTools(session =>
     Object.fromEntries(
       active(session).flatMap(({ record, plugin }) =>

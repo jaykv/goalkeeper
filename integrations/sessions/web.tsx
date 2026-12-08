@@ -52,6 +52,7 @@ function Home() {
             'Tidy up the README',
           ]}
           busy={create.isPending}
+          commandScope={repo ? { repoId: repo } : undefined}
           error={create.error}
           onSend={(prompt, mode, done) =>
             create.mutate({ prompt, mode }, { onSuccess: session => (done(), navigate(`/sessions/${session.id}`)) })

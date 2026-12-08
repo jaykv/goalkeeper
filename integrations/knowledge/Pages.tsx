@@ -29,7 +29,7 @@ function Sources({ notes, playbooks }: { notes: number; playbooks: number }) {
   const items: { name: string; count?: number; what: string; to?: string }[] = [
     { name: 'Principles', count: principles.data?.length, what: 'Told first, and rules are enforced', to: principles.data ? '/principles' : undefined },
     { name: 'Notes', count: notes, what: 'What you want agents to know' },
-    { name: 'Playbooks', count: playbooks, what: 'Start a message with !name to use one' },
+    { name: 'Playbooks', count: playbooks, what: 'Start a message with /name to use one' },
     {
       name: 'Learned memory',
       count: dreams.data?.memories.filter(m => m.status === 'active').length,
@@ -152,7 +152,7 @@ function AddNote({ repo, projectId }: { repo?: Repo; projectId?: string }) {
         <Labeled label="Kind">
           <select className={field} value={kind} onChange={e => setKind(e.target.value as Note['kind'])}>
             <option value="note">Note: something agents should know</option>
-            <option value="playbook">Playbook: steps you start with !name</option>
+            <option value="playbook">Playbook: steps you start with /name</option>
           </select>
         </Labeled>
         <Labeled label="For">

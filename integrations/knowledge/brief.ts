@@ -21,7 +21,7 @@ export interface Usage {
   briefed: number;
   /** Times an agent's search or read turned it up. */
   found: number;
-  /** Times a person called the playbook with !name. */
+  /** Times a person called the playbook with /name. */
   called: number;
   lastAt?: number;
 }

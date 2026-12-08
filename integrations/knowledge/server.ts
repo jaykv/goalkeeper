@@ -60,18 +60,24 @@ const setup: ServerSetup = ctx => {
   ctx.before(TurnHook, turn => {
     for (const note of brief(notes.all(), turn.session).full) count(note.id, 'briefed');
   });
-  sessions.addExpander((prompt, session) => {
-    const available = here(session);
-    const expanded = expandPlaybook(prompt, available);
-    const name = /^!([\w-]+)/.exec(prompt)?.[1];
-    const playbook = expanded !== prompt && available.find(n => n.kind === 'playbook' && n.title === name);
-    if (playbook) count(playbook.id, 'called');
-    return expanded;
-  });
+  // "/playbook-name what to do" runs a playbook.
+  sessions.addCommands(({ repoId, session }) =>
+    here(session ?? { repoId })
+      .filter(n => n.kind === 'playbook' && /^[\w-]+$/.test(n.title))
+      .map(n => ({
+        name: n.title,
+        description: n.body.split('\n').find(l => l.trim())?.trim().slice(0, 160) ?? 'A playbook',
+        from: 'Playbooks',
+        expand: (rest: string) => {
+          count(n.id, 'called');
+          return `${n.body}\n\n${rest}`.trim();
+        },
+      })),
+  );
 
   async function search(query: string, session: Scope): Promise<Hit[]> {
     const own = rank(here(session), query).map(
-      (r): Hit => ({ title: r.doc.kind === 'playbook' ? `!${r.doc.title}` : r.doc.title, text: r.excerpt, source: 'Knowledge', score: r.score, noteId: r.doc.id, match: 'words' }),
+      (r): Hit => ({ title: r.doc.kind === 'playbook' ? `/${r.doc.title}` : r.doc.title, text: r.excerpt, source: 'Knowledge', score: r.score, noteId: r.doc.id, match: 'words' }),
     );
     const { hits } = await ctx.hooks.filter(KnowledgeSearchHook, { query, session, hits: own });
     return [...hits].sort((a, b) => b.score - a.score).slice(0, 8);

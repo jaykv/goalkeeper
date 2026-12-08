@@ -38,6 +38,16 @@ export interface Command {
   agent?: boolean;
 }
 
+export interface ChatCommand {
+  /** Typed after a slash: lower-case letters, digits and dashes. */
+  name: string;
+  description: string;
+  /** What to type after it, if anything. */
+  hint?: string;
+  /** Where it was typed. Throw to say why it cannot run here; the message stays in the box. */
+  run(ctx: { sessionId?: string; repoId?: string; rest: string; navigate(to: string): void }): void | Promise<void>;
+}
+
 export const COMMAND_ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
 
 export interface WebIntegration {
@@ -56,6 +66,11 @@ export interface WebIntegration {
   chatBlocks?: { id: string; Component: ComponentType<{ sessionId: string }> }[];
   /** Always present, over everything: for what belongs to no one page. */
   overlays?: { id: string; Component: ComponentType }[];
+  /**
+   * Slash commands that act in the app instead of going to the agent: "/review" asks for a review.
+   * Commands that rewrite the message for the agent are added on the server (`sessions.addCommands`).
+   */
+  chatCommands?: ChatCommand[];
   /** Choices in the composer's mode picker. */
   /** `hint` says in a line what the mode does, shown when the person points at the picker. */
   composerModes?: { id: string; label: string; hint?: string }[];

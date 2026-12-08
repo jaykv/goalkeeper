@@ -48,7 +48,7 @@ export function Plugins() {
           </p>
           {p.skills.map(s => (
             <p key={s.name} className="text-xs">
-              Skill <code>!{s.name}</code>: {s.description}
+              Skill <code>/{s.name}</code>: {s.description}
             </p>
           ))}
           {p.servers.map(s => (

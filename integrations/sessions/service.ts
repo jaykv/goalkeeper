@@ -4,7 +4,8 @@ import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentRunner, type FailedAttempt, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
+import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
+import { commandIn } from './commands.ts';
 
 const MAX_RUNNING = 3;
 /** However many a mod asks for. */
@@ -22,6 +23,30 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   const tools: ((session: Session) => Record<string, ToolServer>)[] = [];
   const partials = new Map<string, string>();
   const expanders: ((prompt: string, session: Session) => string)[] = [];
+  const commandProviders: ((scope: CommandScope) => SlashCommand[])[] = [];
+  /** What each session's agent last said it offers; refreshed every turn, so memory is enough. */
+  const agentCommands = new Map<string, AgentCommand[]>();
+  function commands(scope: CommandScope): SlashCommand[] {
+    const seen = new Set<string>();
+    const label = scope.session ? (runners.get(scope.session.runner)?.label ?? scope.session.runner) : '';
+    const own = scope.session ? (agentCommands.get(scope.session.id) ?? []).map(c => ({ ...c, from: `${label}’s own` })) : [];
+    return [
+      ...commandProviders.flatMap(provide => {
+        try {
+          return provide(scope);
+        } catch {
+          return [];
+        }
+      }),
+      ...own,
+    ].filter(c => !seen.has(c.name) && !!seen.add(c.name));
+  }
+  /** A message starting with a command that rewrites itself, rewritten. */
+  const expandCommand = (prompt: string, session: Session) => {
+    const asked = commandIn(prompt);
+    const command = asked && commands({ repoId: session.repoId, session }).find(c => c.name === asked.name && c.expand);
+    return command ? command.expand!(asked!.rest, session) : prompt;
+  };
   const running = new Map<string, AbortController>();
   const turns = new Map<string, Promise<Session>>();
   const queue: (() => void)[] = [];
@@ -189,7 +214,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       }
       const asked = await hooks.filter(TurnHook, {
         session,
-        prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), prompt)].filter(Boolean).join('\n\n'),
+        prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), expandCommand(prompt, session))].filter(Boolean).join('\n\n'),
         instructions: [mode.instructions, ...contexts.map(c => c.provide(session))].filter(Boolean).join('\n\n'),
         env: Object.assign({}, ...envs.map(provide => provide(session))),
         allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
@@ -203,6 +228,10 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         if (event.type === 'progress') {
           // Live only: the step that follows is what is kept.
           if (event.label.trim()) update(id, { activity: event.label.trim().slice(0, 120) });
+          return;
+        }
+        if (event.type === 'commands') {
+          agentCommands.set(id, event.commands.slice(0, 200));
           return;
         }
         if (event.type === 'compacted') {
@@ -381,6 +410,8 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       return update(id, { hasChanges });
     },
     addExpander: expand => void expanders.push(expand),
+    addCommands: provide => void commandProviders.push(provide),
+    commands,
     shutdown() {
       closed = true;
       for (const abort of running.values()) abort.abort();
