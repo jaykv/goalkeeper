@@ -17,7 +17,7 @@ import { ConnectionMap } from './Map.tsx';
 import { Gates } from './Gates.tsx';
 import { gateRows, gatesNeedLook } from './gateRows.ts';
 import { spendByJob } from './byJob.ts';
-import type { Gate, GateRun } from '../gates/api.ts';
+import type { Gate, GateHealth, GateRun } from '../gates/api.ts';
 
 const DAY = 86_400_000;
 const DAYS = 14;
@@ -45,8 +45,8 @@ const compact = (n: number) => new Intl.NumberFormat(undefined, { notation: 'com
 
 // The chart roles, light and dark stepped separately (validated reference palette).
 const VIZ = `
-.gk-viz { --s1: #257de0; --s2: #f47230; --crit: #dc3c3d; --good: #0aac23; --grid: #e7e7e7; --axis: #c2c2c2; --surface: var(--card); }
-html.dark .gk-viz { --s1: #338ced; --s2: #e76624; --crit: #dc3c3d; --good: #0aac23; --grid: #303030; --axis: #474747; }
+.gk-viz { --s1: #257de0; --s2: #f47230; --warn: #d39b00; --crit: #dc3c3d; --good: #0aac23; --grid: #e7e7e7; --axis: #c2c2c2; --surface: var(--card); }
+html.dark .gk-viz { --s1: #338ced; --s2: #e76624; --warn: #e3b12c; --crit: #dc3c3d; --good: #0aac23; --grid: #303030; --axis: #474747; }
 `;
 
 function Stat({ label, value, note, to }: { label: string; value: ReactNode; note?: ReactNode; to?: string }) {
@@ -542,6 +542,7 @@ function Overview() {
   const projectsQ = useApi<Project[]>('/projects', { interval: 30000 });
   const gatesQ = useApi<{ gates: Gate[] }>('/gates', { interval: 30000 });
   const gateRunsQ = useApi<GateRun[]>('/gates/runs', { interval: 30000 });
+  const gateHealthQ = useApi<GateHealth[]>('/gates/health', { interval: 60000 });
   const hasGallery = useCommands().some(c => c.id === 'gallery.open');
   const workflows = inProject(workflowsQ.data ?? []);
   const sessions = inProject(sessionsQ.data ?? []);
@@ -607,8 +608,8 @@ function Overview() {
             },
             ...(gatesQ.data
               ? (() => {
-                  const rows = gateRows((reposQ.data ?? []).filter(r => !r.hidden), bots, gatesQ.data.gates, gateRunsQ.data ?? []);
-                  return rows.length ? [{ id: 'gates', label: 'Gates', later: !gatesNeedLook(rows), node: <Gates rows={rows} /> }] : [];
+                  const rows = gateRows((reposQ.data ?? []).filter(r => !r.hidden), bots, gatesQ.data.gates, gateRunsQ.data ?? [], now, gateHealthQ.data ?? []);
+                  return rows.length ? [{ id: 'gates', label: 'Gates', later: !gatesNeedLook(rows, now), node: <Gates rows={rows} /> }] : [];
                 })()
               : []),
             { id: 'trends', label: 'You and your agents', node: <Trends sessions={sessions} decisions={decisions} checks={checks} bots={bots} /> },

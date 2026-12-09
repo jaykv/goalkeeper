@@ -5,6 +5,7 @@ import { type Hidden, hiddenFrom, privateSandbox, ReposService } from '../repos/
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService, type Store } from '../store/api.ts';
 import { GatesService, LAYERS, summary, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';
+import { health } from './health.ts';
 import { learn } from './learn.ts';
 import { suggest } from './suggest.ts';
 
@@ -40,7 +41,7 @@ export const feedback = (failed: GateResult[], gates: Gate[]) =>
 export function createGates(store: Store, runner: Runner): Gates & { runOne: (gate: Gate, workdir: string) => Promise<GateResult> } {
   const gates = store.collection<Gate>('gates');
   const runs = store.collection<GateRun>('gate-runs');
-  const runOne = async (gate: Gate, workdir: string): Promise<GateResult> => {
+  const once = async (gate: Gate, workdir: string): Promise<GateResult> => {
     const started = Date.now();
     try {
       const { exitCode, output } = await runner(gate.command, workdir);
@@ -48,6 +49,15 @@ export function createGates(store: Store, runner: Runner): Gates & { runOne: (ga
     } catch (error) {
       return { gateId: gate.id, name: gate.name, passed: false, exitCode: -1, output: error instanceof Error ? error.message : String(error), ms: Date.now() - started };
     }
+  };
+  // A failure is tried once more on the same code. If it passes then, the change was fine and the
+  // gate is flaky: the change goes on, and the gate is marked so a person sees it before they learn
+  // to shrug at red.
+  const runOne = async (gate: Gate, workdir: string): Promise<GateResult> => {
+    const first = await once(gate, workdir);
+    if (first.passed) return first;
+    const again = await once(gate, workdir);
+    return again.passed ? { ...again, ms: first.ms + again.ms, flaky: true } : { ...first, ms: first.ms + again.ms };
   };
   const list = (repoId?: string) => gates.all().filter(g => !repoId || g.repoId === repoId).sort((a, b) => a.createdAt - b.createdAt);
   return {
@@ -94,14 +104,16 @@ const setup: ServerSetup = ctx => {
       if (!own.length) return { ...change, evidence: [...change.evidence, { label: 'Gates', value: 'none set for this repository' }] };
       let results = await service.run(change.session.repoId, change.session.workdir);
       let revisions = 0;
+      const earlier: GateResult[][] = [];
       while (results.some(r => !r.passed) && revisions < REVISIONS) {
+        earlier.push(results);
         sessions.send(change.session.id, feedback(results.filter(r => !r.passed), own));
         await sessions.settled(change.session.id);
         revisions++;
         results = await service.run(change.session.repoId, change.session.workdir);
       }
       const passed = results.every(r => r.passed);
-      runs.put({ id: randomUUID(), sessionId: change.session.id, repoId: change.session.repoId, botId: change.bot.id, revisions, results, passed, createdAt: Date.now() });
+      runs.put({ id: randomUUID(), sessionId: change.session.id, repoId: change.session.repoId, botId: change.bot.id, revisions, results, ...(earlier.length && { earlier }), passed, createdAt: Date.now() });
       const evidence = [...change.evidence, { label: 'Gates', value: summary(results, revisions) }];
       if (passed) return { ...change, evidence };
       const failed = results.filter(r => !r.passed);
@@ -111,6 +123,8 @@ const setup: ServerSetup = ctx => {
   );
 
   ctx.route('GET', '/gates', ({ query }) => ({ gates: service.list(query.repoId || undefined), layers: LAYERS }));
+  // How each gate has behaved lately: how often it passes, how long it takes, and when it was flaky.
+  ctx.route('GET', '/gates/health', ({ query }) => health(service.list(query.repoId || undefined), service.runs(), Date.now(), Number(query.days) || undefined));
   ctx.route('GET', '/gates/runs', ({ query }) => service.runs().filter(r => !query.repoId || r.repoId === query.repoId).slice(0, 50));
   ctx.route('GET', '/gates/suggest/:repoId', ({ params }) => {
     const repo = repos.get(params.repoId!);

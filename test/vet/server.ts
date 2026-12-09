@@ -237,12 +237,17 @@ await (kernel as unknown as Universes).rewrite('home', () => {
 await kernel.setEnabled('deploy-tally', true);
 
 // Two repositories, so a flow that merges cannot change what the screens show.
-const wake = async (name: string, goal: string) => {
+const wake = async (name: string, goal: string, gates: { name: string; command: string }[] = []) => {
   const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+  for (const gate of gates) await call('POST', '/gates', { repoId, layer: 'tests', ...gate });
   const bot = await call('POST', '/bots', { name, repoId, runner: 'scripted', goal, measure: 'Every request is answered' });
   await call('POST', `/bots/${bot.id}/wake`, {});
 };
-await wake('Uptime Bot', 'The service stays up');
+// One gate fails once and passes when tried again on the same code, so Overview shows a flaky gate.
+await wake('Uptime Bot', 'The service stays up', [
+  { name: 'Health check', command: 'if [ -f .tried ]; then exit 0; fi; touch .tried; exit 1' },
+  { name: 'Unit tests', command: 'true' },
+]);
 await until(async () => (await call<unknown[]>('GET', '/decisions')).length === 3);
 await call('POST', '/dreams/settings', { everySessions: 0 });
 const [seeded] = await call<{ id: string }[]>('GET', '/repos');

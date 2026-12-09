@@ -113,6 +113,9 @@ How goalkeeper does each of these:
    is already recorded (gate runs, check verdicts, approvals) before running anything new.
 2. **Gates everywhere.** Hand-started sessions and workflow changes run the same gates before Merge
    is offered.
-3. **Gate health on Overview.** Pass rate and time per gate, so a slow or flaky gate is visible
-   before people learn to ignore it.
+3. **Gate health on Overview.** Shipped: per gate, a column per day for two weeks, pass rate,
+   median time, "slower" when this week takes half again as long as last, and "flaky" when a gate
+   failed and then passed on the same code (every failure is tried once more). Flaky or slowing
+   lifts the Gates section above the fold. Next: offer the fix in Needs you (quarantine is not
+   an option; a person decides whether to fix the gate or the code).
 4. **Mutation testing gate template**, so a repository can tell whether its tests would catch a bug.

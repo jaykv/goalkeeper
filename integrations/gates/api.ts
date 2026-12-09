@@ -31,7 +31,10 @@ export interface GateResult {
   exitCode: number;
   /** The end of what it printed, enough to fix it from. */
   output: string;
+  /** Time it took, both tries counted when it was tried again. */
   ms: number;
+  /** It failed, then passed when run again on the same code: the gate, not the change, is unsure. */
+  flaky?: boolean;
 }
 
 /** What a gate run on one change found. */
@@ -43,8 +46,39 @@ export interface GateRun {
   /** Rounds sent back to the agent with the failures before this result. */
   revisions: number;
   results: GateResult[];
+  /** What the gates found in the rounds before `results`, each one sent back to the agent. */
+  earlier?: GateResult[][];
   passed: boolean;
   createdAt: number;
+}
+
+/** How one gate behaved lately, from GET /gates/health. */
+export interface GateDay {
+  /** Start of the day, local to the server. */
+  day: number;
+  runs: number;
+  passed: number;
+  flaky: number;
+  /** Median time of that day's runs. */
+  ms?: number;
+}
+
+export interface GateHealth {
+  gateId: string;
+  repoId: string;
+  name: string;
+  layer: Layer;
+  runs: number;
+  passed: number;
+  flaky: number;
+  ms?: number;
+  /** Median time this past week against the week before, when both have runs. */
+  thisWeekMs?: number;
+  lastWeekMs?: number;
+  /** Takes at least half again as long as the week before, and at least 10 seconds more. */
+  slowing: boolean;
+  /** Oldest first, one per day. */
+  days: GateDay[];
 }
 
 /** A gate the repository already has the makings of, found in its own files. */
@@ -73,5 +107,8 @@ export const summary = (results: GateResult[], revisions: number) => {
     ? `failed ${failed.map(r => r.name).join(', ')}; passed ${results.length - failed.length} of ${results.length}${after}`
     : `passed all ${results.length} (${results.map(r => r.name).join(', ')})${after}`;
 };
+
+/** Worth a look: flaky this past week, or getting slower. */
+export const unwell = (h: GateHealth, now = Date.now()) => h.slowing || h.days.some(d => d.flaky && d.day >= now - 7 * 86_400_000);
 
 export const GatesService = defineService<Gates>('gates');
