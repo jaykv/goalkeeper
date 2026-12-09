@@ -27,7 +27,7 @@ export interface Usage {
 }
 
 /** Notes in full stop here; the rest are listed by title so the agent can look them up. */
-export const BRIEF_LIMIT = 6000;
+const BRIEF_LIMIT = 6000;
 const LISTED = 40;
 
 /** A note with no project or repository is for everyone. */
@@ -36,10 +36,10 @@ export const applies = (note: Note, session: { repoId: string; projectId?: strin
 
 /** Narrowest first: a project's own notes, then a repository's, then everyone's; newest first within each. */
 const narrowness = (n: Note) => (n.projectId ? 2 : 0) + (n.repoId ? 1 : 0);
-export const ordered = (notes: Note[]) =>
+const ordered = (notes: Note[]) =>
   [...notes].sort((a, b) => narrowness(b) - narrowness(a) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
 
-export interface Briefing {
+interface Briefing {
   text: string;
   /** Given in full. */
   full: Note[];

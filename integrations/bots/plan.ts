@@ -1,7 +1,7 @@
 /** What a lead session hands back, and how it is read. */
 import { z } from 'zod';
 
-export const MAX_DELEGATIONS = 3;
+const MAX_DELEGATIONS = 3;
 
 const planSchema = z.object({
   report: z.string().default(''),
@@ -18,7 +18,7 @@ const planSchema = z.object({
     .default([]),
 });
 
-export type Plan = z.infer<typeof planSchema>;
+type Plan = z.infer<typeof planSchema>;
 
 /** The last ```json block of the reply. */
 export function parsePlan(reply: string): Plan {

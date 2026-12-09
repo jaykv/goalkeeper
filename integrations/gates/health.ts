@@ -5,12 +5,11 @@
  */
 import type { Gate, GateDay, GateHealth, GateRun } from './api.ts';
 
-export type { GateDay, GateHealth };
 
 const DAY = 86_400_000;
-export const HEALTH_DAYS = 14;
+const HEALTH_DAYS = 14;
 
-export const median = (xs: number[]) => {
+const median = (xs: number[]) => {
   if (!xs.length) return undefined;
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);

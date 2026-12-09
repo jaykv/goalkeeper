@@ -12,7 +12,7 @@ export interface Skill {
   path: string;
 }
 
-export type Server =
+type Server =
   | { name: string; type: 'stdio'; command: string; args: string[]; env: Record<string, string>; cwd: string }
   | { name: string; type: 'streamable-http'; url: string; headers: Record<string, string> };
 

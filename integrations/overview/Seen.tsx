@@ -1,9 +1,9 @@
 /** When the person was last here, kept in this browser: what "while you were away" counts from. */
 import { useEffect, useState } from 'react';
 
-export const SEEN = 'goalkeeper.lastSeen';
+const SEEN = 'goalkeeper.lastSeen';
 /** When this visit began, as the last visit's end: written once per load by `SeenKeeper`. */
-export const AWAY_SINCE = 'goalkeeper.awaySince';
+const AWAY_SINCE = 'goalkeeper.awaySince';
 export const HOUR = 3_600_000;
 
 /** Mounted everywhere: notes when the person was last here, so the next visit knows what is new. */

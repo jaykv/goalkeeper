@@ -14,13 +14,13 @@ function stem(word: string): string {
   return word.replace(/(ies|ing|ed|es|s)$/, m => (m === 'ies' ? 'y' : ''));
 }
 
-export interface Doc {
+interface Doc {
   id: string;
   title: string;
   body: string;
 }
 
-export interface Ranked<T> {
+interface Ranked<T> {
   doc: T;
   score: number;
   /** The few lines that matched best, for showing in place of the whole text. */

@@ -25,7 +25,7 @@ export interface HostIssue {
   url?: string;
 }
 
-export interface ChangeRequest {
+interface ChangeRequest {
   url: string;
   number?: number;
 }
@@ -128,4 +128,4 @@ export function remoteAddress(remote: string): RemoteAddress | undefined {
 
 // For code host integrations. Server-only: a web page that imports this file uses its types and hooks.
 export { callApi, originOf, upstreamStatus } from './http.ts';
-export { authStatus, lastUrl, mustRun, runCli, type CliResult } from './cli.ts';
+export { authStatus, lastUrl, mustRun } from './cli.ts';

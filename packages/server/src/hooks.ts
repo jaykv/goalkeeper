@@ -9,7 +9,7 @@ interface Entry {
   run: (payload: any) => any;
 }
 
-export interface Incident {
+interface Incident {
   integration: string;
   hook: string;
   kind: 'blocked' | 'failed';

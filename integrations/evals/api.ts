@@ -50,7 +50,7 @@ export interface EvalRun {
   error?: string;
 }
 
-export interface Evals {
+interface Evals {
   list(): Eval[];
   /** Starts a run; resolves when it is scored. */
   run(id: string): Promise<EvalRun>;

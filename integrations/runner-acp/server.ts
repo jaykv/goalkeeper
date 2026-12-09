@@ -2,7 +2,6 @@ import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService, type AgentRunner } from '../sessions/api.ts';
 import { discoverModels, parseAgents, runAcp, type AcpModel } from './api.ts';
 
-export { parseAgents, runAcp, wrapped } from './api.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);

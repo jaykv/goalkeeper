@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 
 const cli = join(dirname(createRequire(import.meta.url).resolve('agent-browser/package.json')), 'bin', 'agent-browser.js');
 
-export const TOOLS = new Set(
+const TOOLS = new Set(
   [
     'open', 'read', 'snapshot', 'click', 'fill', 'type', 'press', 'check', 'uncheck', 'select', 'scroll',
     'wait_ms', 'wait_for_selector', 'wait_for_text', 'wait_for_load', 'screenshot', 'get_text', 'get_url',

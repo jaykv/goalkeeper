@@ -85,7 +85,7 @@ export const TESTS = {
   empty: 'is empty',
   'not-empty': 'is not empty',
 } as const;
-export type Test = keyof typeof TESTS;
+type Test = keyof typeof TESTS;
 
 /** `value` is a template, read when the step runs; `to` is what it is compared with (a template too). */
 export interface Condition {
@@ -104,7 +104,7 @@ export interface WorkflowAction {
   fields: { name: string; description: string; required?: boolean }[];
 }
 
-export type StepKind = Step['kind'];
+type StepKind = Step['kind'];
 
 export type Trigger =
   | { kind: 'manual' }

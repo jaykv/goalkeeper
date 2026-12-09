@@ -2,7 +2,7 @@
 import type { Session } from '@goalkeeper/sdk';
 import { JOBS, jobOf } from '../purposes/api.ts';
 
-export interface JobSpend {
+interface JobSpend {
   id: string;
   label: string;
   sessions: number;

@@ -2,7 +2,7 @@ import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
 /** A record about to be saved or removed (`value` absent), in any integration's collection. */
-export interface Write {
+interface Write {
   collection: string;
   id: string;
   value?: { id: string };

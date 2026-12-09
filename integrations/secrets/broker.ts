@@ -4,7 +4,7 @@
  */
 import type { Secret } from './api.ts';
 
-export interface BrokeredRequest {
+interface BrokeredRequest {
   url: string;
   method?: string;
   headers?: Record<string, string>;

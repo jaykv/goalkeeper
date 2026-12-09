@@ -45,7 +45,7 @@ export function cover(process: string, start: string): string {
   return `${process.trimEnd()}${process.trim() ? '\n' : ''}${start} `;
 }
 
-export interface Brief {
+interface Brief {
   goal: string;
   measure: string;
   process: string;

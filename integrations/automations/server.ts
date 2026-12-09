@@ -13,7 +13,7 @@ export interface Automation {
   lastError?: string;
 }
 
-export const isDue = (a: Automation, now: number) => now - a.lastRunAt >= a.everyMinutes * 60_000;
+const isDue = (a: Automation, now: number) => now - a.lastRunAt >= a.everyMinutes * 60_000;
 
 const setup: ServerSetup = ctx => {
   const automations = ctx.use(StoreService).collection<Automation>('automations');

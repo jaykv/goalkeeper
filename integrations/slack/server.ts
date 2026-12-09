@@ -3,7 +3,7 @@ import { DecisionHook } from '../needs-you/api.ts';
 import { WorkflowActionHook, WorkflowActionsHook } from '../workflows/api.ts';
 
 /** Slack reads <, > and & as markup, so a title cannot be allowed to write links or mentions. */
-export const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 const setup: ServerSetup = ctx => {
   const webhook = ctx.env('SLACK_WEBHOOK_URL')!;

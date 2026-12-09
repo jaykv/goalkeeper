@@ -9,7 +9,6 @@ import { Link } from 'react-router';
 import type { Run } from '../workflows/api.ts';
 
 import { HOUR, useAwaySince } from './Seen.tsx';
-export { SeenKeeper, useAwaySince, AWAY_SINCE } from './Seen.tsx';
 
 type Tone = 'done' | 'held' | 'healed' | 'failed' | 'waiting';
 interface Mark {

@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
-export const TOOLS = [
+const TOOLS = [
   {
     name: 'memory_search',
     description: 'Search notes and the records of earlier sessions on this repository, including detail lost to compaction.',

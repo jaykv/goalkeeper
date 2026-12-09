@@ -11,7 +11,7 @@ import { Readable, Writable } from 'node:stream';
 import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 import { transcript, type RunRequest, type ToolServer } from '../sessions/api.ts';
 
-export interface AcpAgent {
+interface AcpAgent {
   command: string;
   args: string[];
   env?: Record<string, string>;
@@ -31,7 +31,7 @@ export function parseAgents(text: string): Record<string, AcpAgent> {
  * Where coding agents keep their sign-in, by the program that owns it. Each agent is kept out of every
  * other agent's: a command Gemini runs cannot copy Claude Code's token. Only files that exist count.
  */
-export const SIGN_IN_FILES: Record<string, string[]> = {
+const SIGN_IN_FILES: Record<string, string[]> = {
   claude: ['.claude/.credentials.json'],
   codex: ['.codex/auth.json'],
   gemini: ['.gemini/oauth_creds.json'],
@@ -105,7 +105,7 @@ interface ConfigOption {
 }
 
 /** The models an agent offers, from the session settings it reports (the select whose category is "model"). */
-export function modelsOf(config: ConfigOption[] | null | undefined): { configId?: string; current?: string; models: AcpModel[] } {
+function modelsOf(config: ConfigOption[] | null | undefined): { configId?: string; current?: string; models: AcpModel[] } {
   const option = (config ?? []).find(o => o.category === 'model' && (o.type ?? 'select') === 'select');
   if (!option) return { models: [] };
   const flat = (option.options ?? []).flatMap(o => ('group' in o ? o.options : [o]));

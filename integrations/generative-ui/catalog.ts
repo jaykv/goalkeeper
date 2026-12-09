@@ -55,7 +55,7 @@ export const components = {
   },
 } as const;
 
-export const MAX_ELEMENTS = 150;
+const MAX_ELEMENTS = 150;
 
 /** Names a screen an integration declares in its manifest. */
 export const SCREEN_ID = /^[a-z][a-z0-9-]{0,40}$/;

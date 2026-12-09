@@ -15,11 +15,11 @@ import type { Sessions } from '../sessions/api.ts';
 import type { Store } from '../store/api.ts';
 import type { Bots } from './api.ts';
 
-export const WEEK = 7 * 86_400_000;
-export const SLOW_DOWN = 'Slow it down';
-export const HEAR_IT_BACK = 'Hear its job back';
-export const LEAVE_IT = 'Leave it as it is';
-export const CLEAR_REPORTS = 'Mark its old reports read';
+const WEEK = 7 * 86_400_000;
+const SLOW_DOWN = 'Slow it down';
+const HEAR_IT_BACK = 'Hear its job back';
+const LEAVE_IT = 'Leave it as it is';
+const CLEAR_REPORTS = 'Mark its old reports read';
 
 /** Words a person uses when a Bot got it wrong. */
 const FRICTION = /\b(stop|wrong|i said|i told you|undo|not what i|that's not|thats not|again|no,)\b/i;
@@ -34,7 +34,7 @@ export function sameJob(a: string, b: string): boolean {
 }
 
 /** Slower, on the same steps the New Bot form offers. */
-export const slower = (minutes: number) => [60, 240, 1440, 10_080].find(m => m > minutes) ?? minutes;
+const slower = (minutes: number) => [60, 240, 1440, 10_080].find(m => m > minutes) ?? minutes;
 
 type Kind = 'slow' | 'brief' | 'stuck' | 'duplicate';
 

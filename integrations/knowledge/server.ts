@@ -9,7 +9,6 @@ import { KnowledgeSearchHook, KnowledgeService, type Hit } from './api.ts';
 import { applies, brief, expandPlaybook, tokens, type Note, type Usage } from './brief.ts';
 import { rank, words } from './search.ts';
 
-export { applies, expandPlaybook, type Note } from './brief.ts';
 
 type Scope = Pick<Session, 'id' | 'repoId' | 'projectId'>;
 

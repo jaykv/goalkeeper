@@ -7,7 +7,7 @@ import { CompactionHook, SessionsService, TurnEventHook, TurnHook } from '../ses
 
 type Attributes = Record<string, string | number | boolean | undefined>;
 
-export const attributes = (values: Attributes) =>
+const attributes = (values: Attributes) =>
   Object.entries(values)
     .filter(([, v]) => v !== undefined)
     .map(([key, v]) => ({

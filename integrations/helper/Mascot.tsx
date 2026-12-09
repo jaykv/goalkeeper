@@ -1,5 +1,5 @@
 /** Keeper: a small round goalkeeper with big gloves. */
-export type Mood = 'idle' | 'thinking' | 'waiting';
+type Mood = 'idle' | 'thinking' | 'waiting';
 
 export function Mascot({ mood = 'idle', size = 52 }: { mood?: Mood; size?: number }) {
   return (

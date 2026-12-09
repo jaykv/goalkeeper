@@ -5,7 +5,7 @@ import type { Note } from './brief.ts';
 
 export type { Note } from './brief.ts';
 
-export interface Knowledge {
+interface Knowledge {
   /** Adds or replaces the playbook called `/name`. */
   setPlaybook(name: string, body: string, repoId?: string): void;
   /** Every note and playbook, for anyone indexing them. Hear changes on `store.write` to the `knowledge` collection. */

@@ -7,7 +7,7 @@ import type { ToolHooks } from '../sessions/api.ts';
 const script = fileURLToPath(new URL('./tool-hook.mjs', import.meta.url));
 const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 
-export async function answer(raw: string, hooks: ToolHooks): Promise<object> {
+async function answer(raw: string, hooks: ToolHooks): Promise<object> {
   const event = JSON.parse(raw);
   const call = { tool: String(event.tool_name), input: event.tool_input };
   if (event.hook_event_name === 'PreToolUse') return hooks.before(call);

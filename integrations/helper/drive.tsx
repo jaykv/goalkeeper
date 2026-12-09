@@ -16,7 +16,7 @@ const words = (el: Element) =>
 const SHOWN = 'h1, h2, h3, button, a[href], [role="button"], [role="tab"], label, input, textarea, select';
 
 /** What is on screen, in order, for Keeper to read: headings, controls and fields. */
-export function outline(): string[] {
+function outline(): string[] {
   const seen = new Set<string>();
   const lines: string[] = [];
   for (const el of document.querySelectorAll(SHOWN)) {
@@ -36,7 +36,7 @@ export function outline(): string[] {
 }
 
 /** The control best named by `target`: exact words first, then words that start or contain it. */
-export function find(target: string, selector = `${SHOWN}, [data-testid]`): HTMLElement | undefined {
+function find(target: string, selector = `${SHOWN}, [data-testid]`): HTMLElement | undefined {
   const want = target.toLowerCase().trim();
   const all = [...document.querySelectorAll<HTMLElement>(selector)].filter(el => outside(el) && visible(el));
   const named = (el: HTMLElement) => [words(el), el.dataset.testid ?? ''].map(w => w.toLowerCase());

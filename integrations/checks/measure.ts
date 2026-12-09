@@ -1,10 +1,10 @@
 import type { Verdict } from '@goalkeeper/sdk';
 import { type Hidden, privateSandbox } from '../repos/api.ts';
 
-export const SAMPLES = 3;
+const SAMPLES = 3;
 
 /** The last number printed. */
-export function parseNumber(output: string): number {
+function parseNumber(output: string): number {
   const found = output.match(/-?\d+(\.\d+)?/g)?.at(-1);
   if (found === undefined) throw new Error(`The measure printed no number: ${output.slice(-200)}`);
   return Number(found);

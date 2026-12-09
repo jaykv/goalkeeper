@@ -15,7 +15,7 @@ export interface Role {
   name: string;
 }
 
-export interface Entry {
+interface Entry {
   /** Stable, from the name: links and tests can name one. */
   id: string;
   kind: Kind;
@@ -122,4 +122,3 @@ export function entries(): Entry[] {
   return [...found.values()];
 }
 
-export { TEST };

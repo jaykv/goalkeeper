@@ -41,9 +41,8 @@ export interface CommandScope {
   session?: Session;
 }
 
-export { commandIn } from './commands.ts';
 
-export interface ToolCall {
+interface ToolCall {
   /** The runner's own name for the tool: "Bash" in Claude Code, "mastra_workspace_execute_command" in Mastra. */
   tool: string;
   input: any;
@@ -171,7 +170,7 @@ export interface Sessions {
 }
 
 /** What a turn is about to be given. */
-export interface TurnStart {
+interface TurnStart {
   session: Session;
   prompt: string;
   instructions: string;
@@ -223,7 +222,7 @@ export interface ModelAttempt {
   reason?: string;
 }
 
-export type AttemptOutcome = Omit<ModelAttempt, 'retry'> & { ok: boolean; error?: string; ms: number };
+type AttemptOutcome = Omit<ModelAttempt, 'retry'> & { ok: boolean; error?: string; ms: number };
 
 /** Before: choose the agent and model to try, or retry after a failure. After: how the try went. */
 export const ModelAttemptHook = defineHook<ModelAttempt, AttemptOutcome>('model.attempt');
@@ -279,4 +278,4 @@ export const lastReply = (events: SessionEvent[]): string => {
 };
 
 // Shared with other integrations. Server-only: a web page that imports this file uses its types and hooks.
-export { fileToolServer, type FileTools, type ToolSpec } from './file-tools.ts';
+export { fileToolServer, type ToolSpec } from './file-tools.ts';

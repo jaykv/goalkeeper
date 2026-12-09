@@ -5,7 +5,7 @@
  */
 import type { DecideAnswer, Question } from './api.ts';
 
-export const MAX_QUESTIONS = 8;
+const MAX_QUESTIONS = 8;
 const KEY = /^[a-z_][a-z0-9_]{0,39}$/i;
 
 /** Checks a decide step's questions as a person or agent wrote them. */

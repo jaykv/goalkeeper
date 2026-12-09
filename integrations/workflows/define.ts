@@ -5,9 +5,9 @@ import { checkQuestions } from './decide.ts';
 export const MAX_STEPS = 40;
 export const MAX_ROUNDS = 20;
 /** What may go inside a branch, loop or path: everything but another parallel or repeat. */
-export const NESTED: Step['kind'][] = ['agent', 'check', 'approval', 'report', 'run', 'http', 'set', 'branch', 'action', 'decide'];
+const NESTED: Step['kind'][] = ['agent', 'check', 'approval', 'report', 'run', 'http', 'set', 'branch', 'action', 'decide'];
 /** Steps that never start a model. */
-export const DETERMINISTIC: Step['kind'][] = ['check', 'run', 'http', 'set', 'branch', 'action'];
+const DETERMINISTIC: Step['kind'][] = ['check', 'run', 'http', 'set', 'branch', 'action'];
 const NAME = /^[a-z_][a-z0-9_]{0,39}$/i;
 
 const text = (value: unknown, name: string, max = 20_000) => {
@@ -19,7 +19,7 @@ const text = (value: unknown, name: string, max = 20_000) => {
 const word = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : undefined);
 
 /** Every step, nested ones included. */
-export function flatten(steps: Step[]): Step[] {
+function flatten(steps: Step[]): Step[] {
   return steps.flatMap(step =>
     step.kind === 'parallel' ? [step, ...step.branches.flatMap(flatten)]
     : step.kind === 'repeat' ? [step, ...flatten(step.steps)]
@@ -29,7 +29,7 @@ export function flatten(steps: Step[]): Step[] {
 }
 
 /** A step id from its title, so whoever writes a workflow need not invent one: "Fetch issues" → fetch-issues. */
-export const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
+const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
 
 const fields = (value: unknown, where: string, max = 20): Record<string, string> => {
   if (value === undefined || value === null) return {};
@@ -43,7 +43,7 @@ const fields = (value: unknown, where: string, max = 20): Record<string, string>
   }));
 };
 
-export function checkCondition(raw: any, where: string): Condition {
+function checkCondition(raw: any, where: string): Condition {
   if (!raw || typeof raw !== 'object') throw new Error(`${where}: say when, as {value, is, to}`);
   const value = typeof raw.value === 'string' ? raw.value : '';
   if (!value.trim()) throw new Error(`${where}: what to test is required, such as "{{last}}"`);
@@ -78,7 +78,7 @@ export function holds(c: Condition, value: string, to = c.to ?? ''): boolean {
 }
 
 /** Raises a plain error with the step's name in it; the route turns it into a 400. */
-export function checkSteps(raw: unknown, nested = false, used = new Set<string>()): Step[] {
+function checkSteps(raw: unknown, nested = false, used = new Set<string>()): Step[] {
   if (!Array.isArray(raw) || raw.length === 0) throw new Error(nested ? 'A branch or loop needs at least one step' : 'Add at least one step');
   return raw.map((input: any, i): Step => {
     const kind = input?.kind;
@@ -166,7 +166,7 @@ export function checkSteps(raw: unknown, nested = false, used = new Set<string>(
   });
 }
 
-export function checkTrigger(raw: any): Trigger {
+function checkTrigger(raw: any): Trigger {
   if (raw?.kind === 'schedule') {
     const everyMinutes = Math.trunc(Number(raw.everyMinutes));
     if (!(everyMinutes >= 5)) throw new Error('Run every 5 minutes or more');
@@ -209,7 +209,7 @@ export function lastLines(text: string, max: number): string {
   return `…\n${cut}`;
 }
 
-export interface Values {
+interface Values {
   input: string;
   last: string;
   steps: Record<string, string>;
@@ -219,7 +219,7 @@ export interface Values {
 }
 
 /** Into JSON text by a dotted path (`items.0.title`); '' when there is nothing there. */
-export function pick(text: string, path: string[]): string {
+function pick(text: string, path: string[]): string {
   if (!path.length) return text;
   let at: unknown;
   try {

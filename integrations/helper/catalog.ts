@@ -6,7 +6,7 @@ import { workflowGuide } from '../workflows/api.ts';
  * you to: credentials, approving or merging work, and bringing in another universe stay in your hands
  * on their own pages.
  */
-export const READS = [
+const READS = [
   '/projects', '/repos', '/bots', '/sessions', '/decisions', '/principles', '/knowledge', '/automations', '/workflows',
   '/themes', '/universes', '/gallery', '/artifacts', '/plugins', '/secrets', '/providers', '/runners', '/integrations',
 ];
@@ -19,7 +19,7 @@ interface Change {
   body?: string;
 }
 
-export const CHANGES: Change[] = [
+const CHANGES: Change[] = [
   { method: 'POST', path: '/projects', does: 'Create a project', body: '{name, goal, repoIds}' },
   { method: 'POST', path: '/projects/:id', does: 'Change a project', body: '{name, goal, repoIds}' },
   { method: 'DELETE', path: '/projects/:id', does: 'Delete a project' },

@@ -16,7 +16,7 @@ export interface Repo {
   hidden?: boolean;
 }
 
-export interface Copy {
+interface Copy {
   workdir: string;
   branch: string;
   baseSha: string;
@@ -71,5 +71,5 @@ export const ReposService = defineService<Repos>('repos');
 // Helpers other integrations share. Server-only: a web page that imports this file uses its types and hooks.
 export { git } from './git.ts';
 export { readInside } from './files.ts';
-export { parseHosts, parseRemote } from './hosts.ts';
-export { hiddenFrom, isolation, privateSandbox, type Hidden } from './sandbox.ts';
+export { parseRemote } from './hosts.ts';
+export { hiddenFrom, privateSandbox, type Hidden } from './sandbox.ts';

@@ -24,7 +24,7 @@ export const JOBS: Job[] = [
 export const NO_MODEL = { label: 'Checks and scores', usedBy: 'Gates, Evals scores, workflow steps marked "no model"' };
 
 /** The job a session is for when whoever started it did not say. */
-export const MODE_JOBS: Record<string, JobId> = {
+const MODE_JOBS: Record<string, JobId> = {
   plan: 'plan',
   lead: 'plan',
   restate: 'plan',

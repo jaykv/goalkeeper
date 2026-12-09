@@ -4,7 +4,7 @@ import { ChangeHook } from '../bots/api.ts';
 import { ReposService } from '../repos/api.ts';
 import { lastReply, SessionsService } from '../sessions/api.ts';
 
-export type Verdict = 'merge' | 'do not merge' | undefined;
+type Verdict = 'merge' | 'do not merge' | undefined;
 
 /** The reviewer's last word; a "Verdict:" quoted earlier in its findings does not count. */
 export const verdict = (reply: string): Verdict =>

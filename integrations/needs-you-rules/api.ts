@@ -2,7 +2,6 @@ import type { Decision } from "@goalkeeper/sdk";
 import { defineService } from "@goalkeeper/sdk/server";
 
 import type { Source } from "./sources.ts";
-export { SOURCES, type Source } from "./sources.ts";
 
 /**
  * Files matching reports away as read. Only reports: a rule never answers anything that asks a

@@ -49,7 +49,7 @@ export function takeEnvironment(integrations: LoadedIntegration[]): Environment 
   return { passphrase, held };
 }
 
-export interface KernelOptions {
+interface KernelOptions {
   environment?: Environment;
   /** Replaces the default of this data folder's own records and key. */
   privatePaths?: string[];

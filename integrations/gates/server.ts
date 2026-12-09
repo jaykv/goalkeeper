@@ -12,14 +12,14 @@ import { learn } from './learn.ts';
 import { suggest } from './suggest.ts';
 
 /** Rounds of "here is what failed, fix it" before a change is held back. Cheap: no model judges. */
-export const REVISIONS = 2;
+const REVISIONS = 2;
 export { summary };
 const TAIL = 4000;
 
-export type Runner = (command: string, workdir: string) => Promise<{ exitCode: number; output: string }>;
+type Runner = (command: string, workdir: string) => Promise<{ exitCode: number; output: string }>;
 
 /** Runs a command in the sandbox, because the copy it runs in holds code an agent wrote. */
-export const sandboxed =
+const sandboxed =
   (hidden?: Hidden): Runner =>
   async (command, workdir) => {
     const sandbox = await privateSandbox({ workingDirectory: workdir, env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', CI: '1' } }, hidden);
@@ -33,14 +33,14 @@ export const sandboxed =
   };
 
 /** What the agent is sent when its change fails: the failures, and the one thing it may not do. */
-export const feedback = (failed: GateResult[], gates: Gate[]) =>
+const feedback = (failed: GateResult[], gates: Gate[]) =>
   [
     `Your change fails ${failed.length === 1 ? 'one of the codebase’s own gates' : `${failed.length} of the codebase’s own gates`}. These are commands, not opinions: fix the code until they pass.`,
     'Do not edit, skip, weaken or delete a gate, a test or a lint rule to get them green; if one is wrong, leave it and say why in your reply.',
     ...failed.map(r => `## ${r.name}: \`${gates.find(g => g.id === r.gateId)?.command}\` (exit ${r.exitCode})\n\`\`\`\n${r.output.slice(-TAIL)}\n\`\`\``),
   ].join('\n\n');
 
-export function createGates(store: Store, runner: Runner, onFlaky?: (gate: Gate, result: GateResult) => void): Gates & { runOne: (gate: Gate, workdir: string) => Promise<GateResult> } {
+function createGates(store: Store, runner: Runner, onFlaky?: (gate: Gate, result: GateResult) => void): Gates & { runOne: (gate: Gate, workdir: string) => Promise<GateResult> } {
   const gates = store.collection<Gate>('gates');
   const runs = store.collection<GateRun>('gate-runs');
   const once = async (gate: Gate, workdir: string): Promise<GateResult> => {

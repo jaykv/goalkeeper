@@ -163,7 +163,7 @@ function Node({ step, run }: { step: Step; run?: Run }) {
 }
 
 /** The measure through a loop: the best so far as a line, each round as a dot (hollow if undone). */
-export function Trend({ state, direction }: { state: StepState; direction: 'up' | 'down' }) {
+function Trend({ state, direction }: { state: StepState; direction: 'up' | 'down' }) {
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
   const start = mean(state.baseline ?? []);
   const rounds = (state.rounds ?? []).map(r => ({ value: mean(r.samples), kept: r.kept }));

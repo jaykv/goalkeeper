@@ -21,10 +21,10 @@ import { decidePrompt, readAnswers, said } from './decide.ts';
 import { holds, lastLines, render } from './define.ts';
 import type { HttpReply, HttpRequest } from './http.ts';
 
-export const LOOK_MODE = 'workflow-look';
+const LOOK_MODE = 'workflow-look';
 const OUTPUT_LIMIT = 8000;
 
-export interface Deps {
+interface Deps {
   store: Store;
   hooks: Hooks;
   repos: Repos;

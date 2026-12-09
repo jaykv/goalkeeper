@@ -1,7 +1,7 @@
 import { defineService } from "@goalkeeper/sdk/server";
 import type { Theme } from "./theme.ts";
 
-export interface Themes {
+interface Themes {
   /** The theme in use. */
   active(): Theme & { builtin: boolean };
   /**

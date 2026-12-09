@@ -9,9 +9,9 @@ import { ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 
 /** The folders that hold skills, most specific last: a repository's skill wins over yours of the same name. */
-export const FOLDERS = ['.agents', '.claude'];
+const FOLDERS = ['.agents', '.claude'];
 
-export interface Found extends Skill {
+interface Found extends Skill {
   /** "yours" from the home folder, "repository" from the repository. */
   from: 'yours' | 'repository';
   folder: string;

@@ -23,7 +23,7 @@ export interface SignInRun {
 const plain = (text: string) => text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, '').replace(/\r(?!\n)/g, '\n');
 
 /** The first https address in what a CLI printed, trimmed of the punctuation around it. */
-export const firstUrl = (text: string) => text.match(/https?:\/\/[^\s"'<>)\]]+/)?.[0]?.replace(/[.,;:]+$/, '');
+const firstUrl = (text: string) => text.match(/https?:\/\/[^\s"'<>)\]]+/)?.[0]?.replace(/[.,;:]+$/, '');
 
 export function signIns(onDone: (id: string) => void) {
   const runs = new Map<string, SignInRun & { child?: ChildProcess }>();

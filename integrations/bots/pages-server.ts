@@ -15,7 +15,7 @@ import type { Bots } from './api.ts';
 
 type Ctx = Parameters<ServerSetup>[0];
 
-export interface BotPage {
+interface BotPage {
   /** `<botId>:<name>` */
   id: string;
   botId: string;
@@ -25,7 +25,7 @@ export interface BotPage {
   at: number;
 }
 
-export interface LogEntry {
+interface LogEntry {
   id: string;
   botId: string;
   log: string;
@@ -51,7 +51,7 @@ interface FormProps {
   fields: FormField[];
 }
 
-export const PAGE_TOOLS = [
+const PAGE_TOOLS = [
   {
     name: 'bot_page',
     description: `Draw one of your pages, or replace it. People open it from your page in the app, use its buttons and fill in its forms. The spec is {"root": "<key>", "elements": {"<key>": {"type", "props", "children": ["<key>"]}}}. A Form saves entries to one of your logs, which you read every time you wake: use one to collect the feedback you need. Components:\n${guide()}`,

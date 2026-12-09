@@ -24,7 +24,7 @@ function parseBaseUrl(input: string): string {
   return url.href.replace(/\/$/, '');
 }
 
-export const requestHeaders = (p: Pick<Provider, 'auth' | 'apiKey' | 'headers'>): Record<string, string> => ({
+const requestHeaders = (p: Pick<Provider, 'auth' | 'apiKey' | 'headers'>): Record<string, string> => ({
   ...p.headers,
   ...(p.apiKey ? (p.auth === 'bearer' ? { authorization: `Bearer ${p.apiKey}` } : { 'x-api-key': p.apiKey }) : {}),
 });
@@ -53,7 +53,7 @@ async function call(provider: Provider, path: string, body?: unknown): Promise<a
 }
 
 /** Facts for the listed models only: non-negative numbers and a yes/no for images. */
-export function parseFacts(value: unknown, models: string[]): Record<string, ModelFacts> {
+function parseFacts(value: unknown, models: string[]): Record<string, ModelFacts> {
   if (value === undefined || value === null) return {};
   if (typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'facts must be an object keyed by model id');
   const out: Record<string, ModelFacts> = {};

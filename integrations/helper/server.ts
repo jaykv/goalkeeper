@@ -9,7 +9,7 @@ import { fileToolServer, SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { allowed, guide, readable } from './catalog.ts';
 
-export type Change =
+type Change =
   | { kind: 'call'; method: 'POST' | 'DELETE'; path: string; body?: unknown; why: string }
   | { kind: 'integration'; integration: string; enabled?: boolean; settings?: Record<string, unknown>; why: string }
   | { kind: 'new-integration'; id: string; name: string; description: string; server: string; screens?: ScreenDeclaration[]; why: string };
@@ -34,7 +34,7 @@ export interface Action {
 }
 
 /** What the person's window last said it shows. */
-export interface View {
+interface View {
   path: string;
   title: string;
   /** Headings, buttons, links and fields on screen, in order. */

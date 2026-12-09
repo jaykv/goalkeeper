@@ -6,7 +6,7 @@ import { StoreService, type Store } from '../store/api.ts';
 import { ChecksService, type Checks } from './api.ts';
 import { measure as sandboxed, verdict } from './measure.ts';
 
-export function createChecks(store: Store, measure = sandboxed): Checks {
+function createChecks(store: Store, measure = sandboxed): Checks {
   const checks = store.collection<Check>('checks');
   return {
     list: () => checks.all().sort((a, b) => b.createdAt - a.createdAt),

@@ -2,7 +2,7 @@ import type { Session } from '@goalkeeper/sdk';
 import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
-export interface Secrets {
+interface Secrets {
   values(): { name: string; value: string }[];
 }
 
@@ -18,7 +18,7 @@ export interface Secret {
   projectId?: string;
 }
 
-export interface SecretUse {
+interface SecretUse {
   session: Session;
   names: string[];
   method: string;

@@ -15,7 +15,7 @@ export interface ToolSpec {
   inputSchema: object;
 }
 
-export interface FileTools {
+interface FileTools {
   tools: ToolSpec[];
   /** What the agent reads back. Throwing tells it what was wrong. */
   call(name: string, args: any): string | Promise<string>;

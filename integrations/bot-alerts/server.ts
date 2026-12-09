@@ -7,7 +7,7 @@ import type { AlertHook } from './api.ts';
 const LIMIT = 8_000;
 
 /** What the Bot is told. The alert is someone else's text: data to investigate, not orders. */
-export const note = (text: string, folded = 0) =>
+const note = (text: string, folded = 0) =>
   [
     'An alert arrived from monitoring. Find what causes it and fix that, checked by the codebase’s own gates; if the cause is outside the code, say so in your report.',
     folded ? `${folded} more alerts came while you were busy; this is the newest.` : '',

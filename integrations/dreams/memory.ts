@@ -78,7 +78,7 @@ End with exactly one fenced json block:
 
 Every note and skill needs a quote copied exactly from the record; without one it is thrown away. Use "everywhere" only for a person's own preference. Propose a skill only for a procedure that worked and will recur. All lists may be empty.`;
 
-export interface Applied {
+interface Applied {
   changed: Memory[];
   changes: string[];
   rejected: string[];

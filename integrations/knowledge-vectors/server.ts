@@ -26,7 +26,7 @@ interface Cached {
   vector: number[];
 }
 
-export interface Status {
+interface Status {
   model: string;
   /** How much meaning counts against matching words, 0 to 1. */
   weight: number;

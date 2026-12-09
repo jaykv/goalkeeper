@@ -21,7 +21,7 @@ export interface Board {
   post(message: NewMessage): Message;
 }
 
-export type NewMessage = Pick<Message, 'author' | 'text'> & { channel?: string; re?: string; sessionId?: string; projectId?: string };
+type NewMessage = Pick<Message, 'author' | 'text'> & { channel?: string; re?: string; sessionId?: string; projectId?: string };
 
 export const BoardPostHook = defineHook<NewMessage, Message>('board.post');
 

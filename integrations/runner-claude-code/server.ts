@@ -18,7 +18,7 @@ const isFile = (path: string) => {
 };
 
 /** Agent shell commands run in Claude Code's OS sandbox, with no way to opt out of it. */
-export const sandboxSettings = (network: RunRequest['network'], private_: string[] = [], hooks?: object) =>
+const sandboxSettings = (network: RunRequest['network'], private_: string[] = [], hooks?: object) =>
   JSON.stringify({
     ...(hooks ? { hooks } : {}),
     // The server's own records, provider keys and secrets among them.

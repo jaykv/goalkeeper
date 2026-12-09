@@ -17,7 +17,7 @@ import { HttpError, requireString, type IntegrationContext, type Portable } from
 import { every } from '@goalkeeper/sdk';
 import { ShareHook } from './api.ts';
 
-export const SHARE_FORMAT = 'goalkeeper.share/1';
+const SHARE_FORMAT = 'goalkeeper.share/1';
 /** The public page (site/ in this repository, on GitHub Pages) that shows a code to anyone. */
 export const PUBLIC_SHARE_PAGE = 'https://jaykv.github.io/goalkeeper/';
 
@@ -37,7 +37,7 @@ export function sharePage(setting: string | undefined): string {
 }
 const MAX_BYTES = 200_000;
 /** Found anywhere in what was pasted: a bare code, a link carrying one, a chat message around it. */
-export const CODE = /gk1\.([a-z][a-z0-9-]*)\.([A-Za-z0-9_-]+)/;
+const CODE = /gk1\.([a-z][a-z0-9-]*)\.([A-Za-z0-9_-]+)/;
 
 /**
  * About the share itself, after the Standard Agents spec's package metadata: which version of the
@@ -54,7 +54,7 @@ export interface About {
   requires?: string[];
 }
 
-export interface Shared {
+interface Shared {
   format: typeof SHARE_FORMAT;
   kind: string;
   item: Record<string, any>;
@@ -143,7 +143,7 @@ export interface Ask {
 const filled = (v: unknown) => v !== undefined && v !== null && v !== '' && !(typeof v === 'object' && Object.keys(v as object).length === 0);
 
 /** What may travel, and a line for each thing that stayed behind. */
-export function forShare(record: Record<string, any>, part: Portable): { item: Record<string, any>; left: string[] } {
+function forShare(record: Record<string, any>, part: Portable): { item: Record<string, any>; left: string[] } {
   const item = structuredClone(record);
   const left: string[] = [];
   for (const field of [...LOCAL, ...(part.omit ?? []), ...(part.stamp ?? [])]) delete item[field];
@@ -188,7 +188,7 @@ const said = (field: string, value: unknown) =>
   field === 'intervalMinutes' && typeof value === 'number' ? `Wakes ${every(value)}` : field === 'enabled' && value === true ? 'Switched on' : `${field}: ${JSON.stringify(value)}`;
 
 /** What it would run or start doing on its own: each arrives off unless ticked. */
-export function asks(item: Record<string, any>, part: Portable): Ask[] {
+function asks(item: Record<string, any>, part: Portable): Ask[] {
   const found: Ask[] = [];
   const runs = (part.runs ?? []).filter(field => filled(item[field]));
   if (runs.length) found.push({ id: 'runs', title: 'Keep what it runs on your machine', detail: runs.map(field => `${field}: ${JSON.stringify(item[field])}`).join('; ') });
@@ -198,7 +198,7 @@ export function asks(item: Record<string, any>, part: Portable): Ask[] {
 }
 
 /** The item as it will be added, given what the person ticked. */
-export function settle(item: Record<string, any>, part: Portable, keep: string[]): Record<string, any> {
+function settle(item: Record<string, any>, part: Portable, keep: string[]): Record<string, any> {
   const out = structuredClone(item);
   if (!keep.includes('runs')) for (const field of part.runs ?? []) delete out[field];
   if (!keep.includes('arrive')) Object.assign(out, structuredClone(part.arrive ?? {}));
@@ -207,7 +207,7 @@ export function settle(item: Record<string, any>, part: Portable, keep: string[]
   return out;
 }
 
-export interface Placement {
+interface Placement {
   repoId: string;
   projectId?: string;
   runner?: string;

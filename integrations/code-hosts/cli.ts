@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { HttpError } from '@goalkeeper/sdk/server';
 
-export interface CliResult {
+interface CliResult {
   stdout: string;
   stderr: string;
   code: number;
@@ -11,7 +11,7 @@ export interface CliResult {
  * Runs a host's command line tool with no prompts and no colour. `env` adds to the server's own
  * environment, for tokens saved in Settings that the server's environment no longer holds.
  */
-export function runCli(command: string, args: string[], options: { cwd?: string; env?: Record<string, string | undefined>; timeout?: number } = {}): Promise<CliResult> {
+function runCli(command: string, args: string[], options: { cwd?: string; env?: Record<string, string | undefined>; timeout?: number } = {}): Promise<CliResult> {
   const env = { ...process.env, NO_COLOR: '1', GH_PROMPT_DISABLED: '1', GLAB_NO_PROMPT: '1' } as Record<string, string | undefined>;
   for (const [name, value] of Object.entries(options.env ?? {})) if (value) env[name] = value;
   return new Promise((resolve, reject) => {

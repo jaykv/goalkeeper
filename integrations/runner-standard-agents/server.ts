@@ -7,7 +7,7 @@
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService, transcript, type AgentRunner, type RunRequest } from '../sessions/api.ts';
 
-export interface Runtime {
+interface Runtime {
   /** The runtime's prefix, such as https://agents.example.com/api. */
   url: string;
   token: string;

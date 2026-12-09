@@ -22,7 +22,7 @@ export interface Entry {
 export const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
 /** Keys in order, so that anyone can recompute a hash from an export. */
-export const canonical = (value: unknown): string =>
+const canonical = (value: unknown): string =>
   Array.isArray(value)
     ? `[${value.map(canonical).join(',')}]`
     : value && typeof value === 'object'
@@ -33,7 +33,7 @@ export const canonical = (value: unknown): string =>
           .join(',')}}`
       : JSON.stringify(value) ?? 'null';
 
-export const hashOf = ({ hash: _, ...entry }: Entry) => sha(canonical(entry));
+const hashOf = ({ hash: _, ...entry }: Entry) => sha(canonical(entry));
 
 const GENESIS = '0'.repeat(64);
 

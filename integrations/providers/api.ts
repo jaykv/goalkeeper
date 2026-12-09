@@ -44,7 +44,7 @@ export function costOf(usage: { inputTokens?: number; outputTokens?: number; cac
 export type PublicProvider = Omit<Provider, 'apiKey' | 'headers'> & { hasKey: boolean; headerNames: string[] };
 
 /** The shape Mastra takes for an OpenAI-compatible model. */
-export interface ModelEndpoint {
+interface ModelEndpoint {
   providerId: string;
   modelId: string;
   url: string;
@@ -52,7 +52,7 @@ export interface ModelEndpoint {
   headers: Record<string, string>;
 }
 
-export interface Providers {
+interface Providers {
   models(): { id: string; label: string }[];
   resolve(id: string): ModelEndpoint | undefined;
   /** Prices and limits for a `<provider>/<model>` id, where someone gave them. */

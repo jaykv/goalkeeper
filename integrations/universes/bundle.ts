@@ -48,7 +48,7 @@ function readFiles(dir: string): Record<string, string> {
   return files;
 }
 
-export interface ExportOptions {
+interface ExportOptions {
   name: string;
   description: string;
   personal: boolean;
@@ -109,13 +109,13 @@ export function exportBundle(host: UniverseHost, id: string, { name, description
   return { bundle: { format: FORMAT, name, description, personal, integrations: { choices, settings }, records, files: readFiles(dir), needs: [] }, needs };
 }
 
-export interface ReviewItem {
+interface ReviewItem {
   id: string;
   title: string;
   detail: string;
 }
 
-export interface RepoPlan {
+interface RepoPlan {
   id: string;
   name: string;
   url?: string;
@@ -136,7 +136,7 @@ export interface Review {
   outline: OutlineGroup[];
 }
 
-export type RepoChoice = { path: string } | { clone: true } | { skip: true };
+type RepoChoice = { path: string } | { clone: true } | { skip: true };
 
 const isRepo = (path: string) => isAbsolute(path) && existsSync(join(path, '.git'));
 
@@ -300,8 +300,8 @@ export function applyBundle(host: UniverseHost, id: string, bundle: Bundle, { ap
 
 // ---- kept in a git repository ----
 
-export const FOLDER = '.goalkeeper/universes';
-export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'universe';
+const FOLDER = '.goalkeeper/universes';
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'universe';
 
 export function universesIn(repoPath: string): { file: string; name: string; description: string }[] {
   const dir = join(repoPath, FOLDER);
