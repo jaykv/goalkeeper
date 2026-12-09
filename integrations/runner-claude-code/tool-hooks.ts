@@ -32,7 +32,7 @@ export function serveToolHooks(dir: string, hooks: ToolHooks) {
         .catch(() => {});
     }
   }, 20);
-  const entry = [{ matcher: '*', hooks: [{ type: 'command', command: `${quote(process.execPath)} ${quote(script)} ${quote(dir)}`, timeout: 60 }] }];
+  const entry = [{ matcher: '*', hooks: [{ type: 'command', command: `${quote(process.execPath)} ${quote(script)} ${quote(dir)}`, timeout: 17 * 60 }] }];
   return {
     settings: { PreToolUse: entry, PostToolUse: entry },
     close() {

@@ -233,6 +233,21 @@ again, `d` shows the diff, `/` filters by title, agent, model or file, `1`–`4`
 Kept on disk, the newest 500. Over the API: `GET /api/agent-runs`, `GET /api/agent-runs/:id/diff`,
 `POST /api/agent-runs/:id/retry`. Tested with the scripted agent.
 
+### Ask me first
+
+Off by default. In a session you started, the picker at the top says whether the agent stops to ask
+before it runs a command, before any change (commands and file writes), or never; "Use for new
+sessions" makes it your default. The ask shows at the end of the chat and on Runs with the exact
+command or file: `y` allows it once, `a` allows that kind for the rest of the session, `n` says no
+and lets you say why (the agent is told). Unanswered for a minute
+(`GOALKEEPER_ASK_TO_NEEDS_YOU_SECONDS`), it also comes to Needs you; after 15 minutes, or when the
+turn is stopped, the answer is no. It works for every agent whose tool calls goalkeeper sees: Claude
+Code, ACP agents (where the agent asks permission) and the built-in agent. It runs after the floor,
+so a call a principle, command hook or read-only mode refuses is never put to you. A Bot's sessions
+never ask: a Bot goes by its trust stage. Over the API: `GET`/`POST /api/ask-first` (your default),
+`GET`/`POST /api/ask-first/sessions/:id`, `POST /api/ask-first/asks/:id` with `answer`
+(`allow`, `always`, `deny`) and `reason`. Tested with the scripted agent; not yet with a real one.
+
 ## Projects
 
 The context you switch between, from the list column. A project is a goal, **one or more
@@ -616,6 +631,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `evals` | Whether a rule, skill or prompt helps: the same real tasks run with and without it, scored by a command or the repository's gates, never by a model. Off by default (each run costs agent sessions) |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `agent-runs` | Runs: every agent turn with live output, cost, time and its own diff; stop, retry and open from the keyboard. Off by default |
+| `ask-first` | A session you started can stop and ask before a command or file change; answer with one key in the chat or on Runs, or from Needs you. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
 | `web-push` | Browser notifications when something needs you, even with the tab closed; turned on per browser under Settings → Notifications |

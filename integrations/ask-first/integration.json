@@ -1,0 +1,10 @@
+{
+  "id": "ask-first",
+  "name": "Ask me first",
+  "description": "In a session you started, the agent can stop and ask before it runs a command or changes a file. You answer in the chat or on Runs with one key: allow it, allow that kind for the rest of the session, or say no and why.",
+  "category": "Work",
+  "extra": true,
+  "requires": ["store", "sessions"],
+  "optional": ["needs-you"],
+  "env": [{ "name": "GOALKEEPER_ASK_TO_NEEDS_YOU_SECONDS", "description": "How long an unanswered ask waits in the session before it also comes to Needs you (default 60)" }]
+}

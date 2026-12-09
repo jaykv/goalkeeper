@@ -234,7 +234,12 @@ folders made private.
 
 **Phase 3: Codex native** over `codex app-server`: approvals, resume, plan-aware model list.
 
-**Phase 4: Asks and handoffs.** The `ask` event and its answer order, permission modes in plain
+**Phase 4: Asks and handoffs.** Asks built 2026-12-09 as `integrations/ask-first`, through the tool-call
+hook every runner already asks rather than a new runner event: a person's session asks before
+commands or any change, answered in the chat or on Runs with one key, or from Needs you after a
+minute; the floor answers first and Bots never ask. Also `integrations/agent-runs` (Runs): every turn
+of every harness with live output, cost, time, its own diff, stop and retry from the keyboard. Not
+yet: switching harness in a session with a budgeted handoff. Planned: The `ask` event and its answer order, permission modes in plain
 words, switching harness in a session with a budgeted handoff, the Claude Agent SDK if the CLI stops
 being enough.
 

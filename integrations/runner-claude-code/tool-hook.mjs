@@ -9,7 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const WAIT_MS = Number(process.env.GOALKEEPER_HOOK_WAIT_MS) || 45_000;
+// Long, because the answer may be a person's (Ask me first), who gets 15 minutes.
+const WAIT_MS = Number(process.env.GOALKEEPER_HOOK_WAIT_MS) || 16 * 60_000;
 
 const input = await new Promise(resolve => {
   let text = '';

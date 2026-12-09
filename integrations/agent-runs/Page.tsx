@@ -8,6 +8,7 @@ import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { CircleCheck, CircleSlash, CircleX, LoaderCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { Asks } from '../ask-first/ui.tsx';
 import type { AgentRun, LiveRun } from './api.ts';
 
 interface Data {
@@ -61,6 +62,9 @@ export default function Runs() {
   const stop = useSend<string>(sessionId => [`/sessions/${sessionId}/stop`]);
   const retry = useSend<string>(id => [`/agent-runs/${encodeURIComponent(id)}/retry`]);
 
+  // Turns waiting on a person (Ask me first), when it is on.
+  const asking = useApi<{ waiting: { sessionId: string }[] }>('/ask-first', { enabled: (data.data?.live.length ?? 0) > 0, interval: 2000 });
+  const waitingOn = new Set(asking.data?.waiting.map(w => w.sessionId));
   const label = (runner: string) => data.data?.labels[runner] ?? runner;
   const rows = useMemo<Row[]>(() => {
     const all: Row[] = [...(data.data?.live ?? []).map(r => ({ ...r, live: true as const })), ...(data.data?.done ?? []).map(r => ({ ...r, live: false as const }))];
@@ -190,7 +194,10 @@ export default function Runs() {
                     <Status row={r} />
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-1 break-all">{r.title}</div>
-                      <div className="line-clamp-1 break-all text-xs text-muted-foreground">{r.live ? r.activity : r.prompt.split('\n')[0]}</div>
+                      <div className="line-clamp-1 break-all text-xs text-muted-foreground">
+                        {r.live && waitingOn.has(r.sessionId) ? <span className="font-medium text-amber-700 dark:text-amber-400">Waiting for you · </span> : null}
+                        {r.live ? r.activity : r.prompt.split('\n')[0]}
+                      </div>
                     </div>
                     <div className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                       <div className="line-clamp-1 max-w-44 break-all">
@@ -250,6 +257,7 @@ function Detail({ row, label, job, now, diffOpen, setDiffOpen, stopping }: { row
       <blockquote className="whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-xs">{row.prompt}</blockquote>
       {row.live ? (
         <>
+          <Asks sessionId={row.sessionId} />
           {row.steps.length > 0 && (
             <ol className="space-y-0.5 font-mono text-xs text-muted-foreground">
               {row.steps.map((s, i) => (

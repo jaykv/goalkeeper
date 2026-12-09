@@ -1,0 +1,12 @@
+# screens: home, session, runs
+open /
+type composer "Clean the build folder"
+tap send
+see "Run this command?"
+see "rm -rf build && npm run build"
+tap "No"
+type ask-reason "Keep the old build for now"
+tap "Say no"
+see "Keep the old build for now"
+open /runs
+see "Clean the build folder"

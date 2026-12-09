@@ -21,7 +21,7 @@ const port = Number(process.argv[2] ?? 5399);
 const token = 'vet-harness';
 let change = 0;
 
-const { kernel, call, data } = await product(async ({ session, prompt, emit, tools }) => {
+const { kernel, call, data } = await product(async ({ session, prompt, emit, tools, toolHooks }) => {
   if (session.mode === 'bot-design' && tools.bots) {
     // First turn drafts the goal and asks for the number; an answer fills in the rest.
     const answered = prompt.includes('overdue');
@@ -179,6 +179,11 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
     });
     await useTool(tools.app, 'app_point', { target: 'New workflow', note: 'Or start one yourself here' });
     emit({ type: 'text', text: answer.text.includes('answered') ? 'Got it. Here are your workflows; the draft is beside us, and I will propose it when you say.' : 'Here are your workflows.' });
+  } else if (prompt.startsWith('Clean the build') && toolHooks) {
+    // Ask me first: this session asks before commands, so the agent stops and waits for a person.
+    await call('POST', `/ask-first/sessions/${session.id}`, { level: 'commands' });
+    const said = await toolHooks.before({ tool: 'Bash', input: { command: 'rm -rf build && npm run build', description: 'Clear the old build and make a fresh one' } });
+    emit({ type: 'text', text: said.deny ? `Left the build alone (${said.deny}).` : 'Rebuilt from clean.' });
   } else if (prompt.startsWith('Try the')) {
     // Two ways side by side; the bigger score wins.
     writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');

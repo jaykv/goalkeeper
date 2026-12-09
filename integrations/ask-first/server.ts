@@ -1,0 +1,134 @@
+import { randomUUID } from 'node:crypto';
+import type { Session } from '@goalkeeper/sdk';
+import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
+import { InboxService, ResolveHook } from '../needs-you/api.ts';
+import { SessionsService, ToolCallHook } from '../sessions/api.ts';
+import { StoreService } from '../store/api.ts';
+import { asks, described, kindOf, LEVELS, type Answer, type Ask, type Level } from './api.ts';
+
+const GIVE_UP_MS = 15 * 60_000;
+const OPTIONS = [
+  { id: 'allow', label: 'Allow once', recommended: true },
+  { id: 'always', label: 'Allow this kind for the session' },
+  { id: 'deny', label: 'Say no' },
+];
+
+interface Chosen {
+  id: string;
+  level: Level;
+  /** Kinds a person allowed for the rest of the session. */
+  always: string[];
+}
+
+const setup: ServerSetup = ctx => {
+  const sessions = ctx.use(SessionsService);
+  const inbox = ctx.optional(InboxService);
+  const chosen = ctx.use(StoreService).collection<Chosen>('ask-first');
+  const seconds = Number(process.env.GOALKEEPER_ASK_TO_NEEDS_YOU_SECONDS ?? 60);
+  const toNeedsYouMs = (Number.isFinite(seconds) && seconds >= 0 ? seconds : 60) * 1000;
+  const waiting = new Map<string, { ask: Ask; answer: (a: Answer, reason?: string) => void; card?: string }>();
+
+  const defaultLevel = () => chosen.get('default')?.level ?? 'never';
+  // Only sessions a person started ask. A Bot goes by its trust stage; a workflow by its own steps.
+  const byPerson = (s: Session) => !s.hidden && !s.botId && !!sessions.events(s.id).find(e => e.type === 'user')?.person;
+  const levelOf = (s: Session): Level => chosen.get(s.id)?.level ?? (byPerson(s) ? defaultLevel() : 'never');
+
+  // Late, after the floor (principles, command hooks, read-only): a call they refuse never reaches a person.
+  ctx.before(
+    ToolCallHook,
+    async call => {
+      const s = call.session;
+      if (s.hidden || s.botId) return call;
+      const kind = kindOf(call.tool);
+      if (!asks(levelOf(s), kind) || chosen.get(s.id)?.always.includes(kind)) return call;
+      const input = call.input && typeof call.input === 'object' ? (call.input as Record<string, unknown>) : {};
+      const ask: Ask = {
+        id: randomUUID(),
+        sessionId: s.id,
+        kind,
+        what: described(kind, call.input, s.workdir),
+        why: typeof input.description === 'string' ? input.description.slice(0, 300) : undefined,
+        at: Date.now(),
+      };
+      const [answer, reason] = await new Promise<[Answer, string?]>(resolve => {
+        const entry = { ask, answer: (a: Answer, r?: string) => resolve([a, r]) } as { ask: Ask; answer: (a: Answer, r?: string) => void; card?: string };
+        waiting.set(ask.id, entry);
+        // Nobody in the session after a minute: it also comes to Needs you, the one place people check.
+        const later = setTimeout(() => {
+          if (!inbox || !waiting.has(ask.id)) return;
+          entry.card = inbox.add({
+            kind: 'choose',
+            title: `${s.title}: may it ${kind === 'command' ? 'run' : kind === 'edit' ? 'change' : 'use'} ${ask.what.split('\n')[0]!.slice(0, 80)}?`,
+            detail: [ask.why, kind === 'command' ? `\`\`\`\n${ask.what}\n\`\`\`` : ask.what, 'The agent is waiting for your answer.'].filter(Boolean).join('\n\n'),
+            sessionId: s.id,
+            options: OPTIONS,
+            evidence: [{ label: 'Asked', value: new Date(ask.at).toISOString() }],
+          }).id;
+        }, toNeedsYouMs);
+        // The turn was stopped, or nobody answered for a long time: the answer is no.
+        const watch = setInterval(() => {
+          let gone = false;
+          try {
+            gone = sessions.get(s.id).status !== 'working';
+          } catch {
+            gone = true;
+          }
+          if (gone) entry.answer('deny', 'The turn ended');
+          else if (Date.now() - ask.at > GIVE_UP_MS) entry.answer('deny', 'Nobody answered in 15 minutes');
+        }, 1000);
+        const done = entry.answer;
+        entry.answer = (a, r) => {
+          clearTimeout(later);
+          clearInterval(watch);
+          if (!waiting.delete(ask.id)) return;
+          if (entry.card && inbox?.list().find(d => d.id === entry.card)?.status === 'open') void inbox.resolve(entry.card, 'dismiss').catch(() => {});
+          done(a, r);
+        };
+      });
+      if (answer === 'deny') throw new Error(reason ? `The person said no: ${reason}` : 'The person said no');
+      if (answer === 'always') {
+        const mine = chosen.get(s.id) ?? { id: s.id, level: levelOf(s), always: [] };
+        chosen.put({ ...mine, always: [...new Set([...mine.always, kind])] });
+      }
+      return call;
+    },
+    { priority: 900 },
+  );
+
+  // An answer from the Needs you card.
+  ctx.after(ResolveHook, decision => {
+    const entry = [...waiting.values()].find(w => w.card === decision.id);
+    if (!entry || !decision.resolution || decision.resolution === 'dismiss') return;
+    const answer = (['allow', 'always', 'deny'] as const).find(a => a === decision.resolution);
+    entry.answer(answer ?? 'deny', answer ? undefined : decision.resolution);
+  });
+
+  ctx.route('GET', '/ask-first', () => ({ levels: LEVELS, default: defaultLevel(), waiting: [...waiting.values()].map(w => w.ask) }));
+  ctx.route('POST', '/ask-first', ({ body }) => {
+    const level = LEVELS.find(l => l.id === body.level)?.id;
+    if (!level) throw new HttpError(400, 'Choose never, commands or changes');
+    chosen.put({ id: 'default', level, always: [] });
+    return { default: level };
+  });
+  ctx.route('GET', '/ask-first/sessions/:id', ({ params }) => {
+    const s = sessions.get(params.id!);
+    return { level: levelOf(s), default: defaultLevel(), always: chosen.get(s.id)?.always ?? [], asks: !s.hidden && !s.botId, waiting: [...waiting.values()].filter(w => w.ask.sessionId === s.id).map(w => w.ask) };
+  });
+  ctx.route('POST', '/ask-first/sessions/:id', ({ params, body }) => {
+    const s = sessions.get(params.id!);
+    if (s.botId) throw new HttpError(409, 'A Bot’s session goes by its trust stage, on its page');
+    const level = LEVELS.find(l => l.id === body.level)?.id;
+    if (!level) throw new HttpError(400, 'Choose never, commands or changes');
+    chosen.put({ id: s.id, level, always: [] });
+    return { level };
+  });
+  ctx.route('POST', '/ask-first/asks/:id', ({ params, body }) => {
+    const entry = waiting.get(params.id!);
+    if (!entry) throw new HttpError(404, 'That ask was already answered or has ended');
+    const answer = (['allow', 'always', 'deny'] as const).find(a => a === body.answer);
+    if (!answer) throw new HttpError(400, 'Answer allow, always or deny');
+    entry.answer(answer, typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 500) : undefined);
+    return { ok: true };
+  });
+};
+export default setup;
