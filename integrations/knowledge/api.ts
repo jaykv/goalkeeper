@@ -34,3 +34,7 @@ export interface Hit {
  * a team wiki. Keep it quick: the agent is waiting.
  */
 export const KnowledgeSearchHook = defineHook<{ query: string; session: Pick<Session, 'id' | 'repoId' | 'projectId'>; hits: Hit[] }>('knowledge.search');
+
+// Shared with search sources such as Knowledge vectors.
+export { applies } from './brief.ts';
+export { excerpt, words } from './search.ts';

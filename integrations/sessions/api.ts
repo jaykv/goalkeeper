@@ -277,3 +277,6 @@ export const lastReply = (events: SessionEvent[]): string => {
     .flatMap(e => (e.type === 'text' ? [e.text] : []))
     .join('\n\n');
 };
+
+// Shared with other integrations. Server-only: a web page that imports this file uses its types and hooks.
+export { fileToolServer, type FileTools, type ToolSpec } from './file-tools.ts';

@@ -3,7 +3,7 @@
  * a new Bot's brief as it learns. It only drafts. You read the brief, change what you like, and
  * create the Bot yourself, so every decision in it is yours.
  */
-import type { ToolSpec } from '../sessions/file-tools.ts';
+import type { ToolSpec } from '../sessions/api.ts';
 
 export const DESIGN_MODE = 'bot-design';
 

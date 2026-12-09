@@ -1,6 +1,5 @@
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { CodeHostsService } from '../code-hosts/api.ts';
-import { authStatus, lastUrl, mustRun } from '../code-hosts/cli.ts';
+import { authStatus, CodeHostsService, lastUrl, mustRun } from '../code-hosts/api.ts';
 
 interface GlabIssue {
   iid: number;

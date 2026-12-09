@@ -1,6 +1,5 @@
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { CodeHostsService, type HostIssue } from '../code-hosts/api.ts';
-import { authStatus, lastUrl, mustRun } from '../code-hosts/cli.ts';
+import { authStatus, CodeHostsService, type HostIssue, lastUrl, mustRun } from '../code-hosts/api.ts';
 
 const setup: ServerSetup = ctx => {
   const env = () => ({ GH_TOKEN: ctx.env('GH_TOKEN'), GH_HOST: ctx.env('GH_HOST') });

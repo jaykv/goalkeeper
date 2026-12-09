@@ -3,10 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ScreenDeclaration, type ServerSetup } from '@goalkeeper/sdk/server';
-import { SCREEN_ID } from '../generative-ui/catalog.ts';
+import { SCREEN_ID } from '../generative-ui/api.ts';
 import { ReposService } from '../repos/api.ts';
-import { SessionsService } from '../sessions/api.ts';
-import { fileToolServer } from '../sessions/file-tools.ts';
+import { fileToolServer, SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { allowed, guide, readable } from './catalog.ts';
 

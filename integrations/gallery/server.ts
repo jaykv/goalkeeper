@@ -5,10 +5,9 @@
  */
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { BotsService } from '../bots/api.ts';
-import { fill } from '../presets/presets.ts';
-import { guessTestCommand } from '../presets/test-command.ts';
+import { fill, guessTestCommand } from '../presets/api.ts';
 import { ReposService } from '../repos/api.ts';
-import { encode } from '../universes/share.ts';
+import { encode } from '../universes/api.ts';
 import { WorkflowsService } from '../workflows/api.ts';
 import { entries, ROLES } from './gallery.ts';
 

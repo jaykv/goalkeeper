@@ -9,9 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { count, create, insert, remove, search, type AnyOrama } from '@orama/orama';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { KnowledgeSearchHook, KnowledgeService, type Note } from '../knowledge/api.ts';
-import { applies } from '../knowledge/brief.ts';
-import { excerpt, words } from '../knowledge/search.ts';
+import { applies, excerpt, KnowledgeSearchHook, KnowledgeService, type Note, words } from '../knowledge/api.ts';
 import { WriteHook } from '../store/api.ts';
 import { fuse, type Near } from './fuse.ts';
 

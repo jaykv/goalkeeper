@@ -10,8 +10,7 @@ import { GatesService } from '../gates/api.ts';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { ProjectsService } from '../projects/api.ts';
 import { hiddenFrom, MergeHook, ReposService } from '../repos/api.ts';
-import { lastReply, SessionsService, TurnHook } from '../sessions/api.ts';
-import { fileToolServer } from '../sessions/file-tools.ts';
+import { fileToolServer, lastReply, SessionsService, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { EVENTS, WorkflowActionHook, WorkflowActionsHook, WorkflowsService, type Workflow, type WorkflowAction, type WorkflowEvent } from './api.ts';
 import { runCommand } from './command.ts';
@@ -21,8 +20,8 @@ import { workflowGuide } from './guide.ts';
 import { callHttp } from './http.ts';
 import { createWorkflows } from './engine.ts';
 import { needsInput } from './input.ts';
-import { shareable } from '../universes/share.ts';
-import { guessTestCommand } from '../presets/test-command.ts';
+import { shareable } from '../universes/api.ts';
+import { guessTestCommand } from '../presets/api.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);

@@ -125,3 +125,7 @@ export function remoteAddress(remote: string): RemoteAddress | undefined {
   const path = rest.replace(/\.git\/?$/, '').split('/').filter(Boolean).map(decodeURIComponent);
   return { host, web, path };
 }
+
+// For code host integrations. Server-only: a web page that imports this file uses its types and hooks.
+export { callApi, originOf, upstreamStatus } from './http.ts';
+export { authStatus, lastUrl, mustRun, runCli, type CliResult } from './cli.ts';

@@ -6,7 +6,7 @@
  * The role presets' own Bots and workflows are listed here too, each once, tagged with every role that
  * uses it; a few more stand on their own.
  */
-import { PRESETS, type BotPlan, type WorkflowPlan, TEST } from '../presets/presets.ts';
+import { type BotPlan, PRESETS, TEST, type WorkflowPlan } from '../presets/api.ts';
 
 export type Kind = 'bots' | 'workflows';
 

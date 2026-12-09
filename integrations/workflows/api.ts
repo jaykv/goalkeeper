@@ -227,3 +227,5 @@ export const WorkflowActionsHook = defineHook<WorkflowAction[]>('workflow.action
 export const WorkflowActionHook = defineHook<{ action: string; with: Record<string, string>; workflow: string; result?: string }>('workflow.action');
 
 export const WorkflowsService = defineService<Workflows>('workflows');
+
+export { workflowGuide } from './guide.ts';

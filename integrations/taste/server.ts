@@ -3,9 +3,8 @@ import { join } from 'node:path';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
-import type { Principle } from '../principles/rules.ts';
-import { SessionsService, TurnHook, type ToolServer } from '../sessions/api.ts';
-import { fileToolServer } from '../sessions/file-tools.ts';
+import type { Principle } from '../principles/api.ts';
+import { fileToolServer, SessionsService, type ToolServer, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { answerText, ASK_LEVELS, fingerprint, pickedLabel, tasteBrief, type Fork, type Taste, type TasteSettings } from './forks.ts';
 

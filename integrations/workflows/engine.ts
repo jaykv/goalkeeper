@@ -10,7 +10,7 @@ import { HttpError } from '@goalkeeper/sdk/server';
 import type { Artifacts } from '../artifacts/api.ts';
 import { summary, type Gates } from '../gates/api.ts';
 import type { Board } from '../board/api.ts';
-import { verdict } from '../checks/measure.ts';
+import { verdict } from '../checks/api.ts';
 import type { Inbox } from '../needs-you/api.ts';
 import type { Repos } from '../repos/api.ts';
 import { lastReply, type Sessions } from '../sessions/api.ts';

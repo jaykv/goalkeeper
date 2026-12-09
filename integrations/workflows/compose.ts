@@ -1,5 +1,5 @@
 /** An agent that writes a workflow from a description, for the person to look over and save. */
-import type { ToolSpec } from '../sessions/file-tools.ts';
+import type { ToolSpec } from '../sessions/api.ts';
 import type { Draft } from './define.ts';
 
 export const COMPOSE_MODE = 'workflow-compose';

@@ -13,3 +13,6 @@ export interface Applied {
   /** Parts of the preset left out because their integration is off. */
   skipped: string[];
 }
+
+export { fill, PRESETS, TEST, type BotPlan, type Preset, type WorkflowPlan } from './presets.ts';
+export { guessTestCommand } from './test-command.ts';

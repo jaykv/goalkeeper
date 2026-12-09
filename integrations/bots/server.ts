@@ -11,7 +11,7 @@ import { createBots } from './service.ts';
 import { designer } from './design-server.ts';
 import { createCheckup } from './checkup.ts';
 import { botPages } from './pages-server.ts';
-import { shareable } from '../universes/share.ts';
+import { shareable } from '../universes/api.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);

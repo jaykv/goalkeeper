@@ -1,5 +1,5 @@
-import { guide as components } from '../generative-ui/catalog.ts';
-import { workflowGuide } from '../workflows/guide.ts';
+import { guide as components } from '../generative-ui/api.ts';
+import { workflowGuide } from '../workflows/api.ts';
 
 /**
  * What the helper can see and what it can ask to change. Anything not listed here it can only point

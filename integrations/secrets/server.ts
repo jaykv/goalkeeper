@@ -1,8 +1,7 @@
 import { join } from 'node:path';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
-import { SessionsService } from '../sessions/api.ts';
-import { fileToolServer } from '../sessions/file-tools.ts';
+import { fileToolServer, SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { SecretsService, SecretUseHook, type Secret } from './api.ts';
 import { check, parseHostList, scrub, send } from './broker.ts';

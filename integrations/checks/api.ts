@@ -12,3 +12,5 @@ export interface Checks {
 }
 
 export const ChecksService = defineService<Checks>('checks');
+
+export { verdict } from './measure.ts';

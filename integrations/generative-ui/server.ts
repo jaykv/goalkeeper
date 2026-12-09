@@ -2,8 +2,7 @@ import { join } from 'node:path';
 import type { Spec } from '@json-render/core';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
-import { SessionsService } from '../sessions/api.ts';
-import { fileToolServer } from '../sessions/file-tools.ts';
+import { fileToolServer, SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { checked, guide, patched, SCREEN_ID } from './catalog.ts';
 

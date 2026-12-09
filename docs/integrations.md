@@ -213,8 +213,7 @@ or call its API with a saved token (`code-hosts/http.ts`, as `gitea` and `bitbuc
 returns `via: 'token'` from `status()`, and Settings tells people to save a token rather than install a tool.
 
 ```ts
-import { CodeHostsService } from '../code-hosts/api.ts';
-import { callApi, originOf } from '../code-hosts/http.ts';
+import { callApi, CodeHostsService, originOf } from '../code-hosts/api.ts';
 
 const setup: ServerSetup = ctx => {
   const auth = () => `Bearer ${ctx.env('EXAMPLE_TOKEN')}`;

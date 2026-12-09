@@ -1,6 +1,5 @@
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
-import { CodeHostsService } from '../code-hosts/api.ts';
-import { callApi, originOf, upstreamStatus } from '../code-hosts/http.ts';
+import { callApi, CodeHostsService, originOf, upstreamStatus } from '../code-hosts/api.ts';
 
 interface BitbucketIssue {
   id: number;

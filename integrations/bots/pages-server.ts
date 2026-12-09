@@ -8,9 +8,8 @@ import { join } from 'node:path';
 import type { Spec } from '@json-render/core';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
-import { checked, guide, patched, SCREEN_ID } from '../generative-ui/catalog.ts';
-import type { Sessions } from '../sessions/api.ts';
-import { fileToolServer } from '../sessions/file-tools.ts';
+import { checked, guide, patched, SCREEN_ID } from '../generative-ui/api.ts';
+import { fileToolServer, type Sessions } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import type { Bots } from './api.ts';
 
