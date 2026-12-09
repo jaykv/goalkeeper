@@ -109,8 +109,15 @@ How goalkeeper does each of these:
 ## Next, in order
 
 1. **More evals for judgment.** Evals exist for any rule, skill or prompt (with and without, scored
-   by a command). Next: taste lines, Bot briefs and the Second opinion reviewer, and reading what
-   is already recorded (gate runs, check verdicts, approvals) before running anything new.
+   by a command). Reading what is already recorded shipped first (integration `outcomes`, "What
+   helped"): for each principle, goal, taste line and Bot brief, the changes started since it was
+   written against those before, on four counts: passed gates the first time, approved by you,
+   measure held, and the agent's own lean matching your pick at a fork. Plain k of n on each side;
+   a difference is named only with 5 changes on each side and a gap of 20 points, otherwise it says
+   too few to tell. It shows under each rule where it is edited (Principles, Your taste, a Bot's
+   brief) and as an Overview card, and says before and after is not a fair test. Next: evals for
+   taste lines, Bot briefs and the Second opinion reviewer, started from a rule that shows a
+   difference here.
 2. **Gates everywhere.** Hand-started sessions and workflow changes run the same gates before Merge
    is offered.
 3. **Gate health on Overview.** Shipped: per gate, a column per day for two weeks, pass rate,

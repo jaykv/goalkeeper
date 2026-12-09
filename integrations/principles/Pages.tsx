@@ -3,6 +3,7 @@ import { useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper
 import { Landmark, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { RuleOutcome } from '../outcomes/ui.tsx';
 import type { Principle } from './rules.ts';
 
 const LABELS = {
@@ -49,8 +50,8 @@ export function Principles() {
         </p>
         {found.data && list.length === 0 && <Empty>Nothing yet. Start with what you would tell a new colleague.</Empty>}
         {list.map(p => (
-          <Card key={p.id} className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+          <Card key={p.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <div className="min-w-0 flex-1 basis-0">
               <p className="text-sm">{p.text}</p>
               <p className="break-words text-xs text-muted-foreground">
                 {meta(p)}
@@ -73,6 +74,7 @@ export function Principles() {
                 Delete
               </AskFirst>
             </div>
+            {(p.kind === 'principle' || p.kind === 'goal') && <RuleOutcome kind="principle" id={p.id} />}
           </Card>
         ))}
         <Card className="space-y-2">

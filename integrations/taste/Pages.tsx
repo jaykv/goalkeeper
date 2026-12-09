@@ -1,3 +1,4 @@
+import { RuleOutcome } from '../outcomes/ui.tsx';
 import { ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { Fingerprint, GitFork } from 'lucide-react';
@@ -130,8 +131,8 @@ function Tastes({ data }: { data: Shown }) {
         <Empty icon={<Fingerprint size={20} />}>Nothing yet. Write a leaning of your own, or keep an answer from a fork below.</Empty>
       )}
       {data.tastes.map(t => (
-        <Card key={t.id} className="flex items-start justify-between gap-3 py-3">
-          <div className="min-w-0">
+        <Card key={t.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-3">
+          <div className="min-w-0 flex-1 basis-0">
             <p className="text-sm">{t.text}</p>
             <p className="text-xs text-muted-foreground">
               {t.leansAwayText ? `Leans away from the default “${t.leansAwayText}”` : t.fromFork ? 'From a fork you answered' : 'In your words'} · {ago(t.createdAt)}
@@ -140,6 +141,7 @@ function Tastes({ data }: { data: Shown }) {
           <Button size="sm" variant="ghost" onClick={() => remove.mutate(t.id)}>
             Delete
           </Button>
+          <RuleOutcome kind="taste" id={t.id} />
         </Card>
       ))}
       <Card className="space-y-2">

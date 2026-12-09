@@ -1,0 +1,16 @@
+[
+ {
+  "id": "b1",
+  "name": "Speed Bot",
+  "repoId": "api",
+  "runner": "scripted",
+  "goal": "Faster tests",
+  "measure": "suite time",
+  "may": "edit tests",
+  "askFirst": "",
+  "intervalMinutes": 0,
+  "memory": [],
+  "createdAt": 1793491200000,
+  "briefAt": 1794787200000
+ }
+]

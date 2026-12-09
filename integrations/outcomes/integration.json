@@ -1,0 +1,8 @@
+{
+  "id": "outcomes",
+  "name": "What helped",
+  "description": "Reads back what already happened: for each principle, taste line and Bot brief, whether the changes made since it was written passed gates, held their measure and got approved more or less often than before. Plain counts with their sample size; no model judges.",
+  "category": "Goals and loops",
+  "requires": ["store", "sessions"],
+  "optional": ["needs-you", "gates", "checks", "bots"]
+}

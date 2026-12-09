@@ -1,0 +1,62 @@
+[
+ {
+  "id": "c2",
+  "sessionId": "s2",
+  "expectation": "faster",
+  "command": "echo 1",
+  "direction": "down",
+  "baseline": [
+   2
+  ],
+  "samples": [
+   1
+  ],
+  "verdict": "held",
+  "createdAt": 1793750400500
+ },
+ {
+  "id": "c4",
+  "sessionId": "s4",
+  "expectation": "faster",
+  "command": "echo 1",
+  "direction": "down",
+  "baseline": [
+   2
+  ],
+  "samples": [
+   1
+  ],
+  "verdict": "not-held",
+  "createdAt": 1794096000500
+ },
+ {
+  "id": "c12",
+  "sessionId": "s12",
+  "expectation": "faster",
+  "command": "echo 1",
+  "direction": "down",
+  "baseline": [
+   2
+  ],
+  "samples": [
+   1
+  ],
+  "verdict": "held",
+  "createdAt": 1795478400500
+ },
+ {
+  "id": "c14",
+  "sessionId": "s14",
+  "expectation": "faster",
+  "command": "echo 1",
+  "direction": "down",
+  "baseline": [
+   2
+  ],
+  "samples": [
+   1
+  ],
+  "verdict": "held",
+  "createdAt": 1795824000500
+ }
+]

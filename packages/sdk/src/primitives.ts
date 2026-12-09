@@ -102,6 +102,8 @@ export interface Bot {
   trial?: { decisionId?: string; askedAt: number };
   /** What it tried and what was turned down, so it does not repeat itself. */
   memory: string[];
+  /** When a person last changed what it is told (goal, process, measure, may, ask first, never); unset, since it was made. */
+  briefAt?: number;
   leadSessionId?: string;
   lastWakeAt?: number;
   createdAt: number;

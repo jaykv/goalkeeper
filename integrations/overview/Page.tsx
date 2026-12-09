@@ -18,6 +18,8 @@ import { Gates } from './Gates.tsx';
 import { gateRows, gatesNeedLook } from './gateRows.ts';
 import { spendByJob } from './byJob.ts';
 import type { Gate, GateHealth, GateRun } from '../gates/api.ts';
+import type { Subject } from '../outcomes/api.ts';
+import { called, OutcomesCard } from '../outcomes/ui.tsx';
 
 const DAY = 86_400_000;
 const DAYS = 14;
@@ -543,6 +545,7 @@ function Overview() {
   const gatesQ = useApi<{ gates: Gate[] }>('/gates', { interval: 30000 });
   const gateRunsQ = useApi<GateRun[]>('/gates/runs', { interval: 30000 });
   const gateHealthQ = useApi<GateHealth[]>('/gates/health', { interval: 60000 });
+  const outcomesQ = useApi<Subject[]>('/outcomes', { interval: 60000 });
   const hasGallery = useCommands().some(c => c.id === 'gallery.open');
   const workflows = inProject(workflowsQ.data ?? []);
   const sessions = inProject(sessionsQ.data ?? []);
@@ -612,6 +615,11 @@ function Overview() {
                   return rows.length ? [{ id: 'gates', label: 'Gates', later: !gatesNeedLook(rows, now), node: <Gates rows={rows} /> }] : [];
                 })()
               : []),
+            ...(() => {
+              // Only once something was recorded under a rule; up front once a rule shows a clear difference.
+              const subjects = (outcomesQ.data ?? []).filter(x => x.metrics.length);
+              return subjects.length ? [{ id: 'outcomes', label: 'What changed after your rules', later: !called(subjects).length, node: <OutcomesCard subjects={subjects} /> }] : [];
+            })(),
             { id: 'trends', label: 'You and your agents', node: <Trends sessions={sessions} decisions={decisions} checks={checks} bots={bots} /> },
             ...(cost > 0 || tokens > 0 ? [{ id: 'spend', later: true, label: 'Spend', node: <Spend sessions={sessions} /> }] : []),
             {

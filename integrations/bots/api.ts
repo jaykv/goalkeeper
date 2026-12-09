@@ -3,7 +3,7 @@ import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
 /** What a person gives a new Bot; the rest it builds up itself. */
-export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'leadSessionId' | 'lastWakeAt' | 'trial'>;
+export type NewBot = Omit<Bot, 'id' | 'memory' | 'createdAt' | 'briefAt' | 'leadSessionId' | 'lastWakeAt' | 'trial'>;
 
 export interface Bots {
   list(): Bot[];

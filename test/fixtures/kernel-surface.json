@@ -49,6 +49,7 @@
   "packages/sdk/src/primitives.ts": [
     "Bot",
     "Bot.askFirst",
+    "Bot.briefAt",
     "Bot.createdAt",
     "Bot.goal",
     "Bot.id",

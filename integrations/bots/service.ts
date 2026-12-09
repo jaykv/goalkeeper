@@ -426,7 +426,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     update(id: string, input: NewBot) {
       const was = get(id);
       const changed = (['goal', 'process', 'measure', 'may', 'askFirst', 'never'] as const).filter(k => (was[k] ?? '') !== (input[k] ?? ''));
-      const next = bots.put({ ...was, ...input, supervised: input.supervised, trial: input.supervised ? was.trial : undefined });
+      const next = bots.put({ ...was, ...input, supervised: input.supervised, trial: input.supervised ? was.trial : undefined, ...(changed.length > 0 && { briefAt: Date.now() }) });
       if (changed.length) remember(id, [`A person changed its brief (${changed.join(', ')}) ${new Date().toISOString().slice(0, 10)}`]);
       return bots.get(id) ?? next;
     },

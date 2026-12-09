@@ -365,6 +365,13 @@ often agents stop to ask (often, when it matters, rarely): rarely is close to le
 often is close to pairing. The page counts how often you chose something other than the agent's
 lean: the part of the work that is yours.
 
+**What helped** reads back what already happened, before anything new runs. Under each principle,
+goal, taste line and Bot brief, and in an Overview card: of the changes started since it was
+written, and of those before, how many passed gates the first time, were approved by you, held
+their measure, and had the agent's own lean match your pick at a fork. Plain counts with their
+sample size; with fewer than 5 changes on either side it says too few to tell. Before and after is
+not a fair test, and it says so: an eval is.
+
 ## Provenance
 
 On by default. Every session, who asked for it, the exact briefing each agent got, every tool call
@@ -594,6 +601,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `watchdog` | Stops a turn after `GOALKEEPER_RUN_MINUTES` (60); stuck and failed unattended work lands in Needs you |
 | `gates` | A repository's own checks (types, lint, import rules, tests, evals), found in its files or written by you, that every Bot change must pass before it is offered to you |
 | `bot-alerts` | Gives a Bot its own address (`/in/alerts`) for monitoring, error trackers and uptime checks: each alert wakes it to find the cause and fix it, alerts during a run fold into one. Off by default |
+| `outcomes` | What helped: for each principle, taste line and Bot brief, whether changes since it was written passed gates, held their measure and got approved more or less often than before. Counts only, read from what is already recorded |
 | `evals` | Whether a rule, skill or prompt helps: the same real tasks run with and without it, scored by a command or the repository's gates, never by a model. Off by default (each run costs agent sessions) |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
@@ -655,6 +663,9 @@ to show on Overview's gate health, and to ask in Needs you once, starting a fix 
 fixing a real lint failure. Evals are tested with a scripted
 agent that follows a rule only when told it, including a rule that is already a principle being
 taken out of the "without" runs. Not yet tried: an eval with a real model.
+What helped is tested on recorded collections (sessions, gate runs, checks, Needs you, forks,
+rules): its counts per principle, project goal, taste line and Bot brief, a hidden eval session left
+out, and nothing named with too few changes. Not yet tried: whether people act on it.
 
 Forks are tested with the scripted agent asking, a person answering with another option, and the
 answer arriving as the next message. Not yet tried: whether a real model asks at the right moments,

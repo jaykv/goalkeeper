@@ -2,6 +2,7 @@
  * A new Bot, briefed in the order that makes it work: what it is for, how you do it today, its
  * limits, how it checks itself, and only last when it runs. It reads the brief back as you type.
  */
+import { RuleOutcome } from '../outcomes/ui.tsx';
 import type { Bot, Project } from '@goalkeeper/sdk';
 import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
@@ -155,6 +156,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
             Brief it like a capable new colleague: the outcome first, then how you do it today. It finds the work itself.
           </p>
           {!editing && <DesignPanel repoId={repoId} runner={runner} onDraft={applyDraft} />}
+          {editing && <RuleOutcome kind="brief" id={editing.id} open />}
           <Step n={1} title="What it is for" why="A goal, not a task. The process is only a way there, so it may find a shorter one.">
             {input('name', 'Name', 'Release Bot')}
             {taken && <p className="-mt-1 text-xs text-amber-700 dark:text-amber-400">You already have a Bot called {taken.name}. Give this one its own name so you can tell them apart.</p>}

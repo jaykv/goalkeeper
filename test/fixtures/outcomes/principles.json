@@ -1,0 +1,22 @@
+[
+ {
+  "id": "p1",
+  "kind": "principle",
+  "text": "Say how you know a change works, with the command you ran",
+  "createdAt": 1794355200000
+ },
+ {
+  "id": "p2",
+  "kind": "goal",
+  "text": "Pages load in under a second",
+  "projectId": "web",
+  "createdAt": 1794355200000
+ },
+ {
+  "id": "p3",
+  "kind": "forbid",
+  "text": "No force pushes",
+  "pattern": "push --force",
+  "createdAt": 1793491200000
+ }
+]
