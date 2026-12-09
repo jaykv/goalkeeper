@@ -43,9 +43,12 @@ const setup: ServerSetup = ctx => {
     return { done: true, detail: `Signed in to ${ready.host.name}${account ? ` as ${account}` : ''}` };
   };
 
+  // The step list is narrow: one name, and how many more, says enough.
+  const few = (names: string[]) => (names.length > 1 ? `${names[0]} and ${names.length - 1} more` : names[0]);
+
   const repo = () => {
     const list = repos.list();
-    return { done: list.length > 0, detail: list.length ? list.map(r => r.name).join(', ') : undefined };
+    return { done: list.length > 0, detail: list.length ? few(list.map(r => r.name)) : undefined };
   };
 
   const model = () => {
@@ -57,7 +60,7 @@ const setup: ServerSetup = ctx => {
     const bots = ctx.optional(BotsService)?.list() ?? [];
     const workflows = ctx.optional(WorkflowsService)?.list() ?? [];
     const names = [...bots.map(b => b.name), ...workflows.map(w => w.name)];
-    return { done: names.length > 0, detail: names.length ? names.slice(0, 3).join(', ') : undefined };
+    return { done: names.length > 0, detail: names.length ? few(names) : undefined };
   };
 
   const read = async (fresh = false): Promise<Onboarding> => {

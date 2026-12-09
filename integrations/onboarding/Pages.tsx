@@ -576,7 +576,7 @@ export function GetStarted() {
             <p className="text-xs text-muted-foreground">
               {finished} of {ORDER.length} done{skipped ? `, ${skipped} skipped` : ''}
             </p>
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={ORDER.length} aria-valuenow={finished}>
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Steps done" aria-valuemin={0} aria-valuemax={ORDER.length} aria-valuenow={finished}>
               <div className="h-full rounded-full bg-green-600 transition-all dark:bg-green-500" style={{ width: `${(finished / ORDER.length) * 100}%` }} />
             </div>
           </div>
@@ -590,7 +590,7 @@ export function GetStarted() {
               <Mark step={s} index={i} current={s.id === current} />
               <span className="min-w-0">
                 <span className="block text-sm">{STEPS[s.id].title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{s.done ? s.detail : s.skipped ? 'Skipped' : ''}</span>
+                <span className="block break-words text-xs text-muted-foreground">{s.done ? s.detail : s.skipped ? 'Skipped' : ''}</span>
               </span>
             </button>
           ))}
