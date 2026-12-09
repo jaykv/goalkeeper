@@ -6,7 +6,7 @@ import { Card } from '@goalkeeper/sdk/ui';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
 import type { GateHealth } from '../gates/api.ts';
-import type { GateRow } from './gateRows.ts';
+import { mutationDropped, type GateRow, type MutationRow } from './gateRows.ts';
 
 const DAYS = 14;
 
@@ -75,10 +75,13 @@ export function Gates({ rows }: { rows: GateRow[] }) {
                     </Link>
                   </td>
                 </tr>
-                {r.health.some(h => h.runs) && (
+                {(r.health.some(h => h.runs) || r.mutation.length > 0) && (
                   <tr>
-                    <td colSpan={3} className="pb-2 pl-3">
-                      <GateHealthList health={r.health} legend={r.id === rows.find(x => x.health.some(h => h.runs))?.id} />
+                    <td colSpan={3} className="space-y-1 pb-2 pl-3">
+                      {r.health.some(h => h.runs) && <GateHealthList health={r.health} legend={r.id === rows.find(x => x.health.some(h => h.runs))?.id} />}
+                      {r.mutation.map(m => (
+                        <MutationLine key={m.gateId} row={m} />
+                      ))}
                     </td>
                   </tr>
                 )}
@@ -166,6 +169,51 @@ function GateHealthList({ health, legend }: { health: GateHealth[]; legend?: boo
         </span>
       ))}
     </p>}
+    </div>
+  );
+}
+
+const RUNS = 14;
+
+/**
+ * Whether the tests catch bugs: one bar per scheduled run, as tall as the share of planted bugs
+ * they caught, and a word when the latest run caught less than the one before.
+ */
+function MutationLine({ row }: { row: MutationRow }) {
+  const shown = row.scores.slice(-RUNS);
+  const latest = shown.at(-1);
+  const before = shown.at(-2);
+  return (
+    <div className="grid grid-cols-[minmax(6rem,10rem)_auto_1fr] items-center gap-3 text-xs" data-testid="overview-mutation">
+      <Link className="truncate text-muted-foreground hover:underline" title={`Mutation testing with ${row.tool}`} to={`/settings/gates?repo=${encodeURIComponent(row.repoId)}`}>
+        Tests catch bugs
+      </Link>
+      <span className="flex h-4 items-end gap-[2px]" role="img" aria-label={`Share of planted bugs caught, last ${shown.length} runs`}>
+        {Array.from({ length: RUNS - shown.length }, (_, i) => (
+          <i key={`e${i}`} className="h-full w-1.5 rounded-[2px] bg-muted" />
+        ))}
+        {shown.map(s => (
+          <i key={s.at} className="flex h-full w-1.5 flex-col-reverse overflow-hidden rounded-[2px] bg-muted" title={`${day(s.at)}: caught ${s.score}% of ${s.total}`}>
+            <b style={{ height: `${s.score}%`, background: 'var(--s1)' }} />
+          </i>
+        ))}
+      </span>
+      <span className="flex flex-wrap gap-x-3 tabular-nums text-muted-foreground">
+        <span>{latest ? `caught ${latest.score}% of ${latest.total} planted bugs` : 'not run yet'}</span>
+        <span>{row.everyDays === 1 ? 'daily' : row.everyDays === 7 ? 'weekly' : `every ${row.everyDays} days`}</span>
+        {mutationDropped(row) && (
+          <span className="flex items-center gap-1 font-medium text-foreground" data-testid="overview-mutation-dropped">
+            <i className="size-2 rounded-full" style={{ background: 'var(--warn)' }} />
+            down from {before!.score}%
+          </span>
+        )}
+        {row.error && (
+          <span className="flex items-center gap-1 font-medium text-foreground" title={row.error.slice(-400)}>
+            <i className="size-2 rounded-full" style={{ background: 'var(--crit)' }} />
+            last run did not finish
+          </span>
+        )}
+      </span>
     </div>
   );
 }

@@ -257,6 +257,15 @@ await call('POST', `/code-hosts/repos/${seeded!.id}`, { host: 'github' });
 await until(async () => (await call<{ dreams: { status: string }[] }>('GET', '/dreams')).dreams[0]?.status === 'done');
 await call('POST', '/principles', { kind: 'principle', text: 'Say how you know' });
 await call('POST', '/gates', { repoId: seeded!.id, name: 'Score is a number', layer: 'tests', command: 'grep -qE "^[0-9]+$" score' });
+// Mutation testing ran once (a stand-in for cargo-mutants), so Overview shows a score and Needs you one card of missed bugs.
+const mutation = await call<{ id: string }>('POST', '/gates/mutation', {
+  repoId: seeded!.id,
+  tool: 'cargo-mutants',
+  everyDays: 7,
+  command: "mkdir -p mutants.out && printf 'src/health.rs:14:9: replace check -> bool with true\\nsrc/health.rs:31:17: replace > with >= in retry_after\\n' > mutants.out/missed.txt && seq 9 > mutants.out/caught.txt",
+});
+await call('POST', `/gates/mutation/${mutation.id}/run`, {});
+await until(async () => (await call<{ runs: unknown[] }>('GET', '/gates/mutation')).runs.length === 1);
 await call('POST', '/knowledge', { title: 'How we test', body: 'Run pnpm test before saying something works. The suite has 12 tests.' });
 await call('POST', '/knowledge', { title: 'Staging deploys', body: 'Staging deploys go through make stage, never by hand.', reach: 'lookup' });
 await call('POST', '/knowledge', { kind: 'playbook', title: 'fix', body: 'Reproduce the bug with a failing test first, then fix it.' });

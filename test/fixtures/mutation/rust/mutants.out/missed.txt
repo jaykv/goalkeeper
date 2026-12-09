@@ -1,0 +1,2 @@
+src/lib.rs:2:5: replace add -> i32 with 1
+src/lib.rs:6:7: replace == with != in is_even

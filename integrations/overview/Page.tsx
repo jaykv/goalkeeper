@@ -15,9 +15,9 @@ import { Now } from './Now.tsx';
 import { Trends } from './Trends.tsx';
 import { ConnectionMap } from './Map.tsx';
 import { Gates } from './Gates.tsx';
-import { gateRows, gatesNeedLook } from './gateRows.ts';
+import { gateRows, gatesNeedLook, mutationRows } from './gateRows.ts';
 import { spendByJob } from './byJob.ts';
-import type { Gate, GateHealth, GateRun } from '../gates/api.ts';
+import type { Gate, GateHealth, GateRun, MutationGate, MutationRun } from '../gates/api.ts';
 import type { Subject } from '../outcomes/api.ts';
 import { called, OutcomesCard } from '../outcomes/ui.tsx';
 
@@ -545,6 +545,7 @@ function Overview() {
   const gatesQ = useApi<{ gates: Gate[] }>('/gates', { interval: 30000 });
   const gateRunsQ = useApi<GateRun[]>('/gates/runs', { interval: 30000 });
   const gateHealthQ = useApi<GateHealth[]>('/gates/health', { interval: 60000 });
+  const mutationQ = useApi<{ gates: MutationGate[]; runs: MutationRun[] }>('/gates/mutation', { interval: 60000 });
   const outcomesQ = useApi<Subject[]>('/outcomes', { interval: 60000 });
   const hasGallery = useCommands().some(c => c.id === 'gallery.open');
   const workflows = inProject(workflowsQ.data ?? []);
@@ -611,7 +612,7 @@ function Overview() {
             },
             ...(gatesQ.data
               ? (() => {
-                  const rows = gateRows((reposQ.data ?? []).filter(r => !r.hidden), bots, gatesQ.data.gates, gateRunsQ.data ?? [], now, gateHealthQ.data ?? []);
+                  const rows = gateRows((reposQ.data ?? []).filter(r => !r.hidden), bots, gatesQ.data.gates, gateRunsQ.data ?? [], now, gateHealthQ.data ?? [], mutationRows(mutationQ.data?.gates ?? [], mutationQ.data?.runs ?? []));
                   return rows.length ? [{ id: 'gates', label: 'Gates', later: !gatesNeedLook(rows, now), node: <Gates rows={rows} /> }] : [];
                 })()
               : []),

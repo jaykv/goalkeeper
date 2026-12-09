@@ -6,6 +6,7 @@ import type { Repo } from '../repos/api.ts';
 import { useCurrentRepo } from '../repos/ui.tsx';
 import type { Gate, GateResult, GateRun, Layer, Suggestion } from './api.ts';
 import type { Seen, Touched } from './learn.ts';
+import { MutationGates } from './Mutation.tsx';
 
 const SHORT: Record<Layer, string> = { static: 'Static analysis', tests: 'Tests', formal: 'Formal', runtime: 'Runtime', evals: 'Evals' };
 
@@ -102,6 +103,7 @@ export function GatesSettings() {
           ))}
         </Card>
       )}
+      {repoId && <MutationGates repoId={repoId} />}
       {learned.data && (learned.data.commands.length > 0 || learned.data.touched.length > 0) && (
         <Card className="space-y-2">
           <p className="text-sm font-medium">Seen in agents’ work</p>

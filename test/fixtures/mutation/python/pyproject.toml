@@ -1,0 +1,9 @@
+[project]
+name = "calc"
+version = "0.1.0"
+
+[project.optional-dependencies]
+dev = ["pytest", "mutmut>=3"]
+
+[tool.mutmut]
+paths_to_mutate = ["src/"]

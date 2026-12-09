@@ -90,7 +90,7 @@ How goalkeeper does each of these:
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | 1 Codebase shape  | Nothing of its own: it is the repository's job                                                                                    | A Bot or workflow template for codemods and dead-code removal                             |
 | 2 Static analysis | **Gates** (Settings › Gates): types, lint, import rules run on every Bot change, found in package.json, Cargo.toml, go.mod, pyproject, Makefile | Gates on hand-started sessions and workflow changes, not only Bots                        |
-| 3 Tests           | Gates run test commands; workflow `check` steps; templates guess the test command                                                 | Mutation testing to check the tests themselves                                            |
+| 3 Tests           | Gates run test commands; workflow `check` steps; templates guess the test command                                                 | Shipped: scheduled mutation gates (Stryker, mutmut, cargo-mutants, go-mutesting)            |
 | 4 Formal methods  | A gate can run any checker (TLC, Lean, Z3) as a command                                                                           | No templates or hints yet                                                                 |
 | 5 Runtime         | Measures sampled three times before and after ("held" only if every run beats every run); Protect and Forbid rules enforced at merge and tool call; watchdog; provenance; OpenTelemetry traces | No record and replay of a session; no canary step                                         |
 | 6 Feedback loop   | Each session in its own clone, sandboxed; failures sent back with output (gates, workflow checks); hillclimb keeps only measured gains; deterministic workflow steps marked "no model" | Gate results over time per repository on Overview                                         |
@@ -126,4 +126,12 @@ How goalkeeper does each of these:
    lifts the Gates section above the fold. Needs you asks once per flaky gate: fix the gate, fix
    the code it checks, leave it for a week, or say what to do; an answer starts a session. Skipping
    or quarantining a gate is not offered.
-4. **Mutation testing gate template**, so a repository can tell whether its tests would catch a bug.
+4. **Mutation testing gate.** Shipped: Settings > Gates reads the repository and offers the tool for
+   each stack it has (Stryker for JavaScript and TypeScript, mutmut for Python, cargo-mutants for
+   Rust, go-mutesting for Go), saying what to install when it is not there yet. It is opt-in and
+   runs on a schedule (daily, weekly, every two weeks) in its own copy, never on a change, and never
+   holds one back. Overview shows the share of planted bugs caught, run by run, next to gate health,
+   and lifts the Gates section when it drops 5 points or a run did not finish. Bugs the tests missed
+   go to Needs you as one card, a row per file and line; "Write a test for each" (or your own words)
+   starts a session that writes tests without touching the code. Asked again only for new survivors,
+   or a week after tests were asked for. Not yet: running only on files changed since the last run.

@@ -90,6 +90,61 @@ export interface Suggestion {
   from: string;
 }
 
+export type MutationTool = 'stryker' | 'mutmut' | 'cargo-mutants' | 'go-mutesting';
+
+/** A mutation tool that fits one stack of a repository, found in its own files. */
+export interface MutationSetup {
+  tool: MutationTool;
+  /** Such as "TypeScript" or "Rust". */
+  stack: string;
+  command: string;
+  /** Where it was found, such as "Cargo.toml". */
+  from: string;
+  /** The tool is already part of the repository; otherwise `install` is what to add first. */
+  ready: boolean;
+  install?: string;
+}
+
+/**
+ * Whether the tests would catch a bug: small bugs planted one at a time, and the tests run on
+ * each. Slow, so it runs on a schedule in its own copy, never on a change, and never holds one back.
+ */
+export interface MutationGate {
+  id: string;
+  repoId: string;
+  tool: MutationTool;
+  command: string;
+  /** Runs once every this many days. */
+  everyDays: number;
+  createdAt: number;
+  /** When the latest run started. */
+  lastRunAt?: number;
+}
+
+/** A planted bug the tests still passed on. */
+export interface Survivor {
+  file: string;
+  /** 1-based; 0 when the tool did not say. */
+  line: number;
+  /** What was changed, in the tool's words. */
+  what: string;
+}
+
+export interface MutationRun {
+  id: string;
+  gateId: string;
+  repoId: string;
+  tool: MutationTool;
+  createdAt: number;
+  ms: number;
+  killed: number;
+  survived: number;
+  total: number;
+  survivors: Survivor[];
+  /** The tool did not run or left nothing to read; the end of what it printed. */
+  error?: string;
+}
+
 export interface Gates {
   list(repoId?: string): Gate[];
   /** Runs a repository's gates in a copy of its code. */

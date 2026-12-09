@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "2",
+  "thresholds": { "high": 80, "low": 60 },
+  "files": {
+    "src/price.ts": {
+      "language": "typescript",
+      "source": "const total = (price: number, qty: number) => (qty > 0 ? price * qty : 0);\n",
+      "mutants": [
+        { "id": "1", "mutatorName": "ArithmeticOperator", "replacement": "price / qty", "status": "Killed", "location": { "start": { "line": 1, "column": 63 }, "end": { "line": 1, "column": 74 } } },
+        { "id": "2", "mutatorName": "EqualityOperator", "replacement": "qty >= 0", "status": "Survived", "location": { "start": { "line": 1, "column": 55 }, "end": { "line": 1, "column": 62 } } },
+        { "id": "3", "mutatorName": "ConditionalExpression", "replacement": "true", "status": "Timeout", "location": { "start": { "line": 1, "column": 55 }, "end": { "line": 1, "column": 62 } } },
+        { "id": "4", "mutatorName": "ArrowFunction", "replacement": "() => undefined", "status": "NoCoverage", "location": { "start": { "line": 1, "column": 22 }, "end": { "line": 1, "column": 80 } } },
+        { "id": "5", "mutatorName": "StringLiteral", "replacement": "\"\"", "status": "CompileError", "location": { "start": { "line": 1, "column": 1 }, "end": { "line": 1, "column": 2 } } }
+      ]
+    }
+  }
+}

@@ -9,6 +9,7 @@ import { GatesService, LAYERS, summary, type Gate, type GateResult, type GateRun
 import { health } from './health.ts';
 import { card, flakes, OPTIONS, prompt, shouldAsk, type FlakyAsk } from './flaky.ts';
 import { learn } from './learn.ts';
+import { mutationGates } from './scheduled.ts';
 import { suggest } from './suggest.ts';
 
 /** Rounds of "here is what failed, fix it" before a change is held back. Cheap: no model judges. */
@@ -20,12 +21,12 @@ type Runner = (command: string, workdir: string) => Promise<{ exitCode: number; 
 
 /** Runs a command in the sandbox, because the copy it runs in holds code an agent wrote. */
 const sandboxed =
-  (hidden?: Hidden): Runner =>
+  (hidden?: Hidden, timeout = 15 * 60_000): Runner =>
   async (command, workdir) => {
     const sandbox = await privateSandbox({ workingDirectory: workdir, env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', CI: '1' } }, hidden);
     await sandbox._start();
     try {
-      const run = await sandbox.executeCommand!('sh', ['-c', command], { timeout: 15 * 60_000 });
+      const run = await sandbox.executeCommand!('sh', ['-c', command], { timeout });
       return { exitCode: run.success ? 0 : (run.exitCode ?? 1), output: `${run.stdout ?? ''}${run.stderr ?? ''}` };
     } finally {
       await sandbox.destroy?.();
@@ -126,6 +127,8 @@ const setup: ServerSetup = ctx => {
     asked.put({ ...ask, answer: picked, answeredAt: Date.now(), ...(sessionId && { sessionId }) });
   });
   ctx.provide(GatesService, service);
+  // Mutation testing takes long enough that it gets hours, not minutes.
+  mutationGates(ctx, { store, repos, sessions, ...(inbox && { inbox }), run: sandboxed(hiddenFrom(ctx.privatePaths), 3 * 60 * 60_000) });
 
   // Every agent working in a repository with gates is told them up front, so it can run them
   // itself while it works: the fastest loop is the one that never leaves the agent's copy.

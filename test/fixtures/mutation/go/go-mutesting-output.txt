@@ -1,0 +1,16 @@
+PASS "/tmp/go-mutesting-2914/mathx-add.go.0" with checksum 0f1a
+--- mathx/add.go	2026-12-09 10:00:00.000000000 +0000
++++ /tmp/go-mutesting-2914/mathx-add.go.1	2026-12-09 10:00:01.000000000 +0000
+@@ -5,8 +5,8 @@
+ }
+ 
+ func Max(a, b int) int {
+-	if a > b {
++	if a >= b {
+ 		return a
+ 	}
+ 	return b
+FAIL "/tmp/go-mutesting-2914/mathx-add.go.1" with checksum 9e2b
+PASS "/tmp/go-mutesting-2914/mathx-add.go.2" with checksum 77c1
+FAIL "/tmp/go-mutesting-2914/mathx-add.go.3" with checksum 11aa
+The mutation score is 0.500000 (2 passed, 2 failed, 0 duplicated, 0 skipped, total is 4)

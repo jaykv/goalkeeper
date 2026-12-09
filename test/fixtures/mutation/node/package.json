@@ -1,0 +1,1 @@
+{ "name": "fixture-node", "private": true, "scripts": { "test": "vitest run" }, "devDependencies": { "@stryker-mutator/core": "^9.0.0", "vitest": "^3.0.0" } }

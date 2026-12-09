@@ -1,0 +1,8 @@
+⠋ Generating mutants
+    done in 120ms
+⠙ Running stats
+    done
+⠸ 6/6  🎉 3 🫥 1  ⏰ 0  🤔 0  🙁 2  🔇 0
+    calc.ops.x_add__mutmut_1: survived
+    calc.ops.xǁTillǁchange__mutmut_2: survived
+    calc.ops.x_add__mutmut_3: no tests
