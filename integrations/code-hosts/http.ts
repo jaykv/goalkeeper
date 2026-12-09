@@ -1,5 +1,5 @@
 import { HttpError } from '@goalkeeper/sdk/server';
-import { git } from '../repos/git.ts';
+import { git } from '../repos/api.ts';
 import { remoteAddress, type RemoteAddress } from './api.ts';
 
 /** Where the clone at `cwd` pushes to, for hosts that are reached by their API rather than a tool. */

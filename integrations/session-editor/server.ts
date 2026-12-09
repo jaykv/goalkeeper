@@ -1,5 +1,5 @@
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
-import { readInside } from '../repos/files.ts';
+import { readInside } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { writeInside } from './write.ts';
 

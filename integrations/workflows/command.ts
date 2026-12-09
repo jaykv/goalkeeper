@@ -1,4 +1,4 @@
-import { privateSandbox, type Hidden } from '../repos/sandbox.ts';
+import { type Hidden, privateSandbox } from '../repos/api.ts';
 
 export interface CommandResult {
   ok: boolean;

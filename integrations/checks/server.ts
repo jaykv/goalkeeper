@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Check } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
-import { hiddenFrom } from '../repos/sandbox.ts';
+import { hiddenFrom } from '../repos/api.ts';
 import { StoreService, type Store } from '../store/api.ts';
 import { ChecksService, type Checks } from './api.ts';
 import { measure as sandboxed, verdict } from './measure.ts';

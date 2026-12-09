@@ -3,7 +3,7 @@ import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
-import { git } from '../repos/git.ts';
+import { git } from '../repos/api.ts';
 import { SessionsService, type ToolServer } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { loadPlugin, type Plugin } from './load.ts';

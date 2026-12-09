@@ -1,6 +1,5 @@
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
-import { git } from '../repos/git.ts';
-import { ReposService } from '../repos/api.ts';
+import { git, ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { CodeHostsService, OpenChangeHook, remoteHost, type CodeHost, type CodeHosts, type HostStatus, type RepoHost } from './api.ts';

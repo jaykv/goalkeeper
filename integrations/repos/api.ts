@@ -67,3 +67,9 @@ export interface Repos {
 export const MergeHook = defineHook<{ repoId: string; workdir: string; branch: string }>('repo.merge');
 
 export const ReposService = defineService<Repos>('repos');
+
+// Helpers other integrations share. Server-only: a web page that imports this file uses its types and hooks.
+export { git } from './git.ts';
+export { readInside } from './files.ts';
+export { parseHosts, parseRemote } from './hosts.ts';
+export { hiddenFrom, isolation, privateSandbox, type Hidden } from './sandbox.ts';

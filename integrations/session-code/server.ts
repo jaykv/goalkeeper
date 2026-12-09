@@ -1,7 +1,6 @@
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
-import { ReposService } from '../repos/api.ts';
+import { readInside, ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
-import { readInside } from '../repos/files.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);

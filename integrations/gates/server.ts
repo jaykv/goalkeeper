@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ChangeHook } from '../bots/api.ts';
-import { ReposService } from '../repos/api.ts';
-import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
+import { type Hidden, hiddenFrom, privateSandbox, ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService, type Store } from '../store/api.ts';
 import { GatesService, LAYERS, summary, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';

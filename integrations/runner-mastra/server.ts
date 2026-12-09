@@ -2,8 +2,8 @@ import { Agent } from '@mastra/core/agent';
 import { MCPClient } from '@mastra/mcp';
 import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-export { isolation } from '../repos/sandbox.ts';
-import { hiddenFrom, privateSandbox, type Hidden } from '../repos/sandbox.ts';
+export { isolation } from '../repos/api.ts';
+import { type Hidden, hiddenFrom, privateSandbox } from '../repos/api.ts';
 import { costOf, ProvidersService, type ModelFacts } from '../providers/api.ts';
 import { progressLabel, SessionsService, transcript, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
 

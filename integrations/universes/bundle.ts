@@ -4,8 +4,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { dirname, join, posix, relative, isAbsolute } from 'node:path';
 import type { IntegrationManifest, Portable, UniverseHost, Vault } from '@goalkeeper/sdk/server';
 import { HttpError } from '@goalkeeper/sdk/server';
-import { git } from '../repos/git.ts';
-import { parseRemote } from '../repos/hosts.ts';
+import { git, parseRemote } from '../repos/api.ts';
 import { FORMAT, MAX_BYTES, type Bundle } from './format.ts';
 import { labelOf, outline, ownManifests, type OutlineGroup } from './selection.ts';
 

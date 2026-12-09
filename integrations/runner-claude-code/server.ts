@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService, type AgentRunner, type RunRequest, type RunnerModel, type ToolServer } from '../sessions/api.ts';
-import { readInside } from '../repos/files.ts';
+import { readInside } from '../repos/api.ts';
 import { othersSignIns } from '../runner-acp/api.ts';
 import { createParser } from './parse.ts';
 import { serveToolHooks } from './tool-hooks.ts';

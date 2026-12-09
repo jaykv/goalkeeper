@@ -1,5 +1,5 @@
 import type { Verdict } from '@goalkeeper/sdk';
-import { privateSandbox, type Hidden } from '../repos/sandbox.ts';
+import { type Hidden, privateSandbox } from '../repos/api.ts';
 
 export const SAMPLES = 3;
 
