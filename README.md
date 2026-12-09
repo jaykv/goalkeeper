@@ -521,7 +521,8 @@ Every layer of the app, including each tool call an agent makes, can be hooked f
    evals) that exit 0 to pass. What fails goes back to the agent with the output, up to twice; what
    still fails is held back as a report, with nothing to approve. Agents are told the gates up front.
    A gate that fails is run once more on the same code; if it passes then, the change goes on and
-   the gate is marked flaky. Overview shows each gate's pass rate, time and flaky days for two weeks.
+   the gate is marked flaky. Overview shows each gate's pass rate, time and flaky days for two weeks,
+   and Needs you asks once (then not for a week) whether an agent should fix the gate or the code.
 6. With **Second opinion** on, a reviewer reads each change's diff first, and the builder revises once
    if it would not merge. Its view is shown to you as advice; it can neither merge nor drop a change.
 7. **Needs you** gets one card per change, per choice, and a report.
@@ -646,8 +647,8 @@ held back after two tries, gates found in package.json and go.mod, and guardrail
 session steps (checks agents ran themselves, rule files they changed). Alerts waking a Bot, folding
 while it works, and handing a session's plan to a Bot are tested the same way, as are gates on a
 hand-started session's review card and Merge, and on a workflow approval that merges. A flaky gate
-(fails, then passes on the same code) is tested to let the change through without sending it back
-and to show on Overview's gate health. Not yet tried: a real model
+(fails, then passes on the same code) is tested to let the change through without sending it back,
+to show on Overview's gate health, and to ask in Needs you once, starting a fix session on an answer. Not yet tried: a real model
 fixing a real lint failure. Evals are tested with a scripted
 agent that follows a rule only when told it, including a rule that is already a principle being
 taken out of the "without" runs. Not yet tried: an eval with a real model.

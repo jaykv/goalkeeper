@@ -5,8 +5,9 @@ import type { GateHealth, GateRun } from '../integrations/gates/api.ts';
 import { unwell } from '../integrations/gates/api.ts';
 import { health } from '../integrations/gates/health.ts';
 import { gateRows, gatesNeedLook } from '../integrations/overview/gateRows.ts';
+import { prompt, shouldAsk, LEAVE_FOR } from '../integrations/gates/flaky.ts';
 import { gitRepo, product, until } from './helpers.ts';
-import type { Decision } from '@goalkeeper/sdk';
+import type { Decision, Session } from '@goalkeeper/sdk';
 
 const plan = '```json\n{"delegate":[{"title":"Raise the score","task":"Write the score","expectation":"score goes up"}]}\n```';
 const DAY = 86_400_000;
@@ -39,6 +40,20 @@ describe('gate health', () => {
     expect(rows[1]).toMatchObject({ runs: 1, passed: 1, flaky: 0, slowing: false });
     expect(unwell(rows[0]!)).toBe(true);
     expect(unwell(rows[1]!)).toBe(false);
+
+    // Needs you asks once who is wrong, the gate or the code; skipping it is not offered.
+    const ask = await until(async () => (await p.call<Decision[]>('GET', '/decisions')).find(d => d.title === 'Flaky gate: Flaky'));
+    expect(ask).toMatchObject({ kind: 'choose', status: 'open' });
+    expect(ask.options!.map(o => o.id)).toEqual(['fix-gate', 'fix-code', 'leave']);
+    expect(ask.evidence.find(e => e.label === 'First try')?.value).toContain('timeout');
+    await p.call('POST', `/decisions/${ask.id}`, { resolution: 'fix-gate' });
+    const fixing = await until(async () => (await p.call<Session[]>('GET', '/sessions')).find(s => s.title === 'Fix flaky gate: Flaky'));
+    expect(fixing.repoId).toBe(repoId);
+    await until(async () => (await p.call<Session>('GET', `/sessions/${fixing.id}`)).status !== 'working');
+    // It flakes again: not asked again while the fix is fresh.
+    await p.call('POST', `/gates/${flaky.id}/try`, {});
+    await new Promise(r => setTimeout(r, 50));
+    expect((await p.call<Decision[]>('GET', '/decisions')).filter(d => d.title === 'Flaky gate: Flaky')).toHaveLength(1);
     await p.kernel.stop();
   });
 
@@ -66,5 +81,16 @@ describe('gate health', () => {
     expect(rows[0]!.health).toHaveLength(1);
     expect(gatesNeedLook(rows, now)).toBe(true);
     expect(gatesNeedLook(gateRows([{ id: 'r', name: 'api' }], [], [gate], [], now, []), now)).toBe(false);
+  });
+
+  it('asks again about a gate only a week after it was answered', () => {
+    const open = () => false;
+    expect(shouldAsk(undefined, open, 0)).toBe(true);
+    expect(shouldAsk({ id: 'g', decisionId: 'd' }, () => true, 0)).toBe(false);
+    expect(shouldAsk({ id: 'g', decisionId: 'd', answer: 'leave', answeredAt: 0 }, open, LEAVE_FOR - 1)).toBe(false);
+    expect(shouldAsk({ id: 'g', decisionId: 'd', answer: 'leave', answeredAt: 0 }, open, LEAVE_FOR)).toBe(true);
+    const gate = { id: 'g', repoId: 'r', name: 'E2E', layer: 'runtime' as const, command: 'pnpm e2e', createdAt: 0 };
+    expect(prompt(gate, { words: 'the port is shared with dev' }, 'EADDRINUSE')).toMatch(/own words: the port is shared[\s\S]*Do not skip the gate/);
+    expect(prompt(gate, 'fix-code', '')).toContain('Do not change the gate');
   });
 });

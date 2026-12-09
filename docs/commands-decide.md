@@ -116,6 +116,7 @@ How goalkeeper does each of these:
 3. **Gate health on Overview.** Shipped: per gate, a column per day for two weeks, pass rate,
    median time, "slower" when this week takes half again as long as last, and "flaky" when a gate
    failed and then passed on the same code (every failure is tried once more). Flaky or slowing
-   lifts the Gates section above the fold. Next: offer the fix in Needs you (quarantine is not
-   an option; a person decides whether to fix the gate or the code).
+   lifts the Gates section above the fold. Needs you asks once per flaky gate: fix the gate, fix
+   the code it checks, leave it for a week, or say what to do; an answer starts a session. Skipping
+   or quarantining a gate is not offered.
 4. **Mutation testing gate template**, so a repository can tell whether its tests would catch a bug.

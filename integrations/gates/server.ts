@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, requireString, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ChangeHook } from '../bots/api.ts';
+import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { type Hidden, hiddenFrom, privateSandbox, ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService, type Store } from '../store/api.ts';
 import { GatesService, LAYERS, summary, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';
 import { health } from './health.ts';
+import { card, flakes, OPTIONS, prompt, shouldAsk, type FlakyAsk } from './flaky.ts';
 import { learn } from './learn.ts';
 import { suggest } from './suggest.ts';
 
@@ -38,7 +40,7 @@ export const feedback = (failed: GateResult[], gates: Gate[]) =>
     ...failed.map(r => `## ${r.name}: \`${gates.find(g => g.id === r.gateId)?.command}\` (exit ${r.exitCode})\n\`\`\`\n${r.output.slice(-TAIL)}\n\`\`\``),
   ].join('\n\n');
 
-export function createGates(store: Store, runner: Runner): Gates & { runOne: (gate: Gate, workdir: string) => Promise<GateResult> } {
+export function createGates(store: Store, runner: Runner, onFlaky?: (gate: Gate, result: GateResult) => void): Gates & { runOne: (gate: Gate, workdir: string) => Promise<GateResult> } {
   const gates = store.collection<Gate>('gates');
   const runs = store.collection<GateRun>('gate-runs');
   const once = async (gate: Gate, workdir: string): Promise<GateResult> => {
@@ -57,7 +59,11 @@ export function createGates(store: Store, runner: Runner): Gates & { runOne: (ga
     const first = await once(gate, workdir);
     if (first.passed) return first;
     const again = await once(gate, workdir);
-    return again.passed ? { ...again, ms: first.ms + again.ms, flaky: true } : { ...first, ms: first.ms + again.ms };
+    if (!again.passed) return { ...first, ms: first.ms + again.ms };
+    // Keeps what the failing try printed: that is the clue to why it flakes.
+    const flaky = { ...again, output: `First try failed (exit ${first.exitCode}):\n${first.output}`.slice(-TAIL), ms: first.ms + again.ms, flaky: true };
+    if (gate.repoId) onFlaky?.(gate, flaky);
+    return flaky;
   };
   const list = (repoId?: string) => gates.all().filter(g => !repoId || g.repoId === repoId).sort((a, b) => a.createdAt - b.createdAt);
   return {
@@ -79,9 +85,46 @@ const setup: ServerSetup = ctx => {
   const repos = ctx.use(ReposService);
   const sessions = ctx.use(SessionsService);
   const run = sandboxed(hiddenFrom(ctx.privatePaths));
-  const service = createGates(store, run);
+  const inbox = ctx.optional(InboxService);
+  const asked = store.collection<FlakyAsk>('gates.flaky');
+  // Raised after the run is recorded, so the card counts this run too.
+  const flaky = (gate: Gate, result: GateResult) =>
+    setTimeout(() => {
+      if (!inbox || !gates.get(gate.id)) return;
+      const open = (id: string) => inbox.list().some(d => d.id === id && d.status === 'open');
+      if (!shouldAsk(asked.get(gate.id), open)) return;
+      let name = gate.repoId;
+      try {
+        name = repos.get(gate.repoId).name;
+      } catch {}
+      const decision = inbox.add(card(gate, result, name, flakes(gate.id, service.runs())));
+      asked.put({ id: gate.id, decisionId: decision.id });
+    }, 0);
+  const service = createGates(store, run, flaky);
   const gates = store.collection<Gate>('gates');
   const runs = store.collection<GateRun>('gate-runs');
+
+  ctx.after(ResolveHook, decision => {
+    const ask = asked.all().find(a => a.decisionId === decision.id);
+    const said = decision.resolution?.trim() ?? '';
+    // Dismissed counts as "Leave it"; anything the person wrote is what the agent is told to do.
+    const picked = OPTIONS.find(o => o.id === said)?.id ?? (said && said !== 'dismiss' ? 'other' : 'leave');
+    if (!ask || ask.answer) return;
+    const gate = gates.get(ask.id);
+    let sessionId: string | undefined;
+    if (gate && picked !== 'leave') {
+      const output = decision.evidence.find(e => e.label === 'First try')?.value ?? '';
+      const title = picked === 'fix-gate' ? 'Fix flaky gate' : picked === 'fix-code' ? 'Fix flaky code' : 'Flaky gate';
+      sessionId = sessions.create({
+        prompt: prompt(gate, picked === 'other' ? { words: said.slice(0, 2000) } : picked, output),
+        shown: picked === 'fix-gate' ? `Make the gate “${gate.name}” stop flaking` : picked === 'fix-code' ? `Fix the code “${gate.name}” sometimes fails on` : said.slice(0, 2000),
+        title: `${title}: ${gate.name}`,
+        repoId: gate.repoId,
+        person: true,
+      }).id;
+    }
+    asked.put({ ...ask, answer: picked, answeredAt: Date.now(), ...(sessionId && { sessionId }) });
+  });
   ctx.provide(GatesService, service);
 
   // Every agent working in a repository with gates is told them up front, so it can run them

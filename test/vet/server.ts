@@ -248,7 +248,7 @@ await wake('Uptime Bot', 'The service stays up', [
   { name: 'Health check', command: 'if [ -f .tried ]; then exit 0; fi; touch .tried; exit 1' },
   { name: 'Unit tests', command: 'true' },
 ]);
-await until(async () => (await call<unknown[]>('GET', '/decisions')).length === 3);
+await until(async () => (await call<{ title: string }[]>('GET', '/decisions')).filter(d => !d.title.startsWith('Flaky gate')).length === 3);
 await call('POST', '/dreams/settings', { everySessions: 0 });
 const [seeded] = await call<{ id: string }[]>('GET', '/repos');
 await call('POST', '/dreams', { repoId: seeded!.id });
