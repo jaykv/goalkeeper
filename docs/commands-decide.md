@@ -101,10 +101,10 @@ How goalkeeper does each of these:
 | Layer             | What exists                                                                       | Gap                                                                        |
 | ----------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | 1 Codebase shape  | Strict TypeScript; every feature an integration; one reaches another only through its `api.ts` (types, hooks, services, server helpers) or, from a page, its `ui.tsx` | None known                                                                  |
-| 2 Static analysis | `tsc --noEmit`; `test/boundaries.test.ts`: kernel and shell import no integration, and no reach past an `api.ts` or `ui.tsx`, and no page in an `api.ts` | No linter or formatter; no unused-export check                              |
+| 2 Static analysis | `tsc --noEmit`; `test/boundaries.test.ts`: kernel and shell import no integration, and no reach past an `api.ts` or `ui.tsx`, and no page in an `api.ts`; `test/kernel-surface.test.ts`: the kernel's exports are recorded; `test/unused-exports.test.ts`: every export is imported | No linter or formatter                                                       |
 | 3 Tests           | Integration tests through the real kernel with a scripted agent; vet screens and flows against the real server | No property-based or mutation tests                                         |
 | 6 Feedback loop   | `pnpm vet gate`; tests never start a real model                                    | vet is not available in the cloud container; the harness is run by hand    |
-| 7 Agent judgment  | AGENTS.md, SOUL.md, these docs                                                     | Rules in AGENTS.md that a check could hold                                   |
+| 7 Agent judgment  | AGENTS.md, SOUL.md, these docs. Each AGENTS.md rule names its test (`person-only`, `no-model`, `one-process`, `kernel-surface`, `boundaries`, `unused-exports`) or says why none can | Hooks over callbacks, files for state, and the README staying true are still prose |
 
 ## Next, in order
 

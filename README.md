@@ -625,6 +625,9 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 
 `pnpm vet gate` runs the type check, the tests, every screen (accessibility and console errors) and
 the flows in `flows/`, against the real server with a scripted agent in place of the models.
+The rules in AGENTS.md are tests where a command can decide them: only a person merges, pushes or
+answers a card (read from the code, not only tried), no test starts a real model, the kernel's
+exports are recorded, every export is imported, and one process with integrations off until set up.
 
 Run by hand with a real Claude Code agent (Haiku), on macOS: a session, a Bot from goal to merge,
 wiki generation, a review, an automation, the browser with its host limit and the read denial, the
