@@ -3,7 +3,7 @@ import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import type { Repo } from '../repos/api.ts';
-import { useCurrentRepo } from '../repos/current.ts';
+import { useCurrentRepo } from '../repos/ui.tsx';
 import type { Gate, GateResult, GateRun, Layer, Suggestion } from './api.ts';
 import type { Seen, Touched } from './learn.ts';
 

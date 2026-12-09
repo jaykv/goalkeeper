@@ -4,7 +4,7 @@ import { Bot, MessagesSquare, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router';
 import type { Message } from './api.ts';
-import { Avatar } from '../bots/Avatar.tsx';
+import { Avatar } from '../bots/ui.tsx';
 
 interface RowProps {
   message: Message;

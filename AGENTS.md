@@ -4,6 +4,8 @@ Read `README.md` and `docs/integrations.md`.
 
 - A feature is an integration. Do not add product features to the kernel or the shell.
 - React to or change another integration through a hook, declared in its `api.ts`, not a callback.
+- Import another integration only through its `api.ts`, or from a page its `ui.tsx`. Need more? Add
+  it there.
 - One process, files for state. Do not add a service to deploy; make it an integration that stays
   off without its environment.
 - After each edit: `pnpm vet affected`. Before saying a change works: `pnpm vet gate`, then look at

@@ -2,7 +2,7 @@ import type { Session } from '@goalkeeper/sdk';
 import { field, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
-import type { SessionDetail } from '../sessions/Chat.tsx';
+import type { SessionDetail } from '../sessions/ui.tsx';
 
 interface Result {
   command: string;

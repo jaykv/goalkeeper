@@ -5,7 +5,7 @@ import { CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAl
 import { useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
-import { setCurrentRepo, useCurrentRepo } from '../repos/current.ts';
+import { setCurrentRepo, useCurrentRepo } from '../repos/ui.tsx';
 import { Chat, type SessionDetail } from './Chat.tsx';
 import { Composer } from './Composer.tsx';
 

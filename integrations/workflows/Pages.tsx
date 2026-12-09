@@ -11,7 +11,7 @@ import type { Repo } from '../repos/api.ts';
 import { RunGraph } from './graph.tsx';
 import { RunTimeline, StepMedians } from './timeline.tsx';
 import { needsInput } from './input.ts';
-import { ShareButton } from '../universes/Share.tsx';
+import { ShareButton } from '../universes/ui.tsx';
 import type { Condition, Run, RunStatus, Step, StepState, StepStatus, Trigger, Workflow, WorkflowAction } from './api.ts';
 import type { Composing } from './compose.ts';
 

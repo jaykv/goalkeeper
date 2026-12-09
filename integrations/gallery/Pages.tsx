@@ -6,7 +6,7 @@ import { every } from '@goalkeeper/sdk';
 import { Button, Card, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi } from '@goalkeeper/sdk/web';
 import { Bot, Check, Link2, Workflow } from 'lucide-react';
-import { useShareLink } from '../universes/Share.tsx';
+import { useShareLink } from '../universes/ui.tsx';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { Kind, Role } from './gallery.ts';

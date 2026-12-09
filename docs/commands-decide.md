@@ -100,8 +100,8 @@ How goalkeeper does each of these:
 
 | Layer             | What exists                                                                       | Gap                                                                        |
 | ----------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1 Codebase shape  | Strict TypeScript; every feature an integration; services and hooks declared in `api.ts` | 64 older reaches into other integrations' insides                           |
-| 2 Static analysis | `tsc --noEmit`; `test/boundaries.test.ts`: kernel and shell import no integration, and no new reach past an `api.ts` (the list of older ones may only shrink) | No linter or formatter; no unused-export check                              |
+| 1 Codebase shape  | Strict TypeScript; every feature an integration; one reaches another only through its `api.ts` (types, hooks, services, server helpers) or, from a page, its `ui.tsx` | None known                                                                  |
+| 2 Static analysis | `tsc --noEmit`; `test/boundaries.test.ts`: kernel and shell import no integration, and no reach past an `api.ts` or `ui.tsx`, and no page in an `api.ts` | No linter or formatter; no unused-export check                              |
 | 3 Tests           | Integration tests through the real kernel with a scripted agent; vet screens and flows against the real server | No property-based or mutation tests                                         |
 | 6 Feedback loop   | `pnpm vet gate`; tests never start a real model                                    | vet is not available in the cloud container; the harness is run by hand    |
 | 7 Agent judgment  | AGENTS.md, SOUL.md, these docs                                                     | Rules in AGENTS.md that a check could hold                                   |
@@ -115,5 +115,4 @@ How goalkeeper does each of these:
    is offered.
 3. **Gate health on Overview.** Pass rate and time per gate, so a slow or flaky gate is visible
    before people learn to ignore it.
-4. **Ratchet the boundary list to zero** in goalkeeper itself, by moving shared helpers into `api.ts`.
-5. **Mutation testing gate template**, so a repository can tell whether its tests would catch a bug.
+4. **Mutation testing gate template**, so a repository can tell whether its tests would catch a bug.

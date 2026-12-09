@@ -1,7 +1,7 @@
 import type { Session } from '@goalkeeper/sdk';
 import { Empty } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi } from '@goalkeeper/sdk/web';
-import type { SessionDetail } from '../sessions/Chat.tsx';
+import type { SessionDetail } from '../sessions/ui.tsx';
 
 function Progress({ session }: { session: Session }) {
   const detail = useApi<SessionDetail>(`/sessions/${session.id}`);

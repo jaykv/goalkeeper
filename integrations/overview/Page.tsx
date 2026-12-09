@@ -3,7 +3,7 @@
  * asks for you; everything else here is to understand what the agents did without reading it all.
  */
 import { every, waitingNow, type Project, type Bot, type Check, type Decision, type Session } from '@goalkeeper/sdk';
-import { Avatar } from '../bots/Avatar.tsx';
+import { Avatar } from '../bots/ui.tsx';
 import type { Run, Workflow } from '../workflows/api.ts';
 import { ago, Card, Empty, Page, Sections } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useCommands } from '@goalkeeper/sdk/web';

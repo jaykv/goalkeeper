@@ -4,7 +4,7 @@ import { api, useApi } from '@goalkeeper/sdk/web';
 import { ChevronDown, ChevronUp, GripHorizontal, X } from 'lucide-react';
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useLocation } from 'react-router';
-import { Drawing } from '../generative-ui/web.tsx';
+import { Drawing } from '../generative-ui/ui.tsx';
 import type { Pin } from './server.ts';
 
 type Drawn = Pin & { spec: Spec };

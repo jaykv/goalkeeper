@@ -5,7 +5,12 @@ integrations/hello/
   integration.json   required
   server.ts     optional: routes and services
   web.tsx       optional: what it adds to the interface
+  api.ts        optional: what other integrations may use (types, hooks, services, server helpers)
+  ui.tsx        optional: parts of its pages that other integrations' pages may show
 ```
+
+Another integration's other files are its own: import only its `api.ts`, or from a page its
+`ui.tsx` (`test/boundaries.test.ts` checks). Keep pages out of `api.ts`, so the server never loads React.
 
 Folders are discovered; there is no list to edit. Restart the server after adding one, and rebuild
 (or use `pnpm dev`) for `web.tsx`.

@@ -4,7 +4,7 @@ import { Button, Card, Empty, Page, Problem, AskFirst } from '@goalkeeper/sdk/ui
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { LayoutTemplate } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Drawn } from '../generative-ui/web.tsx';
+import { Drawn } from '../generative-ui/ui.tsx';
 import { Avatar, type BotView } from './Avatar.tsx';
 
 interface PageInfo {

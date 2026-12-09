@@ -3,7 +3,7 @@ import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { Moon, Pin } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useCurrentRepo } from '../repos/current.ts';
+import { useCurrentRepo } from '../repos/ui.tsx';
 import type { Repo } from '../repos/api.ts';
 import type { Dream, Memory, Settings, Skill } from './types.ts';
 

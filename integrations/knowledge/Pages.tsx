@@ -4,7 +4,7 @@ import { BookMarked, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Repo } from '../repos/api.ts';
-import { useCurrentRepo } from '../repos/current.ts';
+import { useCurrentRepo } from '../repos/ui.tsx';
 import type { Hit } from './api.ts';
 import type { Note, Usage } from './brief.ts';
 
