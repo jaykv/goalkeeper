@@ -222,6 +222,17 @@ offers Opus, Sonnet and Haiku (the CLI's aliases) as well as its own default. Ov
 Tested with the scripted agent; not yet with Claude Code choosing between real models. Design and
 what comes next (harness sign-in, Codex): [docs/harnesses-and-models.md](docs/harnesses-and-models.md).
 
+### Runs
+
+Runs (in the rail; off by default, turn it on under Integrations). Every turn any agent took, in
+one list, whichever agent ran it: running turns on top with what they are doing and the reply as it
+is written; each finished turn with its agent, model, job, how long it took, what it cost and the
+lines it changed, and the diff of that turn alone. The keyboard does all of it: `j`/`k` move, Enter
+opens the session, `x` twice stops a running turn, `r` sends a failed or stopped message you typed
+again, `d` shows the diff, `/` filters by title, agent, model or file, `1`–`4` pick what to show.
+Kept on disk, the newest 500. Over the API: `GET /api/agent-runs`, `GET /api/agent-runs/:id/diff`,
+`POST /api/agent-runs/:id/retry`. Tested with the scripted agent.
+
 ## Projects
 
 The context you switch between, from the list column. A project is a goal, **one or more
@@ -604,6 +615,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `outcomes` | What helped: for each principle, taste line and Bot brief, whether changes since it was written passed gates, held their measure and got approved more or less often than before. Counts only, read from what is already recorded |
 | `evals` | Whether a rule, skill or prompt helps: the same real tasks run with and without it, scored by a command or the repository's gates, never by a model. Off by default (each run costs agent sessions) |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
+| `agent-runs` | Runs: every agent turn with live output, cost, time and its own diff; stop, retry and open from the keyboard. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
 | `web-push` | Browser notifications when something needs you, even with the tab closed; turned on per browser under Settings → Notifications |

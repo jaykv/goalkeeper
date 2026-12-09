@@ -132,6 +132,7 @@ function SessionPage() {
           {session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
           {sessionActions.length > 0 && sessionTabs.length > 0 && <span className="h-4 w-px shrink-0 bg-border" aria-hidden />}
           {/* The first few side panels as tabs; the rest wait under More, so the header stays readable. */}
+          <div className="flex min-w-0 items-center gap-1">
           <div role="tablist" aria-label="Side panel" className="flex min-w-0 items-center gap-1">
             {shownTabs.map(t => (
               <button
@@ -144,6 +145,7 @@ function SessionPage() {
                 {t.label}
               </button>
             ))}
+          </div>
             {moreTabs.length > 0 && (
               <select
                 aria-label="More side panels"
@@ -193,8 +195,8 @@ function SessionRow({ session }: { session: Session }) {
     >
       <Icon size={12} className={`mt-1 shrink-0 ${tone}`} aria-label={label} role="img" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm">{session.title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{session.activity || label}</span>
+        <span className="line-clamp-1 break-all text-sm" title={session.title}>{session.title}</span>
+        <span className="line-clamp-1 break-all text-xs text-muted-foreground">{session.activity || label}</span>
       </span>
       {session.hasChanges && <GitPullRequest size={12} className="mt-1 shrink-0 text-muted-foreground" aria-label="Has changes" role="img" />}
     </NavLink>

@@ -21,7 +21,7 @@ function Chosen({ session }: { session: Session }) {
       className="hidden max-w-64 shrink-0 truncate rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground md:inline"
     >
       {what}
-      {by && <span className="opacity-70"> · {by === 'Default' ? 'default' : `chosen by ${by === 'You' ? 'you' : by}`}</span>}
+      {by && <span> · {by === 'Default' ? 'default' : `chosen by ${by === 'You' ? 'you' : by}`}</span>}
     </Link>
   );
 }

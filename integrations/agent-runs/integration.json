@@ -1,0 +1,9 @@
+{
+  "id": "agent-runs",
+  "name": "Runs",
+  "description": "Every turn any agent ran, in one keyboard-first list: what is running now with its live output, and for each finished turn the agent and model, how long it took, what it cost and exactly which lines it changed. Stop, retry or open one without the mouse.",
+  "category": "Work",
+  "extra": true,
+  "requires": ["store", "repos", "sessions"],
+  "optional": ["purposes"]
+}
