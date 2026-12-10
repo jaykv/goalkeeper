@@ -37,6 +37,16 @@ export interface GateResult {
   flaky?: boolean;
 }
 
+/** A round of gates still going on one session's change. */
+export interface LiveGates {
+  /** The gate running now; empty between gates. */
+  running: string;
+  startedAt: number;
+  done: GateResult[];
+  /** Of all the repository's gates this round. */
+  total: number;
+}
+
 /** What a gate run on one change found. */
 export interface GateRun {
   id: string;
@@ -147,8 +157,10 @@ export interface MutationRun {
 
 export interface Gates {
   list(repoId?: string): Gate[];
-  /** Runs a repository's gates in a copy of its code. */
-  run(repoId: string, workdir: string): Promise<GateResult[]>;
+  /** Runs a repository's gates in a copy of its code; with a session, `live` shows it as it goes. */
+  run(repoId: string, workdir: string, sessionId?: string): Promise<GateResult[]>;
+  /** The gate running on a session's change right now, and those already done this round. */
+  live(sessionId: string): LiveGates | undefined;
   runs(): GateRun[];
   /** Runs any command the same way a gate runs: in the sandbox, in that copy. */
   command(name: string, command: string, workdir: string): Promise<GateResult>;

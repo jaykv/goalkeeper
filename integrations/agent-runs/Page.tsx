@@ -9,6 +9,7 @@ import { CircleCheck, CircleSlash, CircleX, LoaderCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Asks } from '../ask-first/ui.tsx';
+import { Testing } from '../watch-tests/ui.tsx';
 import type { AgentRun, LiveRun } from './api.ts';
 
 interface Data {
@@ -258,6 +259,7 @@ function Detail({ row, label, job, now, diffOpen, setDiffOpen, stopping }: { row
       {row.live ? (
         <>
           <Asks sessionId={row.sessionId} />
+          <Testing sessionId={row.sessionId} />
           {row.steps.length > 0 && (
             <ol className="space-y-0.5 font-mono text-xs text-muted-foreground">
               {row.steps.map((s, i) => (

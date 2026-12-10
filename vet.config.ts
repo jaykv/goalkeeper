@@ -45,6 +45,7 @@ export default defineConfig({
     integrations: screen('/settings/integrations', 'integrations/integrations-manager/Pages.tsx', 'see "Slack notices"'),
     editor: screen('/', 'integrations/session-editor/web.tsx', 'tap "Add a health check"', 'tap "Editor"', 'see "Save"'),
     code: screen('/', 'integrations/session-code/web.tsx', 'tap "Add a health check"', 'tap "Code"', 'see "health"'),
+    tests: screen('/', 'integrations/watch-tests/ui.tsx', 'tap "Add a health check"', 'tap "Tests"', 'see "npm test"', 'see "Tell the agent"'),
     recordings: screen('/', 'integrations/browser-use/web.tsx', 'tap "Add a health check"', 'tap "Recordings"', 'see "Nothing recorded"'),
     triggers: screen('/settings/issue-triggers', 'integrations/issue-triggers/Pages.tsx', 'see "Checked every five minutes"'),
     'get-started': screen('/get-started', 'integrations/onboarding/Pages.tsx', 'see "Get started"', 'see "Start something that runs itself"'),

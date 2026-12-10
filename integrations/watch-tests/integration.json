@@ -1,0 +1,9 @@
+{
+  "id": "watch-tests",
+  "name": "Watch it being tested",
+  "description": "For each agent session, the tests and checks it runs as it runs them, the codebase's gates as they go, and its screenshots when the change touches a screen. Write a note on any of them and it reaches the agent at its next step.",
+  "category": "Work",
+  "extra": true,
+  "requires": ["store", "sessions"],
+  "optional": ["gates"]
+}

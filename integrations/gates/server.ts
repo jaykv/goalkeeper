@@ -5,7 +5,7 @@ import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { type Hidden, hiddenFrom, privateSandbox, ReposService } from '../repos/api.ts';
 import { SessionsService } from '../sessions/api.ts';
 import { StoreService, type Store } from '../store/api.ts';
-import { GatesService, LAYERS, summary, type Gate, type GateResult, type GateRun, type Gates, type Layer } from './api.ts';
+import { GatesService, LAYERS, summary, type Gate, type GateResult, type GateRun, type Gates, type Layer, type LiveGates } from './api.ts';
 import { health } from './health.ts';
 import { card, flakes, OPTIONS, prompt, shouldAsk, type FlakyAsk } from './flaky.ts';
 import { learn } from './learn.ts';
@@ -66,16 +66,26 @@ function createGates(store: Store, runner: Runner, onFlaky?: (gate: Gate, result
     if (gate.repoId) onFlaky?.(gate, flaky);
     return flaky;
   };
+  const live = new Map<string, LiveGates>();
   const list = (repoId?: string) => gates.all().filter(g => !repoId || g.repoId === repoId).sort((a, b) => a.createdAt - b.createdAt);
   return {
     list,
     runOne,
     // One at a time: gates often share caches and ports, and the first failure is the most useful.
-    async run(repoId, workdir) {
+    async run(repoId, workdir, sessionId) {
       const results: GateResult[] = [];
-      for (const gate of list(repoId)) results.push(await runOne(gate, workdir));
+      const own = list(repoId);
+      try {
+        for (const gate of own) {
+          if (sessionId) live.set(sessionId, { running: gate.name, startedAt: Date.now(), done: [...results], total: own.length });
+          results.push(await runOne(gate, workdir));
+        }
+      } finally {
+        if (sessionId) live.delete(sessionId);
+      }
       return results;
     },
+    live: sessionId => live.get(sessionId),
     runs: () => runs.all().sort((a, b) => b.createdAt - a.createdAt),
     command: (name, command, workdir) => runOne({ id: name, repoId: '', name, layer: 'tests', command, createdAt: 0 }, workdir),
   };
@@ -148,7 +158,7 @@ const setup: ServerSetup = ctx => {
     async change => {
       const own = service.list(change.session.repoId);
       if (!own.length) return { ...change, evidence: [...change.evidence, { label: 'Gates', value: 'none set for this repository' }] };
-      let results = await service.run(change.session.repoId, change.session.workdir);
+      let results = await service.run(change.session.repoId, change.session.workdir, change.session.id);
       let revisions = 0;
       const earlier: GateResult[][] = [];
       while (results.some(r => !r.passed) && revisions < REVISIONS) {
@@ -156,7 +166,7 @@ const setup: ServerSetup = ctx => {
         sessions.send(change.session.id, feedback(results.filter(r => !r.passed), own));
         await sessions.settled(change.session.id);
         revisions++;
-        results = await service.run(change.session.repoId, change.session.workdir);
+        results = await service.run(change.session.repoId, change.session.workdir, change.session.id);
       }
       const passed = results.every(r => r.passed);
       runs.put({ id: randomUUID(), sessionId: change.session.id, repoId: change.session.repoId, botId: change.bot.id, revisions, results, ...(earlier.length && { earlier }), passed, createdAt: Date.now() });
@@ -203,7 +213,7 @@ const setup: ServerSetup = ctx => {
     if (s.status === 'working') throw new HttpError(409, 'Wait for the session to finish');
     const own = service.list(s.repoId);
     if (!own.length) return { gates: 0, passed: true, results: [] };
-    const results = await service.run(s.repoId, s.workdir);
+    const results = await service.run(s.repoId, s.workdir, s.id);
     const passed = results.every(r => r.passed);
     runs.put({ id: randomUUID(), sessionId: s.id, repoId: s.repoId, botId: s.botId, revisions: 0, results, passed, createdAt: Date.now() });
     return { gates: own.length, passed, results, summary: summary(results, 0) };

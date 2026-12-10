@@ -248,6 +248,19 @@ never ask: a Bot goes by its trust stage. Over the API: `GET`/`POST /api/ask-fir
 `GET`/`POST /api/ask-first/sessions/:id`, `POST /api/ask-first/asks/:id` with `answer`
 (`allow`, `always`, `deny`) and `reason`. Tested with the scripted agent; not yet with a real one.
 
+### Watch it being tested
+
+Off by default. Each session gets a Tests tab: every test, type check and lint the agent runs in its
+own copy, newest first, as each one finishes, with its output and whether it passed (read from what
+it printed; "ran" when the output does not say). The repository's gates show as they go ("running
+Types, 2 of 3") and then their last result. When the agent changed a file people look at (`.tsx`,
+`.css`, `.html` and the like), its browser screenshots show here, or one button asks it for one. A
+note on any run, or on the whole session, reaches a working agent with its next tool result, before
+its next step; a finished session gets it as your message. A Bot's finished session keeps the note
+for its next turn, since its gates may be sending their own. Runs shows the latest check of each
+running turn with a link to watch. Over the API: `GET /api/sessions/:id/tests`,
+`POST /api/sessions/:id/tests/notes` with `text` and `about`. Tested with the scripted agent.
+
 ## Projects
 
 The context you switch between, from the list column. A project is a goal, **one or more
@@ -644,6 +657,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `ask-first` | A session you started can stop and ask before a command or file change; answer with one key in the chat or on Runs, or from Needs you. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
+| `watch-tests` | Watch it being tested: each session's tests, gates and screenshots as they run, with a note sent straight back to the agent. Off by default |
 | `web-push` | Browser notifications when something needs you, even with the tab closed; turned on per browser under Settings → Notifications |
 | `command-palette` | Ctrl+K (⌘K) to go to any page, Bot, session or decision, start work, or switch light and dark |
 | `integrations-manager` | Settings and this list |

@@ -2,8 +2,8 @@ import { waitingNow, type Decision, type Project, type Session } from '@goalkeep
 import { field, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
-import { Link, NavLink, useNavigate, useParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { setCurrentRepo, useCurrentRepo } from '../repos/ui.tsx';
 import { Chat, type SessionDetail } from './Chat.tsx';
@@ -117,7 +117,10 @@ function SessionPage() {
   const { id = '' } = useParams();
   const { sessionTabs, sessionActions } = useSlots();
   const session = useApi<SessionDetail>(`/sessions/${id}`, { interval: 1000 });
-  const [tab, setTab] = useState('');
+  // ?tab=<id> opens a side panel, so another page can link straight to it.
+  const [search] = useSearchParams();
+  const [tab, setTab] = useState(search.get('tab') ?? '');
+  useEffect(() => setTab(search.get('tab') ?? ''), [search]);
   const current = sessionTabs.find(t => t.id === tab);
   const FIRST = 4;
   const firstTabs = sessionTabs.slice(0, FIRST);
