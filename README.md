@@ -375,6 +375,15 @@ Agents have no way to edit these, and every change to them is in the provenance 
 A principle or goal is **locked** (it holds for everyone) or a **default** (a person's own taste may
 lean away from it). Forbid and protect are always locked.
 
+**Team standards** (`/standards`, linked from Principles) is a short interview for the organization's
+standards and one project's codebase conventions. Starting points come from the commands the
+repositories already have (`pnpm test`, `cargo clippy`, `go vet`), so each standard is specific
+enough to check, and a standard a command could hold points you to Gates. The read-back shows what
+every agent will hear, locked apart from defaults. Write turns them into principles and writes one
+section of each repository's `AGENTS.md` (merged like an approval; a cloned repository gets a branch
+pushed for review), so other tools read them too. Run it again to change them: the section is read
+back in, hand edits included, and the rest of the file is left alone.
+
 ### Forks and your taste
 
 The thinking behind this: [Workshop, not factory](docs/workshop-not-factory.md) and [Commands decide what they can](docs/commands-decide.md).
@@ -615,6 +624,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `plan`, `mcp-server`, `mcp-servers`, `opentelemetry`, `command-hooks`, `jira` | As above; Jira Cloud issues by label |
 | `provenance` | The tamper-evident record above |
 | `principles` | Organization principles, goals and enforced rules; each principle locked or a default |
+| `standards` | An interview for org and codebase standards, each locked or a default, kept as principles and written into each repository's AGENTS.md |
 | `taste` | Forks: agents ask at real implementation choices; your own taste, told to your agents; how often you chose differently from them |
 | `workflows` | Agent steps, checks, your approval, parallel branches and repeat-until-better loops, started by hand, schedule or event |
 | `agent-plugins` | agent-plugins.org skills and MCP servers |

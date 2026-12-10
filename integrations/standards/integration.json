@@ -1,0 +1,8 @@
+{
+  "id": "standards",
+  "name": "Team standards",
+  "description": "A short interview on how your organization and this codebase like things done. Each standard is locked for everyone or a default people may lean away from; they go to every agent and into the repository's AGENTS.md, where other tools read them too.",
+  "extra": true,
+  "category": "Safety and governance",
+  "requires": ["store", "repos", "projects", "principles"]
+}

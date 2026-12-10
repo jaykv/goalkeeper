@@ -61,6 +61,7 @@ export default defineConfig({
     projects: screen('/projects', 'integrations/projects/web.tsx', 'see "Create project"'),
     provenance: screen('/provenance', 'integrations/provenance/Pages.tsx', 'see "Intact:"'),
     principles: screen('/principles', 'integrations/principles/Pages.tsx', 'see "Agents cannot change these"'),
+    standards: screen('/standards', 'integrations/standards/Pages.tsx', 'see "What every agent will hear"'),
     'rule-outcome': screen('/principles', 'integrations/outcomes/ui.tsx', 'see "Say how you know"', 'see "too few to tell yet"'),
     plugins: screen('/settings/plugins', 'integrations/agent-plugins/Pages.tsx', 'see "agent-plugins.org format"'),
     artifacts: screen('/artifacts', 'integrations/artifacts/Pages.tsx', 'see "Ask an agent for a report"'),

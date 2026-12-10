@@ -13,6 +13,8 @@ export interface Principle {
    * taste wins over them. forbid and protect are always locked.
    */
   locked?: boolean;
+  /** `standards`: written by the standards interview, which keeps it in step with the repository's AGENTS.md. */
+  from?: 'standards';
   createdAt: number;
 }
 

@@ -19,7 +19,7 @@ function meta(p: Principle) {
   if (p.kind === 'forbid') return `Refuses tool calls matching ${p.pattern} ${where}`;
   if (p.kind === 'protect') return `Holds back merges touching ${p.pattern} ${where}`;
   const what = p.kind === 'goal' ? 'A goal every agent is told' : 'Every agent is told';
-  return `${what} ${where} · ${p.locked ? 'locked for everyone' : 'people may lean away from it'}`;
+  return `${what} ${where} · ${p.locked ? 'locked for everyone' : 'people may lean away from it'}${p.from === 'standards' ? ' · in AGENTS.md' : ''}`;
 }
 
 export function Principles() {
@@ -37,6 +37,7 @@ export function Principles() {
   const rule = kind === 'forbid' || kind === 'protect';
   // A principle is judgment an agent is told; with evals on, it can be put to the test.
   const evals = useSlots().settings.some(s => s.id === 'evals');
+  const standards = useSlots().routes.some(r => r.path === '/standards');
   return (
     <Page title="Principles">
       <div className="mx-auto max-w-2xl space-y-3">
@@ -48,6 +49,14 @@ export function Principles() {
           If a command can decide it, a command decides it. Before telling agents something, ask whether a type, a lint rule or a test could hold it instead, and make it one of the
           repository’s <Link className="underline" to="/settings/gates">gates</Link>: a check holds every time, costs nothing to read, and no agent can talk its way past it.
         </p>
+        {standards && (
+          <p className="text-sm" data-testid="principles-standards">
+            <Link className="underline" to="/standards">
+              Set up team standards
+            </Link>{' '}
+            <span className="text-muted-foreground">in a short interview: your organization’s and this codebase’s, each locked or a default, written into the repository’s AGENTS.md too.</span>
+          </p>
+        )}
         {found.data && list.length === 0 && <Empty>Nothing yet. Start with what you would tell a new colleague.</Empty>}
         {list.map(p => (
           <Card key={p.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
