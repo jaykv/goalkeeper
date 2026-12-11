@@ -2,7 +2,7 @@ import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { BotsService } from '../bots/api.ts';
 import { StoreService } from '../store/api.ts';
 import { SessionHook, SessionsService } from '../sessions/api.ts';
-import { JOBS, NO_MODEL, jobOf, pick, type Choice, type JobId, type Lately, type RunnerInfo } from './api.ts';
+import { JOBS, NO_MODEL, PurposesService, jobOf, pick, type Choice, type JobId, type Lately, type RunnerInfo } from './api.ts';
 
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
@@ -60,6 +60,14 @@ const setup: ServerSetup = ctx => {
     };
   });
 
+  const choose = (job: JobId, runnerId: string, model?: string) => {
+    const runner = sessions.runners().find(r => r.id === runnerId);
+    if (!runner) throw new HttpError(400, `No agent "${runnerId}"`);
+    if (model && !(runner.models?.() ?? []).some(m => m.id === model)) throw new HttpError(400, `${runner.label} has no model "${model}"`);
+    return rows.put({ id: job, runner: runner.id, model });
+  };
+  ctx.provide(PurposesService, { choose });
+
   ctx.route('POST', '/purposes/:id', ({ params, body }) => {
     const job = JOBS.find(j => j.id === params.id);
     if (!job) throw new HttpError(404, `No job "${params.id}"`);
@@ -68,11 +76,7 @@ const setup: ServerSetup = ctx => {
       rows.delete(job.id);
       return { id: job.id };
     }
-    const runner = sessions.runners().find(r => r.id === runnerId);
-    if (!runner) throw new HttpError(400, `No agent "${runnerId}"`);
-    const model = typeof body?.model === 'string' && body.model ? body.model : undefined;
-    if (model && !(runner.models?.() ?? []).some(m => m.id === model)) throw new HttpError(400, `${runner.label} has no model "${model}"`);
-    return rows.put({ id: job.id, runner: runner.id, model });
+    return choose(job.id, runnerId, typeof body?.model === 'string' && body.model ? body.model : undefined);
   });
 };
 export default setup;

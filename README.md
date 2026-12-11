@@ -652,6 +652,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `bot-alerts` | Gives a Bot its own address (`/in/alerts`) for monitoring, error trackers and uptime checks: each alert wakes it to find the cause and fix it, alerts during a run fold into one. Off by default |
 | `outcomes` | What helped: for each principle, taste line and Bot brief, whether changes since it was written passed gates, held their measure and got approved more or less often than before. Counts only, read from what is already recorded |
 | `evals` | Whether a rule, skill or prompt helps: the same real tasks run with and without it, scored by a command or the repository's gates, never by a model. Off by default (each run costs agent sessions) |
+| `replay` | Replays: finished sessions run again from the commit they started at, once per setup (agent, model, added or removed instructions), scored side by side by a command or the repository's gates. A clear winner comes to Needs you as one rollout decision. Off by default (each run costs agent sessions) |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `agent-runs` | Runs: every agent turn with live output, cost, time and its own diff; stop, retry and open from the keyboard. Off by default |
 | `ask-first` | A session you started can stop and ask before a command or file change; answer with one key in the chat or on Runs, or from Needs you. Off by default |
@@ -714,7 +715,10 @@ hand-started session's review card and Merge, and on a workflow approval that me
 to show on Overview's gate health, and to ask in Needs you once, starting a fix session on an answer. Not yet tried: a real model
 fixing a real lint failure. Evals are tested with a scripted
 agent that follows a rule only when told it, including a rule that is already a principle being
-taken out of the "without" runs. Not yet tried: an eval with a real model.
+taken out of the "without" runs. Not yet tried: an eval with a real model. Replays are tested the
+same way: past work run again from its own commit after main moved on, scored by a check, one
+rollout card, and approving it adds the principle and the Writing code pick. Not yet tried: a replay
+with a real model or harness.
 What helped is tested on recorded collections (sessions, gate runs, checks, Needs you, forks,
 rules): its counts per principle, project goal, taste line and Bot brief, a hidden eval session left
 out, and nothing named with too few changes. Not yet tried: whether people act on it.

@@ -29,9 +29,10 @@ export interface Repos {
   scratch(): Repo;
   /**
    * A session's own clone on its own branch. Not a worktree: a worktree shares your refs, so an
-   * agent could move your branches without asking.
+   * agent could move your branches without asking. `at`: start from this commit instead of the
+   * repository's latest, as a replay of past work does.
    */
-  createCopy(repoId: string, sessionId: string): Copy;
+  createCopy(repoId: string, sessionId: string, at?: string): Copy;
   removeCopy(workdir: string): void;
   /** Runs the setup command in a copy no agent has touched yet. */
   prepare(repoId: string, workdir: string): Promise<{ command: string; output: string } | undefined>;

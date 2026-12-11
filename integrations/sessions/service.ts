@@ -326,7 +326,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       const now = Date.now();
       const source = input.from ? get(input.from) : undefined;
       if (source && source.repoId !== input.repoId) throw new HttpError(400, 'A session can only start from work in the same repository');
-      const copy = repos.createCopy(input.repoId, id);
+      const copy = repos.createCopy(input.repoId, id, input.at);
       if (source) {
         try {
           repos.take(copy.workdir, source.workdir, source.branch);

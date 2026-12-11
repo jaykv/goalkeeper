@@ -92,7 +92,7 @@ How goalkeeper does each of these:
 | 2 Static analysis | **Gates** (Settings › Gates): types, lint, import rules run on every Bot change, found in package.json, Cargo.toml, go.mod, pyproject, Makefile | Gates on hand-started sessions and workflow changes, not only Bots                        |
 | 3 Tests           | Gates run test commands; workflow `check` steps; templates guess the test command                                                 | Shipped: scheduled mutation gates (Stryker, mutmut, cargo-mutants, go-mutesting)            |
 | 4 Formal methods  | A gate can run any checker (TLC, Lean, Z3) as a command                                                                           | No templates or hints yet                                                                 |
-| 5 Runtime         | Measures sampled three times before and after ("held" only if every run beats every run); Protect and Forbid rules enforced at merge and tool call; watchdog; provenance; OpenTelemetry traces | No record and replay of a session; no canary step                                         |
+| 5 Runtime         | Measures sampled three times before and after ("held" only if every run beats every run); Protect and Forbid rules enforced at merge and tool call; watchdog; provenance; OpenTelemetry traces | Shipped: **Replays** run finished sessions again from their starting commit (below); no canary step                                         |
 | 6 Feedback loop   | Each session in its own clone, sandboxed; failures sent back with output (gates, workflow checks); hillclimb keeps only measured gains; deterministic workflow steps marked "no model" | Gate results over time per repository on Overview                                         |
 | 7 Agent judgment  | Principles, taste, Bot briefs, Second opinion, `decide` steps (marked "judged"); trust earned through supervised runs. **Evals** (Settings › Evals, or "Does it help?" on a principle): real tasks run with and without a rule, scored by a command | Evals for taste lines, Bot briefs and the reviewer; reading outcomes already recorded without new runs |
 
@@ -105,6 +105,32 @@ How goalkeeper does each of these:
 | 3 Tests           | Integration tests through the real kernel with a scripted agent; vet screens and flows against the real server | No property-based or mutation tests                                         |
 | 6 Feedback loop   | `pnpm vet gate`; tests never start a real model                                    | vet is not available in the cloud container; the harness is run by hand    |
 | 7 Agent judgment  | AGENTS.md, SOUL.md, these docs. Each AGENTS.md rule names its test (`person-only`, `no-model`, `one-process`, `kernel-surface`, `boundaries`, `unused-exports`) or says why none can | Hooks over callbacks, files for state, and the README staying true are still prose |
+
+## Replays: try a setup on work already done
+
+Shipped 2026-12-11. Before switching agent or model, or changing a Bot's brief or your standards,
+Settings › Replays runs it on finished work first. Pick up to ten finished sessions; each is pinned
+to the commit its copy started from (`at` on a new session), so every setup meets the same code
+whatever main looks like now. Describe two to four setups: the first is what you use now, the others
+change the agent, the model, add lines agents are told (a brief, a standard), or take out lines
+carrying given words. Each task runs once per setup (up to three times each), in its own hidden,
+sandboxed copy, and a command scores each result: a check you write, or the repository's gates. No
+model grades another.
+
+The page shows the results side by side: tasks down, setups across, a mark per run linking to its
+session, and passed, tokens, cost and minutes per setup. A setup is named best only when it passed
+more than every other; a tie names nobody. When a setup other than today's wins, Needs you gets one
+approve card that says exactly what approving changes: the Bot's agent and model (replaying a Bot's
+work) or Writing code in Who does what, a new principle for added lines, and principles removed for
+taken-out lines. Nothing changes until a person approves; dismissing keeps what you have. A new run
+replaces an unanswered card rather than adding a second.
+
+`test/replay.test.ts` holds it with a stand-in agent that follows a rule only when told it: replays
+start from the old commit after main moved on, the rule's setup wins two to zero, one card is
+raised, and approving it adds the principle and the Writing code pick.
+
+Built ahead of exporting a factory description file (in the spirit of Warp's Open Factory Spec):
+measuring a change on real past work fits "commands decide" better than describing a setup.
 
 ## Next, in order
 

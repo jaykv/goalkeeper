@@ -1,0 +1,9 @@
+{
+  "id": "replay",
+  "name": "Replays",
+  "description": "Before you change agent, model, a Bot's brief or your standards, try it on work already done: past tasks run again from the commit they started at, once per setup, scored by your gates or a check command, side by side. A clear winner comes to Needs you as one decision. Each run costs agent sessions.",
+  "extra": true,
+  "category": "Goals and loops",
+  "requires": ["store", "repos", "sessions", "gates"],
+  "optional": ["needs-you", "bots", "purposes", "principles"]
+}

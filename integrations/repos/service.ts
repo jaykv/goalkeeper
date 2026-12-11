@@ -92,10 +92,16 @@ export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
       return repos.put({ id, name, url, path: join(root, id), setupCommand, allowedHosts });
     },
     remove: (id: string) => repos.delete(id),
-    createCopy(repoId, sessionId) {
+    createCopy(repoId, sessionId, at) {
       const repo = get(repoId);
       refresh(repo);
-      const baseSha = git(repo.path, 'rev-parse', 'HEAD').trim();
+      if (at && !/^[0-9a-f]{7,64}$/i.test(at)) throw new HttpError(400, 'A commit is a hex id');
+      let baseSha: string;
+      try {
+        baseSha = git(repo.path, 'rev-parse', '--verify', '--quiet', `${at ?? 'HEAD'}^{commit}`).trim();
+      } catch {
+        throw new HttpError(409, `${repo.name} no longer has commit ${at!.slice(0, 8)}`);
+      }
       const branch = `goalkeeper/${sessionId.slice(0, 8)}`;
       const root = join(dataDir, 'copies');
       mkdirSync(root, { recursive: true });

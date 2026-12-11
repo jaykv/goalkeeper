@@ -4,6 +4,7 @@ import { DecisionHook, InboxService } from '../needs-you/api.ts';
 import { MergeHook, ReposService } from '../repos/api.ts';
 import { SessionsService, ToolCallHook, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
+import { PrinciplesService } from './api.ts';
 import { applies, briefing, glob, KINDS, type Principle } from './rules.ts';
 
 const setup: ServerSetup = ctx => {
@@ -50,6 +51,12 @@ const setup: ServerSetup = ctx => {
     const found = workdir ? trespass(workdir) : undefined;
     if (!found) return;
     return { ...decision, evidence: [...(decision.evidence ?? []), { label: 'Protected', value: `${found.files.join(', ')}: merging will be refused. ${found.rule.text}` }] };
+  });
+
+  ctx.provide(PrinciplesService, {
+    list: all,
+    add: (text, projectId) => store.put({ id: randomUUID(), kind: 'principle', text, projectId, createdAt: Date.now() }),
+    remove: id => store.delete(id),
   });
 
   ctx.route('GET', '/principles', () => all().concat(store.all().filter(p => p.projectId)));

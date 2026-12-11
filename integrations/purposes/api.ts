@@ -1,3 +1,4 @@
+import { defineService } from '@goalkeeper/sdk/server';
 import type { RunnerModel } from '../sessions/api.ts';
 
 export type JobId = 'code' | 'plan' | 'review' | 'keeper' | 'summaries' | 'quick';
@@ -97,3 +98,10 @@ export function pick(job: JobId, choices: Partial<Record<JobId, Choice>>, ready:
   const fast = tier(base, 'fast');
   return say({ runner: base?.id, model: fast ?? (code!.runner === base?.id ? code!.model : undefined), why: fast ? `The fastest model of ${base!.label}` : `${base?.label ?? 'Your first agent'}, which names no fastest model` });
 }
+
+interface Purposes {
+  /** A person's pick for a job, as Settings › Who does what saves it. Throws if the agent or model is unknown. */
+  choose(job: JobId, runner: string, model?: string): Choice;
+}
+
+export const PurposesService = defineService<Purposes>('purposes');

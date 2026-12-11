@@ -57,3 +57,6 @@ interface Evals {
 }
 
 export const EvalsService = defineService<Evals>('evals');
+
+/** Takes every line carrying the subject out of an agent's instructions. */
+export { strip } from './score.ts';

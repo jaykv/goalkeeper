@@ -134,6 +134,8 @@ export interface NewSession {
   hidden?: boolean;
   /** Start from another session's work in the same repository: its branch is brought into the new copy first. */
   from?: string;
+  /** Start from this commit rather than the repository's latest: a replay of work done back then. */
+  at?: string;
 }
 
 export interface Sessions {
