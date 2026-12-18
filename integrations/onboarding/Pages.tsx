@@ -9,6 +9,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import type { HostStatus } from '../code-hosts/api.ts';
+
+const FIRST_HOSTS = ['gitlab', 'github'];
 import type { Repo } from '../repos/api.ts';
 import type { StepId, StepState } from './api.ts';
 import { STEPS, useOnboarding } from './steps.ts';
@@ -139,7 +141,8 @@ function HostStep() {
   return (
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-2">
-        {hosts.data?.map(h => (
+        {/* The hosts most people use first; the rest after, by name. */}
+        {[...(hosts.data ?? [])].sort((a, b) => FIRST_HOSTS.indexOf(b.id) - FIRST_HOSTS.indexOf(a.id)).map(h => (
           <button
             key={h.id}
             onClick={() => setPicked(h.id)}
