@@ -69,6 +69,18 @@ describe('Naming a session', () => {
     await p.kernel.stop();
   });
 
+  it('lists the files @ can name, from the repository or the session’s own copy', async () => {
+    const p = await product(({ emit }) => emit({ type: 'text', text: 'done' }));
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const tracked = await p.call<string[]>('GET', `/mentions?repoId=${repoId}`);
+    expect(tracked.length).toBeGreaterThan(0);
+    const s = await p.call<Session>('POST', '/sessions', { prompt: 'Look around', repoId, runner: 'scripted' });
+    await until(async () => ((await p.call<Session>('GET', `/sessions/${s.id}`)).status === 'complete' ? true : undefined));
+    expect(await p.call<string[]>('GET', `/mentions?sessionId=${s.id}`)).toEqual(tracked);
+    expect(await p.call<string[]>('GET', '/mentions')).toEqual([]);
+    await p.kernel.stop();
+  });
+
   it('will not archive a session that is still working', async () => {
     let release!: () => void;
     const gate = new Promise<void>(r => (release = r));

@@ -43,6 +43,8 @@ export interface Repos {
   commitAll(workdir: string, message: string, branch: string, baseSha: string): boolean;
   diff(workdir: string, baseSha: string): string;
   files(workdir: string): string[];
+  /** The files your repository tracks, as its checked-out branch has them. */
+  tracked(repoId: string): string[];
   head(workdir: string): string;
   /** Paths that differ between the starting point and the branch. */
   changed(workdir: string, baseSha: string): string[];

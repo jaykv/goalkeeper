@@ -5,7 +5,8 @@ import { SessionsService } from './api.ts';
 import { createSessions } from './service.ts';
 
 const setup: ServerSetup = ctx => {
-  const sessions = createSessions(ctx.use(StoreService), ctx.use(ReposService), ctx.hooks);
+  const repos = ctx.use(ReposService);
+  const sessions = createSessions(ctx.use(StoreService), repos, ctx.hooks);
   ctx.provide(SessionsService, sessions);
   ctx.onDispose(() => sessions.shutdown());
   ctx.holdReload(() => (sessions.list().some(s => s.status === 'working') ? 'Wait for the running sessions to finish' : undefined));
@@ -31,6 +32,11 @@ const setup: ServerSetup = ctx => {
     const repoId = session?.repoId ?? String(query.repoId ?? '');
     if (!repoId) return [];
     return sessions.commands({ repoId, session }).map(({ name, description, hint, from, expand }) => ({ name, description, hint, from, asTyped: !expand }));
+  });
+  // Files to name with @ in the box: the session's own copy, or the repository a new session starts in.
+  ctx.route('GET', '/mentions', ({ query }) => {
+    const all = query.sessionId ? repos.files(sessions.get(String(query.sessionId)).workdir) : query.repoId ? repos.tracked(String(query.repoId)) : [];
+    return all.slice(0, 20000);
   });
   ctx.route('GET', '/runners', () => sessions.runners().map(r => ({ id: r.id, label: r.label, unavailable: r.unavailable() ?? null, models: r.models?.() })));
   ctx.route('POST', '/sessions', ({ body }) =>
