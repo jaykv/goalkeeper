@@ -6,13 +6,13 @@ import { arrange, changeLayout, layoutsKept, useLayout } from './layout.ts';
 
 export const Page = ({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) => (
   <>
-    <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-border px-4 py-1">
-      <h1 className="flex min-w-0 items-center gap-2 truncate text-sm font-medium" data-testid="page-title">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 px-6 pb-1 pt-3">
+      <h1 className="flex min-w-0 items-center gap-2 truncate text-[17px] font-semibold tracking-tight" data-testid="page-title">
         {title}
       </h1>
       <div className="flex min-w-0 max-w-full items-center gap-2">{actions}</div>
     </header>
-    <div className="gk-page-body min-h-0 flex-1 overflow-auto p-4">{children}</div>
+    <div className="gk-page-body min-h-0 flex-1 overflow-auto px-6 pb-6 pt-2">{children}</div>
   </>
 );
 

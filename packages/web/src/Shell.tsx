@@ -1,9 +1,9 @@
 /** The frame: icon rail, list column, main area. Everything inside comes from integrations. */
-import { SlotsContext, Unauthorized, useApi, type WebIntegration } from '@goalkeeper/sdk/web';
+import { SlotsContext, Unauthorized, useApi, useSlots, type WebIntegration } from '@goalkeeper/sdk/web';
 import { arrange, useLayout } from '@goalkeeper/sdk/layout';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@mastra/playground-ui/components/Tooltip';
-import { PanelLeft } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Ellipsis, PanelLeft } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { SignIn } from './SignIn.tsx';
 import { collect } from './slots.ts';
@@ -63,6 +63,9 @@ export function Shell() {
   const flat = layout.rail === 'top' || layout.rail === 'bottom';
   // The tooltip opens away from the edge the rail sits on.
   const side = ({ left: 'right', right: 'left', top: 'bottom', bottom: 'top' } as const)[layout.rail];
+  // Where one rail address sits under another, only the nearer one lights up.
+  const exact = (to: string) => to === '/' || slots.rail.some(other => other.to !== to && other.to.startsWith(`${to}/`) && pathname.startsWith(other.to));
+  const here = (to: string) => (exact(to) ? pathname === to : pathname === to || pathname.startsWith(`${to}/`));
   const icon = (item: (typeof slots.rail)[number]) => (
     <Tooltip key={item.id}>
       <TooltipTrigger
@@ -70,8 +73,7 @@ export function Shell() {
           <NavLink
             {...props}
             to={item.to}
-            // Where one rail address sits under another, only the nearer one lights up.
-            end={item.to === '/' || slots.rail.some(other => other.to !== item.to && other.to.startsWith(`${item.to}/`) && pathname.startsWith(other.to))}
+            end={exact(item.to)}
             aria-label={item.label}
             className={({ isActive }) =>
               `relative grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${isActive ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:bg-card hover:text-foreground'}`
@@ -85,6 +87,11 @@ export function Shell() {
       <TooltipContent side={side}>{item.label}</TooltipContent>
     </Tooltip>
   );
+  // Beside the page, the first few places carry their names; the rest wait under More.
+  const top = slots.rail.filter(i => i.placement !== 'bottom');
+  const bottom = slots.rail.filter(i => i.placement === 'bottom');
+  const named = top.slice(0, NAMED);
+  const more = top.slice(NAMED);
 
   return (
     <SlotsContext.Provider value={slots}>
@@ -97,22 +104,56 @@ export function Shell() {
         Skip to the page
       </a>
       <div className={`flex h-full gap-1 p-1.5 ${flat ? 'flex-col' : ''}`}>
-        <nav
-          className={`flex shrink-0 items-center gap-1 ${flat ? 'h-10 flex-row overflow-x-auto px-1' : 'w-10 flex-col py-1'} ${layout.rail === 'right' || layout.rail === 'bottom' ? 'order-last' : ''}`}
-        >
-          {slots.rail.filter(i => i.placement !== 'bottom').map(icon)}
-          <div className="flex-1" />
-          {slots.rail.filter(i => i.placement === 'bottom').map(icon)}
-          {layout.panel !== 'hidden' && (
-            <button
-              className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card"
-              onClick={() => setOpen(!open)}
-              aria-label="Toggle the list"
-            >
-              <PanelLeft size={17} />
-            </button>
-          )}
-        </nav>
+        {flat ? (
+          <nav className={`flex h-10 shrink-0 flex-row items-center gap-1 overflow-x-auto px-1 ${layout.rail === 'bottom' ? 'order-last' : ''}`}>
+            {top.map(icon)}
+            <div className="flex-1" />
+            {bottom.map(icon)}
+            {layout.panel !== 'hidden' && (
+              <button
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card"
+                onClick={() => setOpen(!open)}
+                aria-label="Toggle the list"
+              >
+                <PanelLeft size={17} />
+              </button>
+            )}
+          </nav>
+        ) : (
+          <nav
+            aria-label="Places"
+            className={`flex w-[68px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden py-1 ${layout.rail === 'right' ? 'order-last' : ''}`}
+          >
+            {named.map(item => (
+              <NavLink
+                key={item.id}
+                to={item.to}
+                end={exact(item.to)}
+                className={({ isActive }) =>
+                  `relative flex w-16 shrink-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pb-1 pt-1.5 text-[10.5px] leading-tight transition-colors ${isActive ? 'bg-card font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:bg-card/70 hover:text-foreground'}`
+                }
+              >
+                <span className="relative">
+                  <item.icon size={18} />
+                  {item.badge && <item.badge />}
+                </span>
+                <span className="w-full truncate text-center">{item.label}</span>
+              </NavLink>
+            ))}
+            {more.length > 0 && <More items={more} here={here} side={layout.rail === 'right' ? 'left' : 'right'} />}
+            <div className="min-h-2 flex-1" />
+            {bottom.map(icon)}
+            {layout.panel !== 'hidden' && (
+              <button
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card"
+                onClick={() => setOpen(!open)}
+                aria-label="Toggle the list"
+              >
+                <PanelLeft size={17} />
+              </button>
+            )}
+          </nav>
+        )}
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">
           {open && layout.panel !== 'hidden' && (
             <aside
@@ -138,6 +179,71 @@ export function Shell() {
         <Component key={id} />
       ))}
     </SlotsContext.Provider>
+  );
+}
+
+/** How many places beside the page show their names; the rest are one press away under More. */
+const NAMED = 7;
+
+type RailEntry = ReturnType<typeof useSlots>['rail'][number];
+
+/** The places past the named ones: one button, named after the page you are on when it is one of them. */
+function More({ items, here, side }: { items: RailEntry[]; here: (to: string) => boolean; side: 'left' | 'right' }) {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const box = useRef<HTMLDivElement>(null);
+  const current = items.find(i => here(i.to));
+  const Icon = current?.icon ?? Ellipsis;
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>('a')?.focus();
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen(!open)}
+        className={`relative flex w-16 shrink-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pb-1 pt-1.5 text-[10.5px] leading-tight transition-colors ${current || open ? 'bg-card font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:bg-card/70 hover:text-foreground'}`}
+      >
+        <Icon size={18} />
+        <span className="w-full truncate text-center">{current?.label ?? 'More'}</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className={`fixed z-50 mt-[-44px] grid w-72 grid-cols-2 gap-0.5 rounded-xl border border-border bg-background p-1.5 shadow-lg ${side === 'right' ? 'ml-[68px]' : '-ml-[296px]'}`}
+        >
+          <p className="col-span-2 px-2 pb-1 pt-0.5 text-xs text-muted-foreground">More places</p>
+          {items.map(item => (
+            <NavLink
+              key={item.id}
+              to={item.to}
+              role="menuitem"
+              className={({ isActive }) =>
+                `relative flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] outline-none transition-colors focus-visible:bg-muted ${isActive ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`
+              }
+            >
+              <span className="relative shrink-0">
+                <item.icon size={15} />
+                {item.badge && <item.badge />}
+              </span>
+              <span className="truncate">{item.label}</span>
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
