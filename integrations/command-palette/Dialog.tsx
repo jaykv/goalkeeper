@@ -10,7 +10,7 @@ import {
   CommandList,
   CommandShortcut,
 } from '@mastra/playground-ui/components/Command';
-import { Zap, Bot, ChevronRight, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings, Workflow } from 'lucide-react';
+import { Zap, Bot, ChevronRight, Pause, Play, CircleCheck, Inbox, LoaderCircle, MessageCircle, Settings, Workflow } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { typedAhead } from './typed.ts';
 import { useNavigate } from 'react-router';
@@ -19,6 +19,8 @@ interface BotSummary {
   id: string;
   name: string;
   goal?: string;
+  intervalMinutes?: number;
+  paused?: boolean;
 }
 type DecisionSummary = Pick<Decision, 'id' | 'title' | 'status' | 'snoozedUntil' | 'kind'>;
 
@@ -87,6 +89,15 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
                   void api(`/bots/${b.id}/wake`, 'POST', {});
                   go(`/bots/${b.id}`)();
                 }, 'look now', ['wake', 'run', 'now']),
+              )}
+            {/* A schedule stops or starts again in place; the Bot keeps its interval. */}
+            {search.trim() &&
+              bots.data!.filter(b => b.intervalMinutes).map(b =>
+                item(`pause-${b.id}`, `${b.paused ? 'Resume' : 'Pause'} ${b.name}`, b.paused ? <Play size={14} /> : <Pause size={14} />, () => {
+                  setOpen(false);
+                  // Arrive once it has taken, so the page shows the new state.
+                  void api(`/bots/${b.id}/pause`, 'POST', { on: !b.paused }).finally(() => navigate(`/bots/${b.id}`));
+                }, b.paused ? 'back on its schedule' : 'wakes only when asked', ['pause', 'resume', 'stop', 'schedule']),
               )}
           </CommandGroup>
         )}
