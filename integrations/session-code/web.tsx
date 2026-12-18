@@ -1,7 +1,7 @@
 import type { Session } from '@goalkeeper/sdk';
 import { Button, Empty, field, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Repo } from '../repos/api.ts';
 
 // Added and removed lines tinted across the full width, file headers firm, the rest quiet: as on Runs.
@@ -62,13 +62,17 @@ function Merge({ session }: { session: Session }) {
   const merge = useSend<void>(() => [`/sessions/${session.id}/merge`]);
   // The repository's gates, run on this change before the person decides; off or none: nothing shown.
   const gates = useSend<void, GateCheck>(() => [`/gates/session/${session.id}`]);
-  // A second, deliberate click decides; the question backs off on its own if left.
+  // A second, deliberate click decides, in a small panel under the button so the header stays put.
   const [asking, setAsking] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!asking || gates.isPending) return;
-    const timer = setTimeout(() => setAsking(false), gates.data && !gates.data.passed ? 20000 : 6000);
-    return () => clearTimeout(timer);
-  }, [asking, gates.isPending, gates.data]);
+    if (!asking) return;
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setAsking(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setAsking(false);
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => (document.removeEventListener('mousedown', away), document.removeEventListener('keydown', key));
+  }, [asking]);
   if (!session.hasChanges || session.status === 'working') return null;
   if (merge.isSuccess) {
     return (
@@ -77,40 +81,38 @@ function Merge({ session }: { session: Session }) {
       </Button>
     );
   }
-  if (asking) {
-    const failed = gates.data && !gates.data.passed;
-    return (
-      <>
-        <span className="text-xs text-muted-foreground" data-testid="merge-gates">
-          {gates.isPending
-            ? 'Running the gates on this change…'
-            : gates.data?.gates
-              ? `Gates ${gates.data.summary}. `
-              : ''}
-          {!gates.isPending && (remote ? `Push ${session.branch}?` : `Merge into your checked-out branch?`)}
-        </span>
-        <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
-          Cancel
-        </Button>
-        <Button size="sm" variant={failed ? 'ghost' : 'primary'} autoFocus={!failed} disabled={merge.isPending || gates.isPending} onClick={() => merge.mutate(undefined, { onSettled: () => setAsking(false) })}>
-          {failed ? (remote ? 'Push anyway' : 'Merge anyway') : remote ? 'Push' : 'Merge'}
-        </Button>
-      </>
-    );
-  }
+  const failed = gates.data && !gates.data.passed;
   return (
-    <>
+    <span ref={box} className="relative">
       <Problem error={merge.error} />
       <Button
         size="sm"
+        aria-expanded={asking}
         onClick={() => {
+          if (asking) return setAsking(false);
           setAsking(true);
           gates.mutate();
         }}
       >
         {remote ? 'Push branch' : 'Merge'}
       </Button>
-    </>
+      {asking && (
+        <div role="dialog" aria-label={remote ? 'Push this branch' : 'Merge this change'} className="gk-pop absolute right-0 top-full z-30 mt-1.5 w-80 space-y-3 rounded-xl border border-border bg-card p-3 text-left shadow-lg">
+          <p className="text-sm font-medium">{remote ? `Push ${session.branch}?` : 'Merge into your checked-out branch?'}</p>
+          <p className="text-xs text-muted-foreground" data-testid="merge-gates">
+            {gates.isPending ? 'Running the gates on this change…' : gates.data?.gates ? `Gates ${gates.data.summary}.` : 'No gates set for this repository.'}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" variant={failed ? 'ghost' : 'primary'} autoFocus={!failed} disabled={merge.isPending || gates.isPending} onClick={() => merge.mutate(undefined, { onSettled: () => setAsking(false) })}>
+              {failed ? (remote ? 'Push anyway' : 'Merge anyway') : remote ? 'Push' : 'Merge'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </span>
   );
 }
 

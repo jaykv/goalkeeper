@@ -96,7 +96,8 @@ select:not([multiple]):not([size]) {
 .gk-page-body {
   animation: gk-arrive 180ms ease-out;
 }
-[role='menu'] {
+[role='menu'],
+.gk-pop {
   animation: gk-pop 120ms ease-out;
   transform-origin: top;
 }
