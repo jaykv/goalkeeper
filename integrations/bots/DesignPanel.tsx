@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { BriefDraft, Designing } from './design.ts';
 
-type Shown = Designing & { status: 'thinking' | 'ready' | 'failed' | 'gone'; reply?: string; activity?: string };
+type Shown = Designing & { status: 'thinking' | 'ready' | 'failed' | 'gone'; reply?: string; activity?: string; earlier?: { you?: string; it: string }[] };
 
 export function DesignPanel({ repoId, runner, onDraft }: { repoId?: string; runner?: string; onDraft: (draft: BriefDraft) => void }) {
   const [params, setParams] = useSearchParams();
@@ -45,7 +45,18 @@ export function DesignPanel({ repoId, runner, onDraft }: { repoId?: string; runn
           <p className="text-xs text-muted-foreground">
             Say what you want off your plate. It asks you one question at a time, helps you word the goal, and fills in the brief below. Nothing is created until you press Create.
           </p>
-          <textarea className={field} rows={2} value={text} onChange={e => setText(e.target.value)} placeholder="I spend every Monday chasing unpaid invoices" />
+          <textarea
+            className={field}
+            rows={2}
+            autoFocus
+            value={text}
+            onChange={e => setText(e.target.value)}
+            onKeyDown={e => {
+              // Enter starts, as in every other box you talk to an agent in; Shift+Enter adds a line.
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && text.trim() && !thinking && repoId) (e.preventDefault(), begin());
+            }}
+            placeholder="I spend every Monday chasing unpaid invoices"
+          />
           <Button size="sm" variant="primary" disabled={!text.trim() || thinking || !repoId} onClick={begin}>
             {thinking ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Start the interview
           </Button>
@@ -53,6 +64,13 @@ export function DesignPanel({ repoId, runner, onDraft }: { repoId?: string; runn
       ) : (
         <>
           <p className="text-xs text-muted-foreground">“{d?.ask ?? text}”</p>
+          {/* The interview so far: its earlier questions faded, your answers on the right, the one to answer now in full. */}
+          {(d?.earlier ?? []).map((t, i, all) => (
+            <div key={i} className="space-y-2">
+              {t.you && <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg border border-border px-3 py-1.5 text-sm">{t.you}</p>}
+              {t.it && i < all.length - 1 && <p className="whitespace-pre-wrap px-1 text-xs text-muted-foreground">{t.it}</p>}
+            </div>
+          ))}
           {thinking && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 size={12} className="animate-spin" /> {d?.activity || 'Thinking about it…'}
@@ -71,7 +89,7 @@ export function DesignPanel({ repoId, runner, onDraft }: { repoId?: string; runn
           )}
           {(d?.status === 'ready' || d?.status === 'failed') && (
             <div className="flex gap-2">
-              <input className={field} placeholder="Your answer" aria-label="Your answer" value={answer} disabled={thinking} onChange={e => setAnswer(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} />
+              <input className={field} autoFocus placeholder="Your answer" aria-label="Your answer" value={answer} disabled={thinking} onChange={e => setAnswer(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} />
               <Button size="sm" disabled={!answer.trim() || thinking} onClick={send}>Answer</Button>
             </div>
           )}

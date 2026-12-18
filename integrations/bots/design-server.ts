@@ -1,6 +1,7 @@
 /** Routes and tools for the Bot designer (see design.ts). */
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import type { SessionEvent } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import type { Repos } from '../repos/api.ts';
 import { fileToolServer, lastReply, type Sessions } from '../sessions/api.ts';
@@ -37,10 +38,29 @@ export function designer(ctx: Ctx, { sessions, repos, bots }: { sessions: Sessio
     return { bots: { harmless: true, ...fileToolServer(join(ctx.dataDir, 'bot-design', session.id), { tools: DESIGN_TOOLS, call: (name, args) => call(session.id, name, args) }) } };
   });
 
+  /** The interview so far, a turn per message: what you answered, then what it said back (empty while it thinks). */
+  const earlier = (events: SessionEvent[]) => {
+    const turns: { you?: string; it: string }[] = [];
+    let you: string | undefined;
+    let it: string[] = [];
+    const close = () => (you !== undefined || it.length) && turns.push({ you, it: it.join('\n\n').slice(0, 2000) });
+    let first = true;
+    for (const e of events) {
+      if (e.type === 'user') {
+        close();
+        // The first message is the designer's own instructions, written for it; every later one is your answer.
+        you = first ? undefined : e.text.slice(0, 2000);
+        first = false;
+        it = [];
+      } else if (e.type === 'text') it.push(e.text);
+    }
+    close();
+    return turns;
+  };
   const shown = (d: Designing) => {
     const session = sessions.list().find(s => s.id === d.sessionId);
     const status = !session ? 'gone' : session.status === 'working' ? 'thinking' : session.status === 'failed' ? 'failed' : 'ready';
-    return { ...d, status, reply: session && status !== 'thinking' ? lastReply(sessions.events(session.id)).slice(0, 4000) : undefined, activity: session?.activity };
+    return { ...d, status, reply: session && status !== 'thinking' ? lastReply(sessions.events(session.id)).slice(0, 4000) : undefined, activity: session?.activity, earlier: session ? earlier(sessions.events(session.id)) : [] };
   };
   const named = (id: string) => {
     const found = designs.get(id);
