@@ -250,7 +250,7 @@ export function BotPage() {
           {bot.leadSessionId ? (
             <>
               <div className="flex min-h-0 flex-1 flex-col">
-                <Chat key={bot.leadSessionId} sessionId={bot.leadSessionId} placeholder={`Ask ${bot.name} to build features, fix bugs, or work on your code`} />
+                <Chat key={bot.leadSessionId} sessionId={bot.leadSessionId} placeholder={`Tell ${bot.name} what to look at next`} />
               </div>
               <Problem error={wake.error} />
             </>

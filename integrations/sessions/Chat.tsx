@@ -1,7 +1,7 @@
 import { AskFirst, Button, Empty, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { Check, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
+import { ArrowDown, Check, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Composer } from './Composer.tsx';
@@ -214,9 +214,12 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
   const scroller = useRef<HTMLDivElement>(null);
   // Follow new words only while the reader is at the bottom; scrolling up to read stays put.
   const following = useRef(true);
+  // Scrolled up to read: a button back to the newest, marked when something arrived meanwhile.
+  const [behind, setBehind] = useState<false | number>(false);
   const count = session.data?.events.length;
   useEffect(() => {
     following.current = true;
+    setBehind(false);
   }, [sessionId]);
   // Braces: scrollIntoView returns a promise in some browsers, which React would take for a cleanup.
   useEffect(() => {
@@ -236,12 +239,14 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
   const asked = session.data.events.findLast(e => e.type === 'user')?.at ?? session.data.createdAt;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scroller}
         className="min-h-0 flex-1 overflow-y-auto"
         onScroll={e => {
           const el = e.currentTarget;
           following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          setBehind(b => (following.current ? false : b === false ? (count ?? 0) : b));
         }}
       >
         <div className="mx-auto max-w-2xl space-y-3 p-4">
@@ -290,6 +295,16 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
           )}
           <div ref={end} />
         </div>
+      </div>
+      {behind !== false && (
+        <button
+          className="gk-pop absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-md hover:text-foreground"
+          onClick={() => ((following.current = true), setBehind(false), end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }))}
+        >
+          <ArrowDown size={12} />
+          {(count ?? 0) > behind ? 'New since you scrolled up' : working ? 'Back to what it is doing' : 'Back to the latest'}
+        </button>
+      )}
       </div>
       <div className="gk-corner-aware mx-auto w-full max-w-2xl p-3">
         {!!session.data.queued?.length && <Waiting sessionId={sessionId} queued={session.data.queued} working={working} />}
