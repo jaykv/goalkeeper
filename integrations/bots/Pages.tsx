@@ -205,6 +205,7 @@ export function BotPage() {
   const measured = (checks.data ?? []).filter(c => c.botId === id);
   return (
     <Page
+      bleed
       title={<><Avatar id={bot.id} size={22} /> {bot.name}</>}
       actions={
         <>
@@ -214,7 +215,7 @@ export function BotPage() {
         </>
       }
     >
-      <div className="-m-4 flex h-[calc(100%+2rem)] min-h-0 flex-col lg:flex-row">
+      <div className="flex h-full min-h-0 flex-col lg:flex-row">
         {/* On a narrow window the two halves take turns instead of squeezing each other. */}
         <div className="flex shrink-0 gap-1 border-b border-border p-2 lg:hidden" role="tablist" aria-label="Bot page">
           {(['about', 'chat'] as const).map(v => (

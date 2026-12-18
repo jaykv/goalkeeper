@@ -4,17 +4,27 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Eye, EyeOff, LayoutL
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { arrange, changeLayout, layoutsKept, useLayout } from './layout.ts';
 
-export const Page = ({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) => (
+/**
+ * A page: its title and actions, then its body in one centered column.
+ * `bleed` gives the body the whole area, edge to edge, for pages that split it into panes.
+ */
+export const Page = ({ title, actions, children, bleed }: { title: ReactNode; actions?: ReactNode; children: ReactNode; bleed?: boolean }) => (
   <>
-    <header className="mx-auto flex min-h-14 w-full max-w-[75rem] shrink-0 flex-wrap items-center justify-between gap-x-3 px-6 pb-1 pt-3">
-      <h1 className="flex min-w-0 items-center gap-2 truncate text-[17px] font-semibold tracking-tight" data-testid="page-title">
-        {title}
+    <header
+      className={`mx-auto flex min-h-14 w-full shrink-0 items-center justify-between gap-x-3 px-6 pt-3 ${bleed ? 'border-b border-border pb-2 lg:flex-nowrap' : 'max-w-[75rem] pb-1'} flex-wrap`}
+    >
+      <h1 className="flex min-w-[10rem] items-center gap-2 text-[17px] font-semibold tracking-tight" data-testid="page-title">
+        <span className="flex min-w-0 items-center gap-2 truncate">{title}</span>
       </h1>
-      <div className="flex min-w-0 max-w-full items-center gap-2">{actions}</div>
+      <div className="flex min-w-0 max-w-full shrink-0 items-center gap-2">{actions}</div>
     </header>
-    <div className="gk-page-body min-h-0 flex-1 overflow-auto px-6 pb-6 pt-2">
-      <div className="mx-auto w-full max-w-6xl">{children}</div>
-    </div>
+    {bleed ? (
+      <div className="gk-page-body relative min-h-0 flex-1 overflow-hidden">{children}</div>
+    ) : (
+      <div className="gk-page-body min-h-0 flex-1 overflow-auto px-6 pb-6 pt-2">
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
+      </div>
+    )}
   </>
 );
 

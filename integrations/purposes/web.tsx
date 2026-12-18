@@ -11,17 +11,16 @@ function Chosen({ session }: { session: Session }) {
   const runner = runners.data?.find(r => r.id === session.runner);
   const model = runner?.models?.find(m => m.id === session.model)?.label;
   const job = JOBS.find(j => j.id === session.purpose)?.label;
-  const what = [model ?? runner?.label ?? session.runner, job].filter(Boolean).join(' · ');
   const by = session.chosenBy;
   const title = `${runner?.label ?? session.runner}${model ? `, ${model}` : ''}${job ? ` for ${job.toLowerCase()}` : ''}${by ? `. Chosen by: ${by}` : ''}`;
   return (
     <Link
       to="/settings/who-does-what"
       title={title}
-      className="hidden max-w-64 shrink-0 truncate rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground md:inline"
+      className="hidden max-w-40 shrink-0 truncate rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground xl:inline"
     >
-      {what}
-      {by && <span> · {by === 'Default' ? 'default' : `chosen by ${by === 'You' ? 'you' : by}`}</span>}
+      {/* The model is enough to place it; the job and who chose it are a hover away. */}
+      {model ?? runner?.label ?? session.runner}
     </Link>
   );
 }

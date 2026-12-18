@@ -1,8 +1,8 @@
 import { waitingNow, type Decision, type Project, type Session } from '@goalkeeper/sdk';
 import { field, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronDown, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { setCurrentRepo, useCurrentRepo } from '../repos/ui.tsx';
@@ -129,6 +129,7 @@ function SessionPage() {
   const moreTabs = sessionTabs.filter(t => !shownTabs.includes(t));
   return (
     <Page
+      bleed
       title={session.data?.title ?? 'Session'}
       actions={
         <>
@@ -149,26 +150,12 @@ function SessionPage() {
               </button>
             ))}
           </div>
-            {moreTabs.length > 0 && (
-              <select
-                aria-label="More side panels"
-                className="shrink-0 rounded-md bg-transparent px-1 py-1 text-xs text-muted-foreground outline-none hover:text-foreground"
-                value=""
-                onChange={e => setTab(e.target.value)}
-              >
-                <option value="">More…</option>
-                {moreTabs.map(t => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            )}
+            {moreTabs.length > 0 && <MoreTabs tabs={moreTabs} pick={setTab} />}
           </div>
         </>
       }
     >
-      <div className="-m-4 flex h-[calc(100%+2rem)] min-h-0">
+      <div className="flex h-full min-h-0">
         <div className="flex min-w-0 flex-1 flex-col">
           <Chat key={id} sessionId={id} placeholder="Ask goalkeeper to build features, fix bugs, or work on your code" />
         </div>
@@ -179,6 +166,52 @@ function SessionPage() {
         )}
       </div>
     </Page>
+  );
+}
+
+/** The side panels past the first few: one button that opens a short list. */
+function MoreTabs({ tabs, pick }: { tabs: { id: string; label: string }[]; pick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button
+        type="button"
+        aria-label="More side panels"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`flex items-center gap-0.5 rounded-md px-2 py-1 text-xs transition-colors ${open ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+      >
+        More <ChevronDown size={12} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 min-w-40 rounded-xl border border-border bg-background p-1 shadow-lg">
+          {tabs.map(t => (
+            <button
+              key={t.id}
+              role="menuitem"
+              className="block w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted"
+              onClick={() => (pick(t.id), setOpen(false))}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

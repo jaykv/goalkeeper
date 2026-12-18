@@ -104,8 +104,8 @@ export function BoardPage() {
   const replies = (id: string) => messages.filter(m => m.re === id).length;
   const tab = ({ isActive }: { isActive: boolean }) => `shrink-0 rounded-md px-2 py-1 text-sm ${isActive ? 'bg-muted' : 'text-muted-foreground'}`;
   return (
-    <Page title={channel ? `#${channel}` : 'Board'}>
-      <div className="-m-4 flex h-[calc(100%+2rem)] flex-col md:flex-row">
+    <Page bleed title={channel ? `#${channel}` : 'Board'}>
+      <div className="flex h-full flex-col md:flex-row">
         <nav className="flex gap-1 overflow-x-auto border-b border-border p-2 md:w-40 md:flex-col md:overflow-y-auto md:border-b-0 md:border-r" aria-label="Channels">
           <NavLink to="/board" end className={tab}>Activity</NavLink>
           {channels.map(c => (
