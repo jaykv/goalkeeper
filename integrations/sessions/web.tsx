@@ -1,7 +1,7 @@
 import { waitingNow, type Decision, type Project, type Session } from '@goalkeeper/sdk';
 import { field, Menu, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { Plus, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
@@ -207,7 +207,12 @@ function SessionList() {
   ] as const;
   return (
     <section className="mt-3">
-      <h2 className="px-2 text-sm font-medium">Sessions</h2>
+      <div className="flex items-center justify-between px-2">
+        <h2 className="text-sm font-medium">Sessions</h2>
+        <Link to="/" aria-label="New session" title="New session" className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+          <Plus size={14} />
+        </Link>
+      </div>
       {(sessions.data?.length ?? 0) > 8 && (
         <input className={`${field} mt-1`} placeholder="Filter" value={filter} onChange={e => setFilter(e.target.value)} />
       )}

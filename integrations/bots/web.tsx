@@ -19,7 +19,7 @@ function BotList() {
     <section className="mt-3">
       <div className="flex items-center justify-between px-2">
         <h2 className="text-sm font-medium">Bots</h2>
-        <Link to="/bots/new" aria-label="New Bot">
+        <Link to="/bots/new" aria-label="New Bot" title="New Bot" className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
           <Plus size={14} />
         </Link>
       </div>
