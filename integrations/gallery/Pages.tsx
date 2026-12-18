@@ -95,7 +95,7 @@ export function Gallery() {
     </button>
   );
   return (
-    <Page title="Starter gallery">
+    <Page width="4xl" title="Starter gallery">
       <div className="mx-auto max-w-4xl space-y-4">
         <p className="text-sm text-muted-foreground">
           Bots and workflows to start from. Look at one to see it whole and pick where it works; schedules and commands stay off until you say so.

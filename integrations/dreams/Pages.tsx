@@ -104,7 +104,7 @@ export function DreamsPage() {
   const memories = all.data?.memories.filter(m => m.status === 'active') ?? [];
   const name = (id: string) => repos.data?.find(r => r.id === id)?.name;
   return (
-    <Page
+    <Page width="2xl"
       title="Dreams"
       actions={
         <Button size="sm" disabled={!repoId || dream.isPending} onClick={() => dream.mutate(undefined)}>

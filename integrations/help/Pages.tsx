@@ -30,7 +30,7 @@ export function Help() {
   const { rail } = useSlots();
   const places = [...rail].filter(r => r.id !== 'help').sort((a, b) => a.order - b.order);
   return (
-    <Page title="Help">
+    <Page width="3xl" title="Help">
       <div className="mx-auto max-w-3xl space-y-8">
         <section className="space-y-2">
           <h2 className="text-sm font-medium">How it fits together</h2>

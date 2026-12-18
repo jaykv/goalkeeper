@@ -168,7 +168,7 @@ export function Themes() {
   const remove = useSend<string>(id => [`/themes/${id}`, 'DELETE']);
   const active = themes.data?.all.find(t => t.id === themes.data!.active.id);
   return (
-    <Page title="Themes and layouts">
+    <Page width="2xl" title="Themes and layouts">
       <div className="mx-auto max-w-2xl space-y-3">
         <p className="text-sm text-muted-foreground">Pick a look to start from, then change anything below. Saving uses it right away.</p>
         <div className="flex flex-wrap gap-2">

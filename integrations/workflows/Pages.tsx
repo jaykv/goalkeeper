@@ -108,7 +108,7 @@ export function Workflows() {
   const toggle = useSend<{ id: string; enabled: boolean }>(({ id, enabled }) => [`/workflows/${id}/enabled`, 'POST', { enabled }]);
   const live = list?.filter(w => w.recent[0]?.status === 'running' || w.recent[0]?.status === 'waiting').length ?? 0;
   return (
-    <Page
+    <Page width="4xl"
       title="Workflows"
       actions={
         <>

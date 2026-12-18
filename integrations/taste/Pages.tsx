@@ -27,7 +27,7 @@ export function TastePage() {
   const data = found.data;
   const setAsks = useSend<AskLevel>(asks => ['/taste/settings', 'POST', { asks }]);
   return (
-    <Page title="Your taste">
+    <Page width="3xl" title="Your taste">
       <div className="mx-auto max-w-3xl space-y-4">
         <p className="text-sm text-muted-foreground">
           What only you add. Agents ask at forks where your judgment changes the result; what you keep here is told to every agent working for you. It wins over the organization’s default

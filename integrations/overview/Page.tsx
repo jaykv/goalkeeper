@@ -575,7 +575,7 @@ function Overview() {
   const tokens = sessions.filter(s => s.updatedAt >= week).reduce((n, s) => n + (s.usage?.inputTokens ?? 0) + (s.usage?.outputTokens ?? 0), 0);
 
   return (
-    <Page title="Overview">
+    <Page width="5xl" title="Overview">
       <style>{VIZ}</style>
       <div className="mx-auto max-w-5xl" data-testid="overview">
         <Sections

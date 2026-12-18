@@ -132,7 +132,7 @@ export function StandardsPage() {
   const repos = found.data?.repos ?? [];
   const ready = !!projectId && (org.some(s => s.text.trim()) || codebase.some(s => s.text.trim())) && repos.length > 0;
   return (
-    <Page title="Team standards">
+    <Page width="5xl" title="Team standards">
       <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-6">
           <p className="text-sm text-muted-foreground">

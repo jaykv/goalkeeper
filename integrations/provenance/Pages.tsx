@@ -77,7 +77,7 @@ export function Provenance() {
     </button>
   );
   return (
-    <Page title="Provenance" actions={<Button size="sm" onClick={() => void download()}>Export</Button>}>
+    <Page width="3xl" title="Provenance" actions={<Button size="sm" onClick={() => void download()}>Export</Button>}>
       <div className="mx-auto max-w-3xl space-y-3">
         <p className="text-sm text-muted-foreground">
           Every change, request and agent turn, in order. Each entry seals the one before it, so a gap or an edit shows up here as

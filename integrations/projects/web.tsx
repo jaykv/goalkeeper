@@ -96,7 +96,7 @@ function Projects() {
   const projects = useApi<Project[]>('/projects');
   const repos = useApi<Repo[]>('/repos');
   return (
-    <Page title="Projects">
+    <Page width="xl" title="Projects">
       <div className="mx-auto max-w-xl space-y-3">
         <p className="text-sm text-muted-foreground">A goal, the repositories it spans, and the Bots on it. Anything outside a project applies to all of them.</p>
         {projects.data?.length === 0 && <Empty>No projects yet, and you may not need one. Make one when some repositories share a goal and you want their Bots, knowledge and secrets kept to them.</Empty>}

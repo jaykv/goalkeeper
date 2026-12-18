@@ -93,7 +93,7 @@ export function NeedsYou() {
   }, [open.map(d => d.id).join(), at]);
 
   return (
-    <Page title={<>Needs you {open.length > 0 && <span className="text-muted-foreground">{open.length}</span>}</>}>
+    <Page width="5xl" title={<>Needs you {open.length > 0 && <span className="text-muted-foreground">{open.length}</span>}</>}>
       {!decisions.data ? null : open.length === 0 ? (
         <div className="mx-auto max-w-xl space-y-6 py-10 text-center">
           <PartyPopper className="mx-auto text-muted-foreground" size={32} aria-hidden />

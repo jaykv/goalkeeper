@@ -39,7 +39,7 @@ export function Principles() {
   const evals = useSlots().settings.some(s => s.id === 'evals');
   const standards = useSlots().routes.some(r => r.path === '/standards');
   return (
-    <Page title="Principles">
+    <Page width="2xl" title="Principles">
       <div className="mx-auto max-w-2xl space-y-3">
         <p className="text-sm text-muted-foreground">
           {projectId ? 'Added here, it applies to this project, on top of the organization’s.' : 'Added here, it applies to everything every agent does.'} Agents cannot change these.

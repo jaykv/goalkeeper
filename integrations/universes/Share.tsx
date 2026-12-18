@@ -277,7 +277,7 @@ export function SharePage() {
   }
 
   return (
-    <Page title="Add something shared">
+    <Page width="xl" title="Add something shared">
       <div className="mx-auto max-w-xl space-y-3">
         {fromGallery ? (
           <Link to="/gallery" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">

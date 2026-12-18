@@ -304,7 +304,7 @@ export function KnowledgePage() {
       ? `${crowded} note${crowded === 1 ? '' : 's'} did not fit and ${crowded === 1 ? 'is' : 'are'} only named. Mark long reference notes “Looked up when it matters” to make room.`
       : null;
   return (
-    <Page
+    <Page width="3xl"
       title="Knowledge"
       actions={
         repos.data && repos.data.length > 1 ? (

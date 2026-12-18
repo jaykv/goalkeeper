@@ -328,7 +328,7 @@ export function Universes() {
   const remove = useSend<string>(id => [`/universes/${id}`, 'DELETE']);
   const change = useSend<string>(id => ['/universes/switch', 'POST', { id }]);
   return (
-    <Page title="Universes">
+    <Page width="2xl" title="Universes">
       <div className="mx-auto max-w-2xl space-y-3">
         <p className="text-sm text-muted-foreground">
           A universe is a whole setup: projects, Bots, rules, integrations and their settings. Each is kept apart, with its own history and credentials.

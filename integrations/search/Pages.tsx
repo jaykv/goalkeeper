@@ -24,7 +24,7 @@ export function Search() {
       ]
     : [];
   return (
-    <Page title="Search">
+    <Page width="xl" title="Search">
       <div className="mx-auto max-w-xl space-y-2">
         <input className={field} autoFocus aria-label="Search" placeholder="Search Bots, workflows, Needs you and sessions" value={query} onChange={e => setQuery(e.target.value)} />
         {!q && (

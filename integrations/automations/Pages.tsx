@@ -27,7 +27,7 @@ export function Automations() {
   const run = useSend<string>(id => [`/automations/${id}/run`]);
   const remove = useSend<string>(id => [`/automations/${id}`, 'DELETE']);
   return (
-    <Page title="Automations">
+    <Page width="2xl" title="Automations">
       <div className="mx-auto max-w-2xl space-y-3">
         <p className="text-sm text-muted-foreground">
           An automation starts a session with the same prompt on a timer. Anything it changes waits on that session's own branch until you merge it. For several steps, checks or your approval along the way, use a{' '}

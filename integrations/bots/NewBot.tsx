@@ -149,7 +149,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
   );
   const ready = !!(form.name.trim() && !taken && form.goal.trim() && form.measure.trim() && repoId && runner);
   return (
-    <Page title={editing ? `Change ${editing.name}'s brief` : 'New Bot'}>
+    <Page width="5xl" title={editing ? `Change ${editing.name}'s brief` : 'New Bot'}>
       <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-6">
           <p className="text-sm text-muted-foreground">
