@@ -60,6 +60,17 @@ export function AllBots() {
             </Card>
           </Link>
         ))}
+        {/* The next one is always one press away, where the eye ends up after the last. */}
+        {!!bots.data?.length && (
+          <Link
+            to="/bots/new"
+            className="flex min-h-36 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+          >
+            <Plus size={18} />
+            New Bot
+            <span className="text-xs">Give it a goal; it finds the work</span>
+          </Link>
+        )}
       </div>
     </Page>
   );
