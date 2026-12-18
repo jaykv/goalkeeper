@@ -196,7 +196,7 @@ function Pills({ steps }: { steps: Step[] }) {
           <span key={s.id} className="flex items-center gap-1">
             {i > 0 && <span className="text-xs">→</span>}
             <span className="flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-xs">
-              <Icon size={11} /> {s.kind === 'parallel' ? `${s.branches.length}×` : s.kind === 'repeat' ? `≤${s.rounds}×` : ''}{KIND[s.kind].label}
+              <Icon size={11} /> {KIND[s.kind].label}{s.kind === 'parallel' ? ` ×${s.branches.length}` : s.kind === 'repeat' ? ` (up to ${s.rounds})` : ''}
             </span>
           </span>
         );
