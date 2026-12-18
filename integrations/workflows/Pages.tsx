@@ -390,7 +390,7 @@ export function WorkflowPage() {
   const w = wf.data;
   const asks = needsInput(w.steps);
   return (
-    <Page
+    <Page width="5xl"
       title={<><WorkflowIcon size={15} /> {w.name}</>}
       actions={
         <>
@@ -940,7 +940,7 @@ export function Builder() {
     save.mutate(body, { onSuccess: saved => navigate(`/workflows/${saved.id}`) });
   };
   return (
-    <Page title={id ? `Edit ${form.name}` : 'New workflow'}>
+    <Page width="3xl" title={id ? `Edit ${form.name}` : 'New workflow'}>
       <div className="mx-auto max-w-3xl space-y-4">
         <Describe
           workflowId={id}
