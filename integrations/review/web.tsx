@@ -22,6 +22,7 @@ export default defineWebIntegration({
   chatCommands: [
     {
       name: 'review',
+      inSession: true,
       description: 'Another agent reads this session’s change and says whether it would merge it',
       async run({ sessionId, navigate }) {
         if (!sessionId) throw new Error('Open a session with changes to review it');

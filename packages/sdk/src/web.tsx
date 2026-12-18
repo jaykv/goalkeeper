@@ -44,6 +44,8 @@ export interface ChatCommand {
   description: string;
   /** What to type after it, if anything. */
   hint?: string;
+  /** Only offered inside a session, where it has one to act on. */
+  inSession?: boolean;
   /** Where it was typed. Throw to say why it cannot run here; the message stays in the box. */
   run(ctx: { sessionId?: string; repoId?: string; rest: string; navigate(to: string): void }): void | Promise<void>;
 }

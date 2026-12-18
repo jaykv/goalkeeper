@@ -266,6 +266,7 @@
     "ChatCommand",
     "ChatCommand.description",
     "ChatCommand.hint",
+    "ChatCommand.inSession",
     "ChatCommand.name",
     "ChatCommand.run",
     "Command",

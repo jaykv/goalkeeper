@@ -52,7 +52,7 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
   const entries: Entry[] = !commandScope
     ? []
     : [
-        ...chatCommands.map(c => ({ name: c.name, description: c.description, hint: c.hint, from: 'Actions', run: (rest: string) => c.run({ ...commandScope, rest, navigate }) })),
+        ...chatCommands.filter(c => !c.inSession || commandScope?.sessionId).map(c => ({ name: c.name, description: c.description, hint: c.hint, from: 'Actions', run: (rest: string) => c.run({ ...commandScope, rest, navigate }) })),
         ...(pickMode
           ? [{ id: 'normal', label: 'Make changes', hint: 'Does the work: changes code on its own branch, and asks before merging.' }, ...composerModes].map(m => ({
               name: m.id === 'normal' ? 'make' : m.id,
