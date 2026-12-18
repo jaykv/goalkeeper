@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Problem, AskFirst } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Problem, AskFirst, Segmented } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 import type { PublicProvider } from './api.ts';
@@ -115,12 +115,15 @@ export function Models() {
         <Labeled label="Name"><input className={field} value={form.name} onChange={set('name')} placeholder="my-llm" data-testid="provider-name" /></Labeled>
         <Labeled label="Base URL"><input className={field} value={form.baseUrl} onChange={set('baseUrl')} placeholder="https://api.example.com/v1" data-testid="provider-url" /></Labeled>
         <Labeled label="API key (leave empty to keep a saved one)"><input className={field} type="password" autoComplete="off" value={form.apiKey} onChange={set('apiKey')} /></Labeled>
-        <Labeled label="Send the key as">
-          <select className={field} value={form.auth} onChange={set('auth')}>
-            <option value="bearer">Authorization: Bearer</option>
-            <option value="x-api-key">x-api-key</option>
-          </select>
-        </Labeled>
+        <Segmented
+          label="Send the key as"
+          value={form.auth}
+          options={[
+            { value: 'bearer', label: <code className="text-xs">Authorization: Bearer</code> },
+            { value: 'x-api-key', label: <code className="text-xs">x-api-key</code> },
+          ]}
+          onChange={auth => setForm(f => ({ ...f, auth }))}
+        />
         <Labeled label="Extra headers, one Name: value a line (optional)"><textarea className={field} rows={2} value={form.headers} onChange={set('headers')} /></Labeled>
         <Labeled label="Model ids"><input className={field} value={form.models} onChange={set('models')} placeholder="qwen3-coder, llama-4" data-testid="provider-models" /></Labeled>
         <Labeled label="Prices, so Spend can count them: model: input / output / cached, USD per million tokens, one a line (optional)">

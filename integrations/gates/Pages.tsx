@@ -68,9 +68,12 @@ export function GatesSettings() {
         <div key={g.id} className="space-y-1 px-4 py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium">{g.name}</p>
+              <p className="flex items-center gap-2 text-sm font-medium">
+                {g.name}
+                <span className="rounded-full border border-border px-1.5 text-[11px] font-normal text-muted-foreground">{SHORT[g.layer]}</span>
+              </p>
               <p className="break-words text-xs text-muted-foreground">
-                <code>{g.command}</code> · {SHORT[g.layer]}
+                <code>{g.command}</code>
               </p>
             </div>
             <div className="flex shrink-0 gap-1">
