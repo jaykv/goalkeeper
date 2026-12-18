@@ -134,7 +134,7 @@ export function NeedsYou() {
             )}
             <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
               <p className="flex-1">
-                {grouped ? 'Waiting, by where it came from' : 'Waiting, most urgent first'} <span className="hidden xl:inline">· j and k to move, Enter to answer, s to snooze, o to open</span>
+                {grouped ? 'Waiting, by where it came from' : 'Waiting, most urgent first'}
               </p>
               {reports.length > 1 && (
                 <button className="shrink-0 underline underline-offset-2 hover:text-foreground disabled:opacity-50" disabled={clearing} onClick={readAll} data-testid="read-all">
@@ -179,9 +179,18 @@ export function NeedsYou() {
             })}
           </nav>
           {current && (
-            <Card className="order-first h-fit md:order-none">
-              <DecisionCard key={current.id} decision={current} keys holding={holding(current)} />
-            </Card>
+            <div className="order-first h-fit space-y-2 md:sticky md:top-0 md:order-none">
+              <Card>
+                <DecisionCard key={current.id} decision={current} keys holding={holding(current)} />
+              </Card>
+            <footer className="hidden flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground md:flex" aria-label="Keys">
+                {[['j k', 'move'], ['Enter', 'answer'], ['s', 'snooze'], ['o', 'open']].map(([k, what]) => (
+                  <span key={k}>
+                    <kbd className="rounded border border-border px-1 font-mono text-[10px]">{k}</kbd> {what}
+                  </span>
+                ))}
+              </footer>
+            </div>
           )}
         </div>
       )}
