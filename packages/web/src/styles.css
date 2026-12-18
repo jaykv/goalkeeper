@@ -79,3 +79,24 @@ select:not([multiple]):not([size]) {
   padding-right: 1.9rem;
   cursor: pointer;
 }
+
+/* Arriving on a page, and opening a menu, eases in instead of snapping. */
+@keyframes gk-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@keyframes gk-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.gk-page-body {
+  animation: gk-arrive 180ms ease-out;
+}
+[role='menu'] {
+  animation: gk-pop 120ms ease-out;
+  transform-origin: top;
+}
