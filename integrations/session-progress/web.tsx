@@ -11,7 +11,7 @@ function Progress({ session }: { session: Session }) {
     <ol className="space-y-1 text-xs">
       {steps.map((step, i) => (
         <li key={i} className="flex gap-2">
-          <span className="w-12 shrink-0 text-muted-foreground">{new Date(step.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          <span className="w-16 shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{new Date(step.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
           <span className="w-16 shrink-0 text-muted-foreground">{step.verb}</span>
           <span className="min-w-0 break-all font-mono">{step.target}</span>
         </li>

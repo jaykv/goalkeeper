@@ -4,8 +4,17 @@ import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
 import { useEffect, useState } from 'react';
 import type { Repo } from '../repos/api.ts';
 
+// Added and removed lines tinted across the full width, file headers firm, the rest quiet: as on Runs.
 const colour = (line: string) =>
-  line.startsWith('+') ? 'text-green-800 dark:text-green-400' : line.startsWith('-') ? 'text-red-700 dark:text-red-400' : line.startsWith('@@') ? 'text-blue-700 dark:text-blue-400' : '';
+  line.startsWith('+++') || line.startsWith('---') || line.startsWith('diff ')
+    ? 'font-medium text-foreground'
+    : line.startsWith('+')
+      ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-400'
+      : line.startsWith('-')
+        ? 'bg-red-500/10 text-red-700 dark:text-red-400'
+        : line.startsWith('@@')
+          ? 'text-sky-700 dark:text-sky-400'
+          : 'text-muted-foreground';
 
 function Code({ session }: { session: Session }) {
   const [file, setFile] = useState('');
