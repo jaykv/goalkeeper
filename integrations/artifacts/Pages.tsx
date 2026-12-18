@@ -82,7 +82,7 @@ export function Artifacts() {
   const inProject = useInProject();
   const items = inProject(found.data ?? []);
   return (
-    <Page title="Artifacts" actions={id ? <Link className="text-xs underline" to="/artifacts">All</Link> : undefined}>
+    <Page width={id ? "6xl" : "2xl"} title="Artifacts" actions={id ? <Link className="text-xs underline" to="/artifacts">All</Link> : undefined}>
       {id ? (
         <Viewer key={id} id={id} />
       ) : (
