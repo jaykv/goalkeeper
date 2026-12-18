@@ -230,13 +230,13 @@ export function Settings() {
   const { settings } = useSlots();
   const current = settings.find(s => s.id === section) ?? settings[0];
   return (
-    <Page title="Settings">
-      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-        {/* Sections under their group's heading, groups in the order their first section comes. */}
-        <nav className="flex shrink-0 gap-1 overflow-x-auto md:w-44 md:flex-col md:gap-0 md:space-y-3 md:overflow-visible">
+    <Page title="Settings" bleed>
+      <div className="flex h-full min-h-0 flex-col md:flex-row">
+        {/* Sections under their group's heading, groups in the order their first section comes. The list scrolls on its own. */}
+        <nav aria-label="Settings sections" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2 md:w-56 md:flex-col md:gap-0 md:space-y-4 md:overflow-y-auto md:border-b-0 md:border-r md:px-3 md:py-4">
           {[...new Set(settings.map(s => s.group ?? 'Other'))].map(group => (
             <div key={group} className="flex shrink-0 gap-1 md:block md:space-y-0.5">
-              <p className="hidden px-2 pb-0.5 text-xs text-muted-foreground md:block">{group}</p>
+              <p className="hidden px-2 pb-1 text-xs font-medium text-muted-foreground md:block">{group}</p>
               {settings
                 .filter(s => (s.group ?? 'Other') === group)
                 .map(s => (
@@ -244,7 +244,7 @@ export function Settings() {
                     key={s.id}
                     to={`/settings/${s.id}`}
                     ref={s === current ? keepInView : undefined}
-                    className={`block shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-sm transition-colors ${s === current ? 'bg-muted' : 'text-muted-foreground hover:text-foreground'}`}
+                    className={`block shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13.5px] transition-colors ${s === current ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
                   >
                     {s.label}
                   </NavLink>
@@ -252,7 +252,14 @@ export function Settings() {
             </div>
           ))}
         </nav>
-        <div className="min-w-0 max-w-2xl flex-1">{current && <current.Component />}</div>
+        <div className="gk-page-body min-w-0 flex-1 overflow-y-auto px-6 py-5 md:px-10">
+          {current && (
+            <div className="mx-auto max-w-3xl space-y-4">
+              <h2 className="text-xl font-semibold tracking-tight">{current.label}</h2>
+              <current.Component />
+            </div>
+          )}
+        </div>
       </div>
     </Page>
   );
