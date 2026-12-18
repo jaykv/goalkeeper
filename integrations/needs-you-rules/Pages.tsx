@@ -32,8 +32,10 @@ export function Rules() {
         what is yours to decide. They stay in its history. A rule never answers
         anything that asks you to approve or choose.
       </p>
+      {!!rules.data?.length && (
+      <Card className="divide-y divide-border !p-0">
       {rules.data?.map((rule) => (
-        <Card key={rule.id} className="flex items-center justify-between gap-3">
+        <div key={rule.id} className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0 text-sm">
             <p className="font-medium">{rule.name}</p>
             <p className="text-xs text-muted-foreground">
@@ -53,8 +55,10 @@ export function Rules() {
           >
             <Trash2 size={14} />
           </Button>
-        </Card>
+        </div>
       ))}
+      </Card>
+      )}
       <form
         className="grid gap-2 sm:grid-cols-[2fr_minmax(9rem,1fr)_2fr_auto] sm:items-end"
         onSubmit={(e) => {

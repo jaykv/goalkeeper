@@ -25,8 +25,10 @@ export function Triggers() {
       <p className="text-sm text-muted-foreground">
         Checked every five minutes, on GitHub, GitLab or whichever <Link className="underline" to="/settings/code-hosts">code host</Link> the repository uses. Only people who can label issues there can start a session.
       </p>
+      {!!watches.data?.length && (
+      <Card className="divide-y divide-border !p-0">
       {watches.data?.map(w => (
-        <Card key={w.id} className="flex items-center justify-between gap-3">
+        <div key={w.id} className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0 text-sm">
             <p>
               {repos.data?.find(r => r.repoId === w.repoId)?.name} · label “{w.label}”{w.host ? ` · ${w.host}` : ''}
@@ -39,8 +41,10 @@ export function Triggers() {
             <Button size="sm" onClick={() => check.mutate(w.id)}>Check now</Button>
             <AskFirst size="sm" variant="ghost" ask="Delete this? New issues stop starting work." yes="Delete" onYes={() => remove.mutate(w.id)}>Delete</AskFirst>
           </div>
-        </Card>
+        </div>
       ))}
+      </Card>
+      )}
       {check.data && <p className="text-xs text-muted-foreground">Started {check.data.started}.</p>}
       <Card className="space-y-2">
         {repos.data && !hosted.length ? (

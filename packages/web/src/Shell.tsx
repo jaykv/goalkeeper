@@ -152,7 +152,7 @@ export function Shell() {
                   <item.icon size={18} />
                   {item.badge && <item.badge />}
                 </span>
-                <span className="w-full truncate text-center" title={item.label}>{item.label}</span>
+                <span className={`w-full truncate text-center ${item.label.length > 10 ? 'text-[9.5px] tracking-tight' : ''}`} title={item.label}>{item.label}</span>
               </NavLink>
             ))}
             {more.length > 0 && <More items={more} here={here} side={layout.rail === 'right' ? 'left' : 'right'} />}
@@ -233,7 +233,7 @@ function More({ items, here, side }: { items: RailEntry[]; here: (to: string) =>
         className={`relative flex w-16 shrink-0 flex-col items-center gap-0.5 rounded-lg px-0.5 pb-1 pt-1.5 text-[10.5px] leading-tight transition-colors ${current || open ? 'bg-card font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:bg-card/70 hover:text-foreground'}`}
       >
         <Icon size={18} />
-        <span className="w-full truncate text-center" title={current?.label}>{current?.label ?? 'More'}</span>
+        <span className={`w-full truncate text-center ${(current?.label.length ?? 0) > 10 ? 'text-[9.5px] tracking-tight' : ''}`} title={current?.label}>{current?.label ?? 'More'}</span>
       </button>
       {open && (
         <div

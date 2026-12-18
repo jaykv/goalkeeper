@@ -21,8 +21,10 @@ export function Secrets() {
       <p className="text-sm text-muted-foreground">
         Agents use these without seeing them: they write the name, and the value is added to requests for the hosts you allow. Encrypted on disk.
       </p>
+      {inProject(list.data ?? [], { shared: true }).length > 0 && (
+      <Card className="divide-y divide-border !p-0">
       {inProject(list.data ?? [], { shared: true }).map(s => (
-        <Card key={s.id} className="flex items-center justify-between gap-3">
+        <div key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0">
             <code className="text-sm">{s.id}</code>
             <p className="text-xs text-muted-foreground">
@@ -31,8 +33,10 @@ export function Secrets() {
             </p>
           </div>
           <AskFirst size="sm" variant="ghost" ask={`Delete ${s.id}? Anything that uses it stops getting it.`} yes="Delete" onYes={() => remove.mutate(s.id)}>Delete</AskFirst>
-        </Card>
+        </div>
       ))}
+      </Card>
+      )}
       <Card className="space-y-2">
         <Labeled label="Name"><input className={field} data-testid="secret-name" value={name} onChange={e => setName(e.target.value)} placeholder="STRIPE_TEST_KEY" /></Labeled>
         <Labeled label="Value"><input className={field} data-testid="secret-value" type="password" value={value} onChange={e => setValue(e.target.value)} /></Labeled>

@@ -34,8 +34,10 @@ export function Automations() {
           <Link to="/workflows" className="underline underline-offset-2 hover:text-foreground">workflow</Link>.
         </p>
         {list.data?.length === 0 && repos.data?.length !== 0 && <Empty icon={<Clock size={18} />}>No automations yet. Add one below.</Empty>}
+        {!!list.data?.length && (
+        <Card className="divide-y divide-border !p-0">
         {list.data?.map(a => (
-          <Card key={a.id} className="flex items-center justify-between gap-3">
+          <div key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <p className="text-sm font-medium">{a.name}</p>
               <p className="truncate text-xs text-muted-foreground">{often(a.everyMinutes).replace(/^e/, 'E')} · next {soon(a.lastRunAt + a.everyMinutes * 60_000)}{a.lastError && ` · ${a.lastError}`}</p>
@@ -44,8 +46,10 @@ export function Automations() {
               <Button size="sm" onClick={() => run.mutate(a.id)}><Play size={13} /> Run now</Button>
               <AskFirst size="sm" variant="ghost" aria-label={`Delete ${a.name}`} ask={`Delete ${a.name}? It stops running.`} yes="Delete" onYes={() => remove.mutate(a.id)}><Trash2 size={14} /></AskFirst>
             </div>
-          </Card>
+          </div>
         ))}
+        </Card>
+        )}
         {repos.data?.length === 0 ? (
           <Empty action={<Button size="sm" variant="primary" render={<Link to="/settings/repos" />}>Add a repository</Button>}>An automation works in a repository. Add one first.</Empty>
         ) : (
