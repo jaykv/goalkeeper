@@ -44,6 +44,7 @@ function Home() {
         <h1 className="text-center text-[26px] font-semibold tracking-tight">What should we work on?</h1>
         <Composer
           placeholder="Ask goalkeeper to build features, fix bugs, or work on your code"
+          autoFocus
           pickMode
           suggestions={[
             'Find and fix the flakiest test',

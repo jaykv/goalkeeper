@@ -20,6 +20,8 @@ interface Props {
   commandScope?: { sessionId?: string; repoId?: string };
   /** While busy, a message can still be sent: it waits for the agent instead of being held back. */
   queues?: boolean;
+  /** Takes the keys on arrival, so you can type straight away (unless you were already typing elsewhere). */
+  autoFocus?: boolean;
 }
 
 type Entry = MenuCommand & { run?: (rest: string) => void | Promise<void>; mode?: string; modeLabel?: string };
@@ -36,7 +38,7 @@ const effect = (c: Entry) =>
 
 const MAKE_CHANGES = 'Does the work: changes code on its own branch, and asks before merging.';
 
-export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope, queues }: Props) {
+export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope, queues, autoFocus }: Props) {
   const { composerModes, composerActions, chatCommands } = useSlots();
   const [text, setText] = useState('');
   const [mode, setMode] = useState('normal');
@@ -83,6 +85,12 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
   }, [text]);
+  useEffect(() => {
+    const now = document.activeElement;
+    if (autoFocus && (!now || now === document.body)) box.current?.focus();
+    // On arrival only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (open && served.isStale) void served.refetch();
     // Only when the menu opens: what the agent offers can change between turns.

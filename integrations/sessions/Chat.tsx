@@ -198,6 +198,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
         <Composer
           placeholder={placeholder}
           queues
+          autoFocus
           busy={working}
           error={send.error ?? stop.error ?? restore.error}
           onSend={(text, _mode, done) => send.mutate(text, { onSuccess: done })}
