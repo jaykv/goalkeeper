@@ -20,8 +20,8 @@ interface Props {
   commandScope?: { sessionId?: string; repoId?: string };
   /** While busy, a message can still be sent: it waits for the agent instead of being held back. */
   queues?: boolean;
-  /** Takes the keys on arrival, so you can type straight away (unless you were already typing elsewhere). */
-  autoFocus?: boolean;
+  /** Takes the keys on arrival, so you can type straight away: unless you were already typing elsewhere, or 'always' for a box you just opened. */
+  autoFocus?: boolean | 'always';
 }
 
 type Entry = MenuCommand & { run?: (rest: string) => void | Promise<void>; mode?: string; modeLabel?: string };
@@ -87,7 +87,7 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
   }, [text]);
   useEffect(() => {
     const now = document.activeElement;
-    if (autoFocus && (!now || now === document.body)) box.current?.focus();
+    if (autoFocus === 'always' || (autoFocus && (!now || now === document.body))) box.current?.focus();
     // On arrival only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

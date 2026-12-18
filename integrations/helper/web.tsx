@@ -249,7 +249,7 @@ function Helper() {
               </Button>
             ))}
           </div>
-          <Composer placeholder="Ask Keeper" error={send.error} onSend={(text, _mode, done) => send.mutate(text, { onSuccess: done })} />
+          <Composer placeholder="Ask Keeper" autoFocus="always" error={send.error} onSend={(text, _mode, done) => send.mutate(text, { onSuccess: done })} />
         </div>
       )}
     </section>
