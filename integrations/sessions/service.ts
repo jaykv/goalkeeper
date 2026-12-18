@@ -396,6 +396,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       else queues.delete(id);
     },
     stop: id => running.get(id)?.abort(),
+    rename: (id, title) => sessions.put({ ...get(id), title: title.trim().slice(0, 120) || get(id).title }),
     settled: async id => turns.get(id) ?? get(id),
     registerRunner: runner => void runners.set(runner.id, runner),
     runners: () => [...runners.values()],

@@ -118,6 +118,39 @@ function Waiting() {
   );
 }
 
+/** The session's name: press it to rename, Enter keeps, Escape leaves it as it was. */
+function SessionTitle({ id, title }: { id: string; title: string }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const rename = useSend<string>(t => [`/sessions/${id}/title`, 'POST', { title: t }]);
+  const keep = () => {
+    const next = editing?.trim();
+    if (next && next !== title) rename.mutate(next);
+    setEditing(null);
+  };
+  if (editing !== null)
+    return (
+      <input
+        autoFocus
+        aria-label="Session name"
+        className="max-w-full rounded-md border border-border bg-transparent px-1.5"
+        size={Math.max(24, editing.length + 2)}
+        value={editing}
+        maxLength={120}
+        onChange={e => setEditing(e.target.value)}
+        onBlur={keep}
+        onKeyDown={e => {
+          if (e.key === 'Enter') (e.preventDefault(), keep());
+          else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setEditing(null));
+        }}
+      />
+    );
+  return (
+    <button className="-mx-1 min-w-0 truncate rounded-md px-1 text-left hover:bg-muted" title="Rename" onClick={() => setEditing(title)}>
+      {title}
+    </button>
+  );
+}
+
 function SessionPage() {
   const { id = '' } = useParams();
   const { sessionTabs, sessionActions } = useSlots();
@@ -147,7 +180,7 @@ function SessionPage() {
   return (
     <Page
       bleed
-      title={session.data?.title ?? 'Session'}
+      title={session.data ? <SessionTitle id={id} title={session.data.title} /> : 'Session'}
       actions={session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
     >
       <div className="flex h-full min-h-0 flex-col">

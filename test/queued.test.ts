@@ -46,3 +46,20 @@ describe('Writing while the agent works', () => {
     expect(done.queued).toEqual([]);
   });
 });
+
+describe('Naming a session', () => {
+  it('takes a person’s own name without moving it in the list, and refuses an empty one', async () => {
+    const p = await product(({ emit }) => emit({ type: 'text', text: 'done' }));
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const s = await p.call<Session>('POST', '/sessions', { prompt: 'Add a health check endpoint', repoId, runner: 'scripted' });
+    const done = await until(async () => {
+      const now = await p.call<Session>('GET', `/sessions/${s.id}`);
+      return now.status === 'complete' ? now : undefined;
+    });
+    const named = await p.call<Session>('POST', `/sessions/${s.id}/title`, { title: '  Health check  ' });
+    expect(named.title).toBe('Health check');
+    expect(named.updatedAt).toBe(done.updatedAt);
+    await expect(p.call('POST', `/sessions/${s.id}/title`, { title: '' })).rejects.toThrow();
+    await p.kernel.stop();
+  });
+});

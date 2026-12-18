@@ -160,6 +160,8 @@ export interface Sessions {
   /** Takes back a waiting message before it reaches the agent. */
   unqueue(id: string, queuedId: string): void;
   stop(id: string): void;
+  /** A person's own name for it; the list keeps its place, since nothing happened in it. */
+  rename(id: string, title: string): Session;
   /** Puts the files back to how they were before the message at this position. */
   restore(id: string, eventIndex: number): Session;
   /** Resolves when the session's current turn ends. */

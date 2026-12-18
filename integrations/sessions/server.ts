@@ -39,6 +39,7 @@ const setup: ServerSetup = ctx => {
   // While it works, a person's message waits for the agent's next step instead of being refused.
   ctx.route('POST', '/sessions/:id/messages', ({ params, body }) => sessions.follow(params.id!, requireString(body, 'text')));
   ctx.route('DELETE', '/sessions/:id/queued/:queuedId', ({ params }) => sessions.unqueue(params.id!, params.queuedId!));
+  ctx.route('POST', '/sessions/:id/title', ({ params, body }) => sessions.rename(params.id!, requireString(body, 'title')));
   ctx.route('POST', '/sessions/:id/restore', ({ params, body }) => sessions.restore(params.id!, Number(body.eventIndex)));
   ctx.route('POST', '/sessions/:id/stop', ({ params }) => {
     if (sessions.get(params.id!).status !== 'working') throw new HttpError(409, 'The session is not working');
