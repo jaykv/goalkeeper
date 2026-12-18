@@ -4,7 +4,7 @@ import { arrange, useLayout } from '@goalkeeper/sdk/layout';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@mastra/playground-ui/components/Tooltip';
 import { Ellipsis, PanelLeft } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { matchPath, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { SignIn } from './SignIn.tsx';
 import { collect } from './slots.ts';
 
@@ -22,7 +22,10 @@ export function Shell() {
   const narrow = () => matchMedia('(max-width: 767px)').matches;
   const [open, setOpen] = useState(() => !narrow());
   const { pathname } = useLocation();
+  // Pressed open on a page that leaves it out: kept until you move to another page.
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
+    setAsked(false);
     if (narrow()) setOpen(false);
   }, [pathname]);
   // Follow the window across the narrow line: beside the page when wide, out of the way when not.
@@ -48,6 +51,10 @@ export function Shell() {
     [collected, layout],
   );
   const navigate = useNavigate();
+  // The list column belongs beside the pages that ask for it; elsewhere the page takes the width.
+  const wants = slots.routes.find(r => matchPath(r.path, pathname))?.list === true;
+  const shown = layout.panel !== 'hidden' && (asked || (open && wants));
+  const toggle = () => (wants ? setOpen(!open) : setAsked(!asked));
   // Only on arrival at the front door, once the choice is known.
   const [arrived, setArrived] = useState(() => location.pathname !== '/');
   useEffect(() => {
@@ -112,8 +119,9 @@ export function Shell() {
             {layout.panel !== 'hidden' && (
               <button
                 className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card"
-                onClick={() => setOpen(!open)}
+                onClick={toggle}
                 aria-label="Toggle the list"
+                aria-pressed={shown}
               >
                 <PanelLeft size={17} />
               </button>
@@ -146,8 +154,9 @@ export function Shell() {
             {layout.panel !== 'hidden' && (
               <button
                 className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-card"
-                onClick={() => setOpen(!open)}
+                onClick={toggle}
                 aria-label="Toggle the list"
+                aria-pressed={shown}
               >
                 <PanelLeft size={17} />
               </button>
@@ -155,7 +164,7 @@ export function Shell() {
           </nav>
         )}
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background">
-          {open && layout.panel !== 'hidden' && (
+          {shown && (
             <aside
               className={`absolute inset-y-0 z-20 flex shrink-0 flex-col overflow-y-auto border-border bg-background p-2 md:static ${layout.panel === 'right' ? 'right-0 order-last border-l' : 'left-0 border-r'}`}
               style={{ width: layout.panelWidth }}

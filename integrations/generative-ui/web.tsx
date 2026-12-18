@@ -80,5 +80,5 @@ function Panels({ sessionId }: { sessionId: string }) {
 export default defineWebIntegration({
   chatBlocks: [{ id: 'generative-ui', Component: Panels }],
   panel: [{ id: 'screens', order: 30, Component: ScreenList }],
-  routes: [{ path: '/screens/:integration/:screen', element: <Screen /> }],
+  routes: [{ path: '/screens/:integration/:screen', element: <Screen />, list: true }],
 });

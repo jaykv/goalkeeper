@@ -53,7 +53,8 @@ export const COMMAND_ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/;
 export interface WebIntegration {
   /** Icons in the narrow rail on the far left. */
   rail?: RailItem[];
-  routes?: { path: string; element: ReactNode }[];
+  /** `list` keeps the list column beside the page; without it the page has the width to itself (the list stays one press away). */
+  routes?: { path: string; element: ReactNode; list?: boolean }[];
   /** Blocks in the list column beside the rail. */
   panel?: { id: string; order: number; Component: ComponentType }[];
   /** Tool tabs beside a session's chat. */

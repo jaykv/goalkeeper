@@ -238,8 +238,8 @@ function SessionList() {
 export default defineWebIntegration({
   rail: [{ id: 'home', label: 'Home', icon: House, to: '/', order: 1 }],
   routes: [
-    { path: '/', element: <Home /> },
-    { path: '/sessions/:id', element: <SessionPage /> },
+    { path: '/', element: <Home />, list: true },
+    { path: '/sessions/:id', element: <SessionPage />, list: true },
   ],
   panel: [{ id: 'sessions', order: 20, Component: SessionList }],
 });
