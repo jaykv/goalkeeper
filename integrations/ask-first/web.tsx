@@ -1,5 +1,6 @@
 /** Ask me first: a picker in the session header and the waiting card at the end of its chat. */
 import type { Session } from '@goalkeeper/sdk';
+import { Menu } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
 import type { Level } from './api.ts';
 import { Asks } from './ui.tsx';
@@ -19,19 +20,13 @@ function Picker({ session }: { session: Session }) {
   const { level } = state.data;
   return (
     <span className="hidden shrink-0 items-center gap-1 text-xs md:flex">
-      <select
-        className="rounded-md bg-transparent px-1 py-1 text-xs text-muted-foreground outline-none hover:text-foreground"
-        value={level}
-        onChange={e => set.mutate(e.target.value as Level)}
+      <Menu
         aria-label="Ask me first"
         title="Whether the agent stops to ask you before it runs a command or changes a file"
-      >
-        {(Object.keys(SHORT) as Level[]).map(l => (
-          <option key={l} value={l}>
-            {SHORT[l]}
-          </option>
-        ))}
-      </select>
+        label={SHORT[level]}
+        items={(Object.keys(SHORT) as Level[]).map(l => ({ id: l, label: SHORT[l], active: l === level }))}
+        pick={l => set.mutate(l as Level)}
+      />
       {level !== state.data.default && (
         <button className="text-muted-foreground underline hover:text-foreground" onClick={() => keep.mutate(level)}>
           Use for new sessions

@@ -135,39 +135,38 @@ function SessionPage() {
     <Page
       bleed
       title={session.data?.title ?? 'Session'}
-      actions={
-        <>
-          {session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
-          {sessionActions.length > 0 && sessionTabs.length > 0 && <span className="h-4 w-px shrink-0 bg-border" aria-hidden />}
-          {/* The first few side panels as tabs; the rest wait under More, so the header stays readable. */}
-          <div className="flex min-w-0 items-center gap-1">
-          <div role="tablist" aria-label="Side panel" className="flex min-w-0 items-center gap-1">
-            {shownTabs.map(t => (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={tab === t.id}
-                className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors ${tab === t.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                onClick={() => setTab(tab === t.id ? '' : t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+      actions={session.data && sessionActions.map(({ id, Component }) => <Component key={id} session={session.data!} />)}
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        {/* Side panels open beside the chat: the first few as tabs, the rest under More. */}
+        {sessionTabs.length > 0 && (
+          <div className="flex h-9 shrink-0 items-center justify-end gap-1 border-b border-border px-4">
+            <div role="tablist" aria-label="Side panel" className="flex min-w-0 items-center gap-1">
+              {shownTabs.map(t => (
+                <button
+                  key={t.id}
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs transition-colors ${tab === t.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                  onClick={() => setTab(tab === t.id ? '' : t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
             {moreTabs.length > 0 && <Menu label="More" aria-label="More side panels" items={moreTabs} pick={setTab} />}
           </div>
-        </>
-      }
-    >
-      <div className="flex h-full min-h-0">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Chat key={id} sessionId={id} placeholder="Ask goalkeeper to build features, fix bugs, or work on your code" />
-        </div>
-        {current && session.data && (
-          <div className="absolute inset-0 top-24 z-10 flex min-w-0 flex-col overflow-auto bg-background p-3 md:static md:w-1/2 md:border-l md:border-border">
-            <current.Component key={`${current.id}-${id}`} session={session.data} />
-          </div>
         )}
+        <div className="relative flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Chat key={id} sessionId={id} placeholder="Ask goalkeeper to build features, fix bugs, or work on your code" />
+          </div>
+          {current && session.data && (
+            <div className="absolute inset-0 z-10 flex min-w-0 flex-col overflow-auto bg-background p-3 md:static md:w-1/2 md:border-l md:border-border">
+              <current.Component key={`${current.id}-${id}`} session={session.data} />
+            </div>
+          )}
+        </div>
       </div>
     </Page>
   );
