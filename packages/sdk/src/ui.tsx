@@ -207,45 +207,63 @@ export function AskFirst({
   ...button
 }: { ask: string; yes: string; detail?: string; onYes: () => void; children: ReactNode } & Omit<ComponentProps<typeof Button>, 'onClick' | 'children'>) {
   const [asking, setAsking] = useState(false);
-  // After backing off, focus returns to the button the person pressed.
-  const [backed, setBacked] = useState(false);
-  const trigger = useRef<HTMLSpanElement>(null);
+  // Which way the question opens: under the button, toward whichever side has room.
+  const [side, setSide] = useState<'left' | 'right'>('right');
+  const box = useRef<HTMLSpanElement>(null);
+  const back = (refocus = true) => {
+    setAsking(false);
+    // After backing off, focus returns to the button the person pressed.
+    if (refocus) setTimeout(() => box.current?.querySelector('button')?.focus());
+  };
   useEffect(() => {
-    if (!asking && backed) trigger.current?.querySelector('button')?.focus();
-  }, [asking, backed]);
-  const back = () => (setAsking(false), setBacked(true));
-  if (!asking) {
-    return (
-      <span ref={trigger} className="contents">
-        <Button {...button} onClick={() => setAsking(true)}>
-          {children}
-        </Button>
-      </span>
-    );
-  }
+    if (!asking) return;
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && back(false);
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [asking]);
   return (
-    <span
-      role="group"
-      aria-label={ask}
-      className={`inline-flex flex-wrap items-center gap-2 ${detail ? 'w-full' : ''}`}
-      onKeyDown={e => e.key === 'Escape' && (e.stopPropagation(), back())}
-    >
-      <span className="text-xs text-muted-foreground">{ask}</span>
-      {detail && <span className="block w-full whitespace-pre-wrap rounded-md border border-border px-2 py-1 text-xs">{detail}</span>}
-      <Button size="sm" variant="ghost" onClick={back}>
-        Cancel
-      </Button>
+    // The question opens beside the button instead of replacing it, so nothing around it moves.
+    <span ref={box} className="relative inline-flex">
       <Button
-        size="sm"
-        variant="primary"
-        autoFocus
+        {...button}
+        aria-expanded={asking}
         onClick={() => {
-          setAsking(false);
-          onYes();
+          if (asking) return back();
+          const at = box.current?.getBoundingClientRect();
+          // A button in the left half opens rightward, one in the right half leftward: toward the room.
+          setSide(at && at.left + at.width / 2 < window.innerWidth / 2 ? 'left' : 'right');
+          setAsking(true);
         }}
       >
-        {yes}
+        {children}
       </Button>
+      {asking && (
+        <span
+          role="dialog"
+          aria-label={ask}
+          className={`gk-pop absolute top-full z-30 mt-1.5 block w-72 space-y-2 rounded-xl border border-border bg-card p-3 text-left shadow-lg ${side === 'right' ? 'right-0' : 'left-0'}`}
+          onKeyDown={e => e.key === 'Escape' && (e.stopPropagation(), back())}
+        >
+          <span className="block text-sm">{ask}</span>
+          {detail && <span className="block max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border px-2 py-1 text-xs">{detail}</span>}
+          <span className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => back()}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              autoFocus
+              onClick={() => {
+                setAsking(false);
+                onYes();
+              }}
+            >
+              {yes}
+            </Button>
+          </span>
+        </span>
+      )}
     </span>
   );
 }
