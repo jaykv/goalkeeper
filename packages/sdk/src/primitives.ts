@@ -98,6 +98,8 @@ export interface Bot {
    * each, and after a few it asks to run on its own. Unset is a Bot that already runs on its own.
    */
   supervised?: boolean;
+  /** Its schedule is stopped for now; it still wakes when someone asks. Its interval is kept for when it resumes. */
+  paused?: boolean;
   /** The open "run on its own?" question, and how many runs you had looked at when it was asked. */
   trial?: { decisionId?: string; askedAt: number };
   /** What it tried and what was turned down, so it does not repeat itself. */

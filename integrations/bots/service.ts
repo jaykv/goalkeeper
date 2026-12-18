@@ -416,7 +416,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     list: () =>
       bots.all().map(bot => ({
         ...bot,
-        status: busy(bot.id) ? 'Working' : waiting(bot.id).some(d => d.kind !== 'read') ? 'Needs you' : 'Idle',
+        status: busy(bot.id) ? 'Working' : waiting(bot.id).some(d => d.kind !== 'read') ? 'Needs you' : bot.paused && bot.intervalMinutes ? 'Paused' : 'Idle',
         needsYou: waiting(bot.id).length,
         record: record(bot),
       })),
@@ -440,6 +440,14 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
       remember(id, [on ? 'A person wants to check each run again' : 'A person let it run on its own']);
       return next;
     },
+    /** Stops or resumes its schedule; asking it still wakes it either way. */
+    pause(id: string, on: boolean) {
+      const bot = get(id);
+      // Resuming counts from now, so a Bot paused for a week does not wake the moment it is let go.
+      const next = bots.put({ ...bot, paused: on || undefined, lastWakeAt: on ? bot.lastWakeAt : Date.now() });
+      remember(id, [on ? 'A person paused its schedule' : 'A person resumed its schedule']);
+      return next;
+    },
     sayBack(id: string) {
       const bot = get(id);
       if (busy(id)) throw new HttpError(409, `${bot.name} is still working`);
@@ -459,7 +467,7 @@ export function createBots({ store, repos, sessions, inbox, checks, hooks, proje
     /** Wakes every Bot whose interval has passed and that is not already waiting on you. */
     tick(now = Date.now()) {
       for (const bot of bots.all()) {
-        if (!bot.intervalMinutes || busy(bot.id) || open(bot.id).length >= MAX_OPEN_DECISIONS) continue;
+        if (!bot.intervalMinutes || bot.paused || busy(bot.id) || open(bot.id).length >= MAX_OPEN_DECISIONS) continue;
         // While it is earning trust, each run waits until you have looked at the last one.
         if (bot.supervised && waiting(bot.id).length) continue;
         if (now - (bot.lastWakeAt ?? 0) < bot.intervalMinutes * 60_000) continue;

@@ -1,5 +1,5 @@
 import { every, type Bot, type Check, type Decision, type Project, type Session } from '@goalkeeper/sdk';
-import { ago, Button, Card, Empty, field, Labeled, Page, Problem, Sections, AskFirst } from '@goalkeeper/sdk/ui';
+import { ago, Button, Card, Empty, field, Labeled, Page, Problem, Sections, AskFirst, Toggle } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Bot as BotIcon, ClipboardPaste, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -51,7 +51,7 @@ export function AllBots() {
               </div>
               <p className="line-clamp-3 flex-1 text-sm">{bot.goal}</p>
               <p className="border-t border-border pt-2 text-xs text-muted-foreground">
-                {bot.intervalMinutes ? `Wakes ${every(bot.intervalMinutes)}` : 'Wakes when asked'}
+                {!bot.intervalMinutes ? 'Wakes when asked' : bot.paused ? `Paused (wakes ${every(bot.intervalMinutes)})` : `Wakes ${every(bot.intervalMinutes)}`}
                 {' · '}
                 {bot.lastWakeAt ? `woke ${ago(bot.lastWakeAt)}` : 'not woken yet'}
                 {bot.metric && ' · measured'}
@@ -210,6 +210,7 @@ export function BotPage() {
   const wake = useSend<string>(note => [`/bots/${id}/wake`, 'POST', { note }]);
   const remove = useSend<void>(() => [`/bots/${id}`, 'DELETE']);
   const sayBack = useSend<void>(() => [`/bots/${id}/say-back`, 'POST']);
+  const pause = useSend<boolean>(on => [`/bots/${id}/pause`, 'POST', { on }]);
   const bot = bots.data?.find(b => b.id === id);
   if (!bot) return <Empty>{bots.data ? 'No such Bot.' : 'Loading…'}</Empty>;
   const mine = (sessions.data ?? []).filter(s => s.botId === id && s.parentId);
@@ -220,6 +221,16 @@ export function BotPage() {
       title={<><Avatar id={bot.id} size={22} /> {bot.name}</>}
       actions={
         <>
+          {!!bot.intervalMinutes && (
+            <Toggle
+              checked={!bot.paused}
+              disabled={pause.isPending}
+              onChange={on => pause.mutate(!on)}
+              title={bot.paused ? `Paused: it wakes only when you ask. On, it wakes ${every(bot.intervalMinutes)}.` : `On: it wakes ${every(bot.intervalMinutes)}. Pause to have it wake only when you ask.`}
+            >
+              <span className="text-xs text-muted-foreground">{bot.paused ? 'Paused' : 'On schedule'}</span>
+            </Toggle>
+          )}
           <ShareButton collection="bots" id={bot.id} name={bot.name} />
           <AskFirst size="sm" variant="ghost" ask={`Delete ${bot.name}?`} yes="Delete" onYes={() => remove.mutate(undefined, { onSuccess: () => navigate('/bots') })}>Delete</AskFirst>
           <Button size="sm" disabled={bot.status === 'Working'} onClick={() => wake.mutate('')}>Wake now</Button>
@@ -249,7 +260,7 @@ export function BotPage() {
                 <Avatar id={bot.id} size={44} />
                 <p className="text-lg font-semibold">{bot.name}</p>
                 <p className="max-w-md text-sm text-muted-foreground">{bot.goal}</p>
-                <p className="text-xs text-muted-foreground">{bot.intervalMinutes ? `Wakes on its own ${every(bot.intervalMinutes)}` : 'Wakes only when you ask'} · hasn't started yet</p>
+                <p className="text-xs text-muted-foreground">{bot.intervalMinutes && !bot.paused ? `Wakes on its own ${every(bot.intervalMinutes)}` : 'Wakes only when you ask'} · hasn't started yet</p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
                 {['What will you look at first?', 'Check the measure and tell me where it stands'].map(q => (

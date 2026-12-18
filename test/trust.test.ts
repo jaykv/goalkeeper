@@ -107,6 +107,31 @@ describe('a new Bot earns its trust', () => {
     await kernel.stop();
   });
 
+  it('pauses its schedule without losing it, and still wakes when asked', async () => {
+    const { call, kernel } = await product(({ emit }) => emit({ type: 'text', text: plan({ report: 'Looked.' }) }));
+    const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });
+    const bot = await call('POST', '/bots', { name: 'P', repoId, runner: 'scripted', goal: 'g', measure: 'm', intervalMinutes: 30, supervised: false });
+    const service = (kernel as any).services.get('bots');
+    const paused = await call('POST', `/bots/${bot.id}/pause`, { on: true });
+    expect(paused).toMatchObject({ paused: true, intervalMinutes: 30 });
+    expect((await call('GET', '/bots'))[0].status).toBe('Paused');
+    // Its schedule is due, but a paused Bot does not wake on it.
+    service.tick(Date.now() + 3_600_000);
+    expect(await call<Session[]>('GET', '/sessions')).toEqual([]);
+    // A changed brief keeps it paused.
+    const changed = await call('POST', `/bots/${bot.id}/brief`, { name: 'P', repoId, runner: 'scripted', goal: 'g2', measure: 'm', intervalMinutes: 30 });
+    expect(changed.paused).toBe(true);
+    // Asking still wakes it.
+    await call('POST', `/bots/${bot.id}/wake`, {});
+    await until(async () => (await call<Session[]>('GET', '/sessions')).length > 0 || undefined);
+    await until(async () => (await call('GET', '/bots'))[0].status !== 'Working' || undefined);
+    const resumed = await call('POST', `/bots/${bot.id}/pause`, { on: false });
+    expect(resumed.paused).toBeUndefined();
+    expect(resumed.lastWakeAt).toBeGreaterThan(0);
+    expect((await call('GET', '/bots'))[0].memory).toEqual(expect.arrayContaining(['A person paused its schedule', 'A person resumed its schedule']));
+    await kernel.stop();
+  });
+
   it('runs on its own when the person says so up front', async () => {
     const { call, kernel } = await product(() => {});
     const { id: repoId } = await call('POST', '/repos', { path: gitRepo() });

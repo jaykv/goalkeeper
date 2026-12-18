@@ -94,7 +94,7 @@ export function createCheckup({ store, inbox, bots, sessions }: { store: Store; 
       };
     }
     const waitingOn = inbox.list().filter(d => d.botId === bot.id && d.status === 'open');
-    if (bot.intervalMinutes && waitingOn.length >= 5 && now - (bot.lastWakeAt ?? bot.createdAt) > Math.max(86_400_000, bot.intervalMinutes * 180_000)) {
+    if (bot.intervalMinutes && !bot.paused && waitingOn.length >= 5 && now - (bot.lastWakeAt ?? bot.createdAt) > Math.max(86_400_000, bot.intervalMinutes * 180_000)) {
       const reads = waitingOn.filter(d => d.kind === 'read').length;
       return {
         kind: 'stuck',
@@ -118,7 +118,7 @@ export function createCheckup({ store, inbox, bots, sessions }: { store: Store; 
       };
     }
     const to = slower(bot.intervalMinutes);
-    if (bot.intervalMinutes && reports.length >= 4 && idle.length * 4 >= reports.length * 3 && to > bot.intervalMinutes) {
+    if (bot.intervalMinutes && !bot.paused && reports.length >= 4 && idle.length * 4 >= reports.length * 3 && to > bot.intervalMinutes) {
       return {
         kind: 'slow',
         to,
