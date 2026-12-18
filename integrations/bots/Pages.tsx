@@ -244,8 +244,18 @@ export function BotPage() {
               <Problem error={wake.error} />
             </>
           ) : (
-            <div className="m-auto w-full max-w-xl space-y-3 p-4">
-              <p className="text-center text-sm">{bot.goal}</p>
+            <div className="m-auto w-full max-w-xl space-y-4 p-4">
+              <div className="flex flex-col items-center gap-2 text-center">
+                <Avatar id={bot.id} size={44} />
+                <p className="text-lg font-semibold">{bot.name}</p>
+                <p className="max-w-md text-sm text-muted-foreground">{bot.goal}</p>
+                <p className="text-xs text-muted-foreground">{bot.intervalMinutes ? `Wakes on its own ${every(bot.intervalMinutes)}` : 'Wakes only when you ask'} · hasn't started yet</p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {['What will you look at first?', 'Check the measure and tell me where it stands'].map(q => (
+                  <button key={q} type="button" disabled={wake.isPending} onClick={() => wake.mutate(q)} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">{q}</button>
+                ))}
+              </div>
               <Composer placeholder={`Tell ${bot.name} something, or just wake it`} busy={wake.isPending} error={wake.error} onSend={(text, _m, done) => wake.mutate(text, { onSuccess: done })} />
             </div>
           )}
@@ -260,13 +270,15 @@ export function BotPage() {
                 id: 'goal',
                 label: 'Goal',
                 node: (
-                  <Card className="space-y-1 text-sm">
-                    <p><b>Goal</b> {bot.goal}</p>
-                    <p><b>How you know</b> {bot.measure}</p>
-                    {bot.process && <p className="whitespace-pre-line"><b>How you do it</b>{bot.processMode === 'exact' ? ' (followed exactly)' : ''} {bot.process}</p>}
-                    <p className="text-xs text-muted-foreground">Ask first: {bot.askFirst || 'nothing listed'}</p>
-                    {bot.never && <p className="text-xs text-muted-foreground">Never: {bot.never}</p>}
-                    <div className="flex flex-wrap gap-1 pt-1">
+                  <Card className="space-y-3 text-sm">
+                    <dl className="space-y-2.5">
+                      <div><dt className="text-xs text-muted-foreground">Goal</dt><dd>{bot.goal}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">How you know</dt><dd>{bot.measure || 'Not said yet'}</dd></div>
+                      {bot.process && <div><dt className="text-xs text-muted-foreground">How you do it{bot.processMode === 'exact' ? ' (followed exactly)' : ''}</dt><dd className="whitespace-pre-line">{bot.process}</dd></div>}
+                      <div><dt className="text-xs text-muted-foreground">Asks first</dt><dd>{bot.askFirst || 'Nothing listed'}</dd></div>
+                      {bot.never && <div><dt className="text-xs text-muted-foreground">Never</dt><dd>{bot.never}</dd></div>}
+                    </dl>
+                    <div className="-mx-2 flex flex-wrap gap-1 border-t border-border pt-2">
                       <Button size="sm" variant="ghost" render={<Link to={`/bots/${bot.id}/edit`} />}>Change the brief</Button>
                       <Button size="sm" variant="ghost" disabled={bot.status === 'Working' || sayBack.isPending} onClick={() => sayBack.mutate(undefined)}>
                         Hear its job back
