@@ -4,7 +4,7 @@
  */
 import { RuleOutcome } from '../outcomes/ui.tsx';
 import type { Bot, Project } from '@goalkeeper/sdk';
-import { Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Page, Problem, Segmented } from '@goalkeeper/sdk/ui';
 import { useApi, useProject, useSend } from '@goalkeeper/sdk/web';
 import { Lightbulb, MessageSquareQuote, ShieldCheck } from 'lucide-react';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
@@ -38,11 +38,11 @@ function RepoGates({ repoId }: { repoId: string }) {
 }
 
 const SCHEDULES = [
-  { value: '0', label: 'Only when I ask' },
-  { value: '30', label: 'Every 30 minutes' },
-  { value: '60', label: 'Every hour' },
-  { value: '240', label: 'Every 4 hours' },
-  { value: '1440', label: 'Every day' },
+  { value: '0', label: 'When I ask' },
+  { value: '30', label: 'Every 30 min' },
+  { value: '60', label: 'Hourly' },
+  { value: '240', label: 'Every 4 h' },
+  { value: '1440', label: 'Daily' },
 ];
 
 function Step({ n, title, why, children }: { n: number; title: string; why: string; children: ReactNode }) {
@@ -281,29 +281,12 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
             {input('metricCommand', 'Measure command that prints a number (optional; only you can set it)', 'bun run vet gate >/dev/null && echo 1 || echo 0')}
             <RepoGates repoId={repoId} />
             <div className="grid gap-3 sm:grid-cols-2">
-              <Labeled label="Better is">
-                <select className={field} value={form.metricDirection} onChange={set('metricDirection')}>
-                  <option value="up">Higher</option>
-                  <option value="down">Lower</option>
-                </select>
-              </Labeled>
-              <Labeled label="Investigators who look first (each costs a session)">
-                <select className={field} value={form.investigators} onChange={set('investigators')}>
-                  <option value="0">None</option>
-                  <option value="2">Two</option>
-                  <option value="3">Three</option>
-                </select>
-              </Labeled>
+              <Segmented label="Better is" value={form.metricDirection} options={[{ value: 'up', label: 'Higher' }, { value: 'down', label: 'Lower' }]} onChange={v => setForm(f => ({ ...f, metricDirection: v }))} />
+              <Segmented label="Investigators who look first (each costs a session)" value={form.investigators} options={[{ value: '0', label: 'None' }, { value: '2', label: 'Two' }, { value: '3', label: 'Three' }]} onChange={v => setForm(f => ({ ...f, investigators: v }))} />
             </div>
           </Step>
           <Step n={6} title="When it runs" why="Last on purpose: a schedule repeats whatever it does, mistakes included, so it earns its schedule with you watching.">
-            <Labeled label="Wakes">
-              <select className={field} value={form.intervalMinutes} onChange={set('intervalMinutes')}>
-                {SCHEDULES.map(s => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
-                ))}
-              </select>
-            </Labeled>
+            <Segmented label="Wakes" value={form.intervalMinutes} options={SCHEDULES} onChange={v => setForm(f => ({ ...f, intervalMinutes: v }))} />
             <Check
               checked={sayBack}
               onChange={setSayBack}
