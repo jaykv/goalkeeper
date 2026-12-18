@@ -1,7 +1,7 @@
 /** Small pieces integrations share, on top of Mastra's components. */
 import { Button } from '@mastra/playground-ui/components/Button';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Eye, EyeOff, LayoutList } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode } from 'react';
 import { arrange, changeLayout, layoutsKept, useLayout } from './layout.ts';
 
 const WIDTH = { xl: 'max-w-xl', '2xl': 'max-w-2xl', '3xl': 'max-w-3xl', '4xl': 'max-w-4xl', '5xl': 'max-w-5xl', '6xl': 'max-w-6xl' } as const;
@@ -147,6 +147,40 @@ export function Toggle({ checked, onChange, children, disabled, title }: { check
       </button>
       {children}
     </label>
+  );
+}
+
+/** One of a few choices, all in view: for short fixed lists where a dropdown would hide the options. Arrow keys move. */
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: ReactNode; style?: CSSProperties }[]; onChange: (v: T) => void }) {
+  const move = (e: KeyEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = options.findIndex(o => o.value === value);
+    const next = options[(i + step + options.length) % options.length]!;
+    onChange(next.value);
+    (e.currentTarget.querySelectorAll('button')[options.indexOf(next)] as HTMLButtonElement | undefined)?.focus();
+  };
+  return (
+    <div className="space-y-1">
+      <span className="block text-xs text-muted-foreground">{label}</span>
+      <div role="radiogroup" aria-label={label} onKeyDown={move} className="flex w-full gap-0.5 rounded-lg bg-muted p-0.5">
+        {options.map(o => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={o.value === value}
+            tabIndex={o.value === value ? 0 : -1}
+            onClick={() => onChange(o.value)}
+            style={o.style}
+            className={`flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-sm transition-colors ${o.value === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

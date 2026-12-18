@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Page, Problem, AskFirst } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Page, Problem, AskFirst, Segmented } from '@goalkeeper/sdk/ui';
 import { api, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { DEFAULT_LAYOUT, keepLayoutsWith, setLayout, type Layout } from '@goalkeeper/sdk/layout';
 import { Palette } from 'lucide-react';
@@ -60,13 +60,7 @@ function Editor({ start }: { start: Theme & { builtin: boolean } }) {
   const layout = theme.layout as Layout;
   const place = (patch: Partial<Layout>) => set({ layout: { ...layout, ...patch } });
   const choice = <K extends 'rail' | 'panel' | 'helper'>(key: K, label: string, options: Layout[K][]) => (
-    <Labeled label={label}>
-      <select className={field} value={layout[key]} onChange={e => place({ [key]: e.target.value })}>
-        {options.map(o => (
-          <option key={o}>{o}</option>
-        ))}
-      </select>
-    </Labeled>
+    <Segmented label={label} value={layout[key] as string} options={options.map(o => ({ value: o as string, label: o[0]!.toUpperCase() + o.slice(1) }))} onChange={v => place({ [key]: v })} />
   );
   const slide = (key: 'corners' | 'density' | 'width', label: string, min: number, max: number, step: number) => (
     <Labeled label={`${label}: ${theme[key]}`}>
@@ -99,17 +93,17 @@ function Editor({ start }: { start: Theme & { builtin: boolean } }) {
           ))}
         </details>
       ))}
-      <Labeled label="Type">
-        <select className={field} value={theme.font} onChange={e => set({ font: e.target.value as Theme['font'] })}>
-          {Object.keys(FONTS).map(f => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
-      </Labeled>
+      <Segmented
+        label="Type"
+        value={theme.font}
+        // Each name in its own type, so the choice shows what it looks like.
+        options={(Object.keys(FONTS) as Theme['font'][]).map(f => ({ value: f, label: f === 'default' ? 'Standard' : f[0]!.toUpperCase() + f.slice(1), style: FONTS[f] ? { fontFamily: FONTS[f] } : undefined }))}
+        onChange={font => set({ font })}
+      />
       {slide('corners', 'Corners', 0, 2, 0.25)}
       {slide('density', 'Spacing', 0.75, 1.3, 0.05)}
       {slide('width', 'Page width', 30, 120, 2)}
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-[4fr_3fr_3fr]">
         {choice('rail', 'Icon rail', ['left', 'right', 'top', 'bottom'])}
         {choice('panel', 'List column', ['left', 'right', 'hidden'])}
         {choice('helper', 'Helper', ['right', 'left', 'hidden'])}
