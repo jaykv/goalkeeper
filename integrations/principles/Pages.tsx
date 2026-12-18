@@ -87,6 +87,7 @@ export function Principles() {
           </Card>
         ))}
         <Card className="space-y-2">
+          <p className="text-sm font-medium">Add one</p>
           <Labeled label="Kind">
             <select className={field} value={kind} onChange={e => setKind(e.target.value as Principle['kind'])}>
               {Object.entries(LABELS).map(([value, label]) => (

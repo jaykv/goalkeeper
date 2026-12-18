@@ -52,6 +52,7 @@ function ProjectForm({ project, repos, done }: { project?: Project; repos: Repo[
     });
   return (
     <Card className="space-y-2">
+      {!project && <p className="text-sm font-medium">New project</p>}
       <Labeled label="Name">
         <input className={field} placeholder="Checkout" value={name} onChange={e => setName(e.target.value)} data-testid={project ? undefined : 'project-name'} />
       </Labeled>
