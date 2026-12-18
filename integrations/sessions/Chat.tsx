@@ -34,6 +34,22 @@ function PlanNote({ plan }: { plan: { report?: string; decisions?: unknown[] } }
   );
 }
 
+/** A long message (a pasted log, a diff it was handed) shows its start; the rest is one press away. */
+function Folded({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const lines = text.split('\n');
+  if (all || lines.length <= 12) return <>{text}</>;
+  return (
+    <>
+      {lines.slice(0, 6).join('\n')}
+      {'\n'}
+      <button className="mt-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => setAll(true)}>
+        Show all {lines.length} lines
+      </button>
+    </>
+  );
+}
+
 /** Copies a reply as written (its Markdown), shown under the pointer so the chat stays quiet. */
 function CopyText({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -107,7 +123,7 @@ function Event({ event, onRestore, onEdit }: { event: SessionEvent; onRestore?: 
           </AskFirst>
         )}
         <div className="whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5 text-sm" data-testid="user-message">
-          {event.text}
+          <Folded text={event.text} />
         </div>
       </div>
     );
