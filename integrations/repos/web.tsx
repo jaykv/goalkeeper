@@ -24,7 +24,7 @@ function Repositories() {
         <div key={repo.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0">
             <p className="text-sm font-medium">{repo.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{repo.url ?? repo.path}</p>
+            <p className="truncate font-mono text-xs text-muted-foreground">{repo.url ?? repo.path}</p>
             {users(repo.id).length > 0 && <p className="truncate text-xs text-muted-foreground">Used by {users(repo.id).join(', ')}</p>}
           </div>
           <AskFirst
@@ -44,7 +44,7 @@ function Repositories() {
       ))}
       </Card>
       )}
-      <h3 className="px-1 pt-2 text-sm font-medium">Add a repository</h3>
+      <h3 className="pt-2 text-sm font-medium">Add a repository</h3>
       <Card className="space-y-2">
         <Labeled label="A git address to clone, or the path of a repository on this machine">
           <input className={field} value={path} onChange={e => setPath(e.target.value)} placeholder="https://github.com/you/app.git, git@gitlab.com:you/app.git or /Users/you/code/app" />
