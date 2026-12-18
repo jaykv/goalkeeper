@@ -1,4 +1,4 @@
-import { AskFirst, Empty, Markdown } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Empty, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Check, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
@@ -53,10 +53,45 @@ function CopyText({ text }: { text: string }) {
   );
 }
 
-function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => void }) {
+function Event({ event, onRestore, onEdit }: { event: SessionEvent; onRestore?: () => void; onEdit?: (text: string) => void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  if (event.type === 'user' && editing !== null && onEdit) {
+    const save = () => editing.trim() && editing.trim() !== event.text && (onEdit(editing.trim()), setEditing(null));
+    return (
+      <div className="ml-auto w-full max-w-[85%] space-y-2 rounded-2xl border border-border bg-card p-3">
+        <textarea
+          autoFocus
+          aria-label="Edit your message"
+          className="w-full resize-none bg-transparent text-sm outline-none"
+          rows={Math.min(8, editing.split('\n').length + 1)}
+          value={editing}
+          onChange={e => setEditing(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), save());
+            else if (e.key === 'Escape') (e.preventDefault(), setEditing(null));
+          }}
+        />
+        <div className="flex items-center justify-end gap-2">
+          <span className="mr-auto text-xs text-muted-foreground">Files go back to before this message, then it is sent again.</span>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+          <Button size="sm" variant="primary" disabled={!editing.trim() || editing.trim() === event.text} onClick={save}>Send</Button>
+        </div>
+      </div>
+    );
+  }
   if (event.type === 'user') {
     return (
       <div className="group ml-auto flex max-w-[85%] items-center gap-2">
+        {onEdit && (
+          <button
+            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+            aria-label="Edit and send again"
+            title="Edit and send again"
+            onClick={() => setEditing(event.text)}
+          >
+            <Pencil size={13} />
+          </button>
+        )}
         {onRestore && (
           <AskFirst
             size="sm"
@@ -166,6 +201,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
       </div>
     );
   const working = session.data.status === 'working';
+  const lastAsked = session.data.events.findLastIndex(e => e.type === 'user');
   const asked = session.data.events.findLast(e => e.type === 'user')?.at ?? session.data.createdAt;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -192,6 +228,12 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
                 onRestore={
                   group.events[0]!.type === 'user' && group.events[0]!.checkpoint && !working
                     ? () => restore.mutate(group.start)
+                    : undefined
+                }
+                // Only your last message: put the files back to before it, then send the new words.
+                onEdit={
+                  group.start === lastAsked && group.events[0]!.type === 'user' && group.events[0]!.checkpoint && !working
+                    ? text => restore.mutate(group.start, { onSuccess: () => send.mutate(text) })
                     : undefined
                 }
               />
