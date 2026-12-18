@@ -146,8 +146,8 @@ function Discloses({ shown, runners, read, onRead }: { shown: Reviewed; runners:
           </li>
         ))}
       </ul>
-      {missing.length > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">Not set up here: {missing.join(', ')}. It uses the agent you pick below instead.</p>}
-      {noChain.length > 0 && !chains.isLoading && <p className="text-xs text-amber-700 dark:text-amber-400">No fallback chain here named {noChain.join(', ')}: its turns use whichever chain matches.</p>}
+      {missing.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-400">Not set up here: {missing.join(', ')}. It uses the agent you pick below instead.</p>}
+      {noChain.length > 0 && !chains.isLoading && <p className="text-xs text-amber-800 dark:text-amber-400">No fallback chain here named {noChain.join(', ')}: its turns use whichever chain matches.</p>}
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={read} onChange={e => onRead(e.target.checked)} data-testid="share-read" />
         I have read what it will do
@@ -299,7 +299,7 @@ export function SharePage() {
         {shown && (
           <>
             <Preview shown={shown} starter={fromGallery} />
-            {shown.risky && <p className="text-xs text-amber-700 dark:text-amber-400">Read it first: it {shown.risky}. It arrives switched off.</p>}
+            {shown.risky && <p className="text-xs text-amber-800 dark:text-amber-400">Read it first: it {shown.risky}. It arrives switched off.</p>}
             <Discloses shown={shown} runners={runners.data ?? []} read={read} onRead={setRead} />
             {shown.asks.length > 0 && (
               <Card className="space-y-2 text-sm">

@@ -77,7 +77,7 @@ function List({ name, list, set, suggestions, gates }: { name: string; list: Sta
             </Button>
           </div>
           {gates && commandCould(s.text) && (
-            <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400" role="note">
+            <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-400" role="note">
               <Lightbulb size={13} className="mt-px shrink-0" /> A command could hold this. Make it one of the{' '}
               <Link className="underline" to="/settings/gates">
                 gates

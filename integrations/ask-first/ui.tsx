@@ -45,7 +45,7 @@ function Card({ ask, more, keys }: { ask: Ask; more: number; keys: boolean }) {
   return (
     <div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/5 p-3 text-sm" role="alert" data-testid="ask-first">
       <p className="flex items-center gap-2 font-medium">
-        <Hand size={14} className="text-amber-700 dark:text-amber-400" aria-hidden /> {kind}?
+        <Hand size={14} className="text-amber-800 dark:text-amber-400" aria-hidden /> {kind}?
         {more > 0 && <span className="text-xs font-normal text-muted-foreground">{more} more after this</span>}
       </p>
       {ask.why && <p className="text-xs text-muted-foreground">{ask.why}</p>}

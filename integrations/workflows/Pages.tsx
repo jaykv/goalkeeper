@@ -83,7 +83,7 @@ function StatusIcon({ status }: { status?: StepStatus }) {
   if (status === 'running') return <span className={`${common} bg-sky-500/15 text-sky-600 dark:text-sky-400`}><Loader2 size={14} className="animate-spin" aria-label="Running" /></span>;
   if (status === 'done') return <span className={`${common} bg-emerald-500/15 text-emerald-700 dark:text-emerald-400`}><Check size={14} aria-label="Done" /></span>;
   if (status === 'failed') return <span className={`${common} bg-red-500/15 text-red-700 dark:text-red-400`}><X size={14} aria-label="Failed" /></span>;
-  if (status === 'waiting') return <span className={`${common} bg-amber-500/20 text-amber-700 dark:text-amber-400`}><Hand size={13} aria-label="Waiting for you" /></span>;
+  if (status === 'waiting') return <span className={`${common} bg-amber-500/20 text-amber-800 dark:text-amber-400`}><Hand size={13} aria-label="Waiting for you" /></span>;
   if (status === 'skipped') return <span className={`${common} text-muted-foreground`}><Square size={11} aria-label="Skipped" /></span>;
   return <span className={`${common} text-muted-foreground/60`}><CircleDashed size={14} aria-label="Not yet" /></span>;
 }
@@ -144,7 +144,7 @@ export function Workflows() {
                   </Link>
                   <RunStrip runs={w.recent} />
                   {w.recent[0]?.decisionId && (
-                    <Link to={`/needs-you?open=${w.recent[0].decisionId}`} className="text-xs font-medium text-amber-700 underline underline-offset-2 dark:text-amber-400">
+                    <Link to={`/needs-you?open=${w.recent[0].decisionId}`} className="text-xs font-medium text-amber-800 underline underline-offset-2 dark:text-amber-400">
                       Decide
                     </Link>
                   )}

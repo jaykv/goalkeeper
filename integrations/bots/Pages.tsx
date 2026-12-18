@@ -43,7 +43,7 @@ export function AllBots() {
                 <Avatar id={bot.id} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{bot.name}</p>
-                  <p className={`text-xs ${bot.status === 'Needs you' ? 'text-amber-700 dark:text-amber-400' : bot.status === 'Working' ? 'text-sky-700 dark:text-sky-400' : 'text-muted-foreground'}`}>
+                  <p className={`text-xs ${bot.status === 'Needs you' ? 'text-amber-800 dark:text-amber-400' : bot.status === 'Working' ? 'text-sky-700 dark:text-sky-400' : 'text-muted-foreground'}`}>
                     {bot.status}
                     {bot.needsYou > 0 && ` · ${bot.needsYou} for you`}
                   </p>

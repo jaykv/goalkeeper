@@ -117,7 +117,7 @@ export function Now({ sessions, runs, bots }: { sessions: Session[]; runs: Run[]
                   <span className="block truncate text-xs text-muted-foreground">{r.owner}{r.model && ` · ${r.model}`}</span>
                 </span>
                 <span className="col-start-2 min-w-0 sm:col-start-auto">
-                  <span className={`block truncate text-xs ${r.waiting ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}>{r.doing}</span>
+                  <span className={`block truncate text-xs ${r.waiting ? 'text-amber-800 dark:text-amber-400' : 'text-muted-foreground'}`}>{r.doing}</span>
                   {r.steps && (
                     <span className="mt-1 flex gap-[2px]" aria-label={`${r.steps.filter(s => s.status === 'done').length} of ${r.steps.length} steps done`} role="img">
                       {r.steps.map(s => (

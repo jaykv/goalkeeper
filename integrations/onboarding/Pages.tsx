@@ -562,7 +562,7 @@ export function GetStarted() {
   const next = () => setChosen(ORDER.slice(index + 1).find(id => !steps.find(s => s.id === id)?.done) ?? (onboarding.data?.complete ? undefined : open));
   const close = (to: string) => update.mutate({ dismissed: true }, { onSuccess: () => navigate(to) });
   return (
-    <Page
+    <Page width="4xl"
       title="Get started"
       actions={
         <Button size="sm" variant="ghost" onClick={() => close('/needs-you')}>

@@ -62,7 +62,7 @@ function Step({ n, title, why, children }: { n: number; title: string; why: stri
 
 const Hint = ({ children }: { children?: string }) =>
   children ? (
-    <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400" role="note">
+    <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-400" role="note">
       <Lightbulb size={13} className="mt-px shrink-0" /> {children}
     </p>
   ) : null;
@@ -159,7 +159,7 @@ export function NewBot({ editing }: { editing?: BotView } = {}) {
           {editing && <RuleOutcome kind="brief" id={editing.id} open />}
           <Step n={1} title="What it is for" why="A goal, not a task. The process is only a way there, so it may find a shorter one.">
             {input('name', 'Name', 'Release Bot')}
-            {taken && <p className="-mt-1 text-xs text-amber-700 dark:text-amber-400">You already have a Bot called {taken.name}. Give this one its own name so you can tell them apart.</p>}
+            {taken && <p className="-mt-1 text-xs text-amber-800 dark:text-amber-400">You already have a Bot called {taken.name}. Give this one its own name so you can tell them apart.</p>}
             <Labeled label="Goal">
               <textarea className={field} rows={2} value={form.goal} onChange={set('goal')} placeholder="Releases never break checkout" />
             </Labeled>

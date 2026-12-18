@@ -196,7 +196,7 @@ export default function Runs() {
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-1 break-all">{r.title}</div>
                       <div className="line-clamp-1 break-all text-xs text-muted-foreground">
-                        {r.live && waitingOn.has(r.sessionId) ? <span className="font-medium text-amber-700 dark:text-amber-400">Waiting for you · </span> : null}
+                        {r.live && waitingOn.has(r.sessionId) ? <span className="font-medium text-amber-800 dark:text-amber-400">Waiting for you · </span> : null}
                         {r.live ? r.activity : r.prompt.split('\n')[0]}
                       </div>
                     </div>

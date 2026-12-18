@@ -109,7 +109,7 @@ function NoteCard({ note, where, named }: { note: Listed; where: string; named?:
       </div>
       <p className="line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">{note.body}</p>
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <span className={`${pill} ${named === 'no room' ? 'border-amber-500/60 text-amber-700 dark:text-amber-400' : ''}`}>{status}</span>
+        <span className={`${pill} ${named === 'no room' ? 'border-amber-500/60 text-amber-800 dark:text-amber-400' : ''}`}>{status}</span>
         <span className={pill}>{where}</span>
         {note.origin === 'dream' && <span className={pill}>Learned by a dream</span>}
         <span>·</span>
