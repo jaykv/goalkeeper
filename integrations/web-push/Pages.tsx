@@ -105,18 +105,20 @@ export function Notifications() {
       <Problem error={error ?? test.error} />
       <Elsewhere />
       {(info.data?.subscribers.length ?? 0) > 0 && (
-        <div className="space-y-1">
-          <p className="px-1 text-xs text-muted-foreground">Notified</p>
-          {info.data!.subscribers.map(s => (
-            <Card key={s.id} className="flex items-center justify-between gap-3 py-2">
-              <p className="text-sm">
-                {s.label} <span className="text-xs text-muted-foreground">· since {ago(s.createdAt)}</span>
-              </p>
-              <Button size="sm" variant="ghost" onClick={() => remove.mutate(s.id)}>
-                Remove
-              </Button>
-            </Card>
-          ))}
+        <div className="space-y-1.5 pt-2">
+          <h3 className="px-1 text-sm font-medium">Notified</h3>
+          <Card className="divide-y divide-border !p-0">
+            {info.data!.subscribers.map(s => (
+              <div key={s.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <p className="text-sm">
+                  {s.label} <span className="text-xs text-muted-foreground">· since {ago(s.createdAt)}</span>
+                </p>
+                <Button size="sm" variant="ghost" onClick={() => remove.mutate(s.id)}>
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </Card>
         </div>
       )}
     </div>
@@ -138,19 +140,21 @@ function Elsewhere() {
   const others = all.filter(o => o.id !== 'web-push' && o.id !== 'mcp-server' && o.category === 'Connections' && o.requires.includes('needs-you'));
   if (!others.length) return null;
   return (
-    <div className="space-y-1">
-      <p className="px-1 text-xs text-muted-foreground">Somewhere else</p>
-      {others.map(o => (
-        <Card key={o.id} className="flex items-center justify-between gap-3 py-2">
-          <p className="text-sm">
-            {o.name}
-            <span className="ml-2 text-xs text-muted-foreground">{!o.enabled ? 'off' : o.missing.length ? 'on, needs setting up' : 'on'}</span>
-          </p>
-          <Link className="text-xs underline underline-offset-2" to={`/settings/integrations?q=${encodeURIComponent(o.name)}`}>
-            {!o.enabled ? 'Turn on' : o.missing.length ? 'Set up' : 'Change'}
-          </Link>
-        </Card>
-      ))}
+    <div className="space-y-1.5 pt-2">
+      <h3 className="px-1 text-sm font-medium">Somewhere else</h3>
+      <Card className="divide-y divide-border !p-0">
+        {others.map(o => (
+          <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <div>
+              <p className="text-sm">{o.name}</p>
+              <p className="text-xs text-muted-foreground">{!o.enabled ? 'Off' : o.missing.length ? 'On, but needs setting up' : 'On'}</p>
+            </div>
+            <Button size="sm" variant="ghost" render={<Link to={`/settings/integrations?q=${encodeURIComponent(o.name)}`} />}>
+              {!o.enabled ? 'Turn on' : o.missing.length ? 'Set up' : 'Change'}
+            </Button>
+          </div>
+        ))}
+      </Card>
     </div>
   );
 }
