@@ -1,4 +1,4 @@
-import { Button, Card, Empty, field, Page, Problem, ago } from '@goalkeeper/sdk/ui';
+import { Button, Card, Empty, field, Page, Problem, ago, Toggle } from '@goalkeeper/sdk/ui';
 import { useApi, useSend } from '@goalkeeper/sdk/web';
 import { Moon, Pin } from 'lucide-react';
 import { useState } from 'react';
@@ -153,10 +153,9 @@ export function DreamsPage() {
         {all.data && (
           <Card className="space-y-2 text-sm">
             <p className="text-muted-foreground">A dream is an agent session, so it costs what one costs.</p>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={all.data.settings.onCompaction} onChange={e => settings.mutate({ onCompaction: e.target.checked })} />
+            <Toggle checked={all.data.settings.onCompaction} onChange={onCompaction => settings.mutate({ onCompaction })}>
               Dream when a session’s context is compacted
-            </label>
+            </Toggle>
             <label className="flex items-center gap-2">
               Dream after
               <input className={`${field} !w-20`} type="number" min={0} max={100} value={all.data.settings.everySessions} onChange={e => settings.mutate({ everySessions: Number(e.target.value) })} />

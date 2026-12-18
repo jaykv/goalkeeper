@@ -1,5 +1,5 @@
 import { every as everyText, type Project } from '@goalkeeper/sdk';
-import { AskFirst, ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, ago, Button, Card, Empty, field, Labeled, Page, Problem, Toggle } from '@goalkeeper/sdk/ui';
 import { api, useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import {
   ArrowDown, Bot, Check, CircleDashed, ClipboardPaste, Clock, FileText, GitFork, Globe, Hand, Loader2, Play, Plug, Plus, Repeat, ShieldCheck, Sparkles, Split, Square, Terminal, Trash2, Variable, Workflow as WorkflowIcon, X, Zap,
@@ -148,9 +148,9 @@ export function Workflows() {
                       Decide
                     </Link>
                   )}
-                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <input type="checkbox" checked={w.enabled} onChange={e => toggle.mutate({ id: w.id, enabled: e.target.checked })} /> On
-                  </label>
+                  <Toggle checked={w.enabled} onChange={enabled => toggle.mutate({ id: w.id, enabled })} title={w.enabled ? 'On: its triggers start it' : 'Off: only Run starts it'}>
+                    <span className="sr-only">{w.name} on</span>
+                  </Toggle>
                   {needsInput(w.steps) ? (
                     // Its first step works from what you write, so Run asks for that first.
                     <Button size="sm" render={<Link to={`/workflows/${w.id}?run=1`} />} data-testid={`run-${w.id}`}>

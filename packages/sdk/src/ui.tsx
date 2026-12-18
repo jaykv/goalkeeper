@@ -130,6 +130,25 @@ export const Card = ({ children, className = '' }: { children: ReactNode; classN
   <div className={`rounded-xl border border-border bg-card p-4 ${className}`}>{children}</div>
 );
 
+/** An on/off that takes effect at once, unlike a checkbox in a form that waits for Save. */
+export function Toggle({ checked, onChange, children, disabled, title }: { checked: boolean; onChange: (on: boolean) => void; children?: ReactNode; disabled?: boolean; title?: string }) {
+  return (
+    <label className={`inline-flex items-center gap-2 text-sm ${disabled ? 'opacity-50' : 'cursor-pointer'}`} title={title}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors ${checked ? 'bg-foreground' : 'bg-muted-foreground/30'}`}
+      >
+        <span className={`inline-block size-3.5 rounded-full bg-background shadow-sm transition-transform ${checked ? 'translate-x-[16px]' : 'translate-x-[2px]'}`} />
+      </button>
+      {children}
+    </label>
+  );
+}
+
 /** What a place looks like with nothing in it yet: what will appear, and how to get there. */
 export const Empty = ({ children, icon, action }: { children: ReactNode; icon?: ReactNode; action?: ReactNode }) =>
   children === 'Loading…' ? (

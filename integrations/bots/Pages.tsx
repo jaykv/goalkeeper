@@ -260,7 +260,7 @@ export function BotPage() {
             </div>
           )}
         </div>
-        <aside className={`min-h-0 flex-1 overflow-auto p-3 lg:block lg:w-96 lg:flex-none lg:border-l lg:border-border ${pane === 'about' ? 'block' : 'hidden'}`}>
+        <aside className={`min-h-0 flex-1 overflow-auto p-3 pb-16 lg:block lg:w-96 lg:flex-none lg:border-l lg:border-border ${pane === 'about' ? 'block' : 'hidden'}`}>
           <Sections
             page="bot"
             className="space-y-3"
