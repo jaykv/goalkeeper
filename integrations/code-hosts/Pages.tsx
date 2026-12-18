@@ -88,8 +88,10 @@ export function CodeHostsSettings() {
           <h2 className="text-sm font-medium">Repositories</h2>
           <Problem error={choose.error} />
           {repos.data && !repos.data.length && <Empty>No repositories yet.</Empty>}
-          {repos.data?.map(repo => (
-            <Card key={repo.repoId} className="flex items-center justify-between gap-3">
+          {!!repos.data?.length && (
+          <Card className="divide-y divide-border !p-0">
+          {repos.data.map(repo => (
+            <div key={repo.repoId} className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{repo.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
@@ -110,8 +112,10 @@ export function CodeHostsSettings() {
                 ))}
                 <option value="none">None, keep it local</option>
               </select>
-            </Card>
+            </div>
           ))}
+          </Card>
+          )}
         </section>
       )}
     </div>

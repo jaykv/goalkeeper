@@ -62,8 +62,10 @@ export function GatesSettings() {
         </Labeled>
       )}
       {found.data && gates.length === 0 && <Empty>No gates yet. Until there are, a Bot’s change reaches you with nothing but its own word that it works.</Empty>}
+      {gates.length > 0 && (
+      <Card className="divide-y divide-border !p-0">
       {gates.map(g => (
-        <Card key={g.id} className="space-y-1">
+        <div key={g.id} className="space-y-1 px-4 py-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-medium">{g.name}</p>
@@ -81,8 +83,10 @@ export function GatesSettings() {
             </div>
           </div>
           {tried[g.id] && <Result result={tried[g.id]!} />}
-        </Card>
+        </div>
       ))}
+      </Card>
+      )}
       <Problem error={tryIt.error ?? remove.error} />
       {(suggestions.data?.length ?? 0) > 0 && (
         <Card className="space-y-2">
