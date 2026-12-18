@@ -170,7 +170,7 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
           </p>
         </div>
       )}
-      <div className="rounded-2xl border border-border bg-card p-3 transition-colors focus-within:border-foreground/30">
+      <div className="rounded-2xl border border-border bg-card p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(0_0_0/0.12)] transition-[border-color,box-shadow] focus-within:border-foreground/30 focus-within:shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_32px_-12px_rgb(0_0_0/0.18)]">
         <textarea
           ref={box}
           className="w-full resize-none bg-transparent text-sm outline-none"

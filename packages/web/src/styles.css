@@ -100,3 +100,10 @@ select:not([multiple]):not([size]) {
   animation: gk-pop 120ms ease-out;
   transform-origin: top;
 }
+
+/* The front door: a soft light behind the composer, so the start of the work has a centre. */
+.gk-home {
+  background:
+    radial-gradient(38rem 22rem at 50% 46%, color-mix(in oklab, #7c8cf0 16%, transparent), transparent 70%),
+    radial-gradient(26rem 16rem at 62% 58%, color-mix(in oklab, #2fbf9a 10%, transparent), transparent 70%);
+}

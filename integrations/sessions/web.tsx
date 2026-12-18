@@ -38,10 +38,10 @@ function Home() {
     { prompt, mode, repoId: repo, projectId: project?.id, runner: runner || undefined, model: runner ? chosen : undefined },
   ]);
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-4">
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-4 gk-home">
       <div className="w-full max-w-2xl space-y-4">
         <Waiting />
-        <h1 className="text-center text-2xl">What should we work on?</h1>
+        <h1 className="text-center text-[26px] font-semibold tracking-tight">What should we work on?</h1>
         <Composer
           placeholder="Ask goalkeeper to build features, fix bugs, or work on your code"
           pickMode
