@@ -1,8 +1,8 @@
 import { AskFirst, Empty, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { ChevronRight, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Check, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Composer } from './Composer.tsx';
 
@@ -34,6 +34,25 @@ function PlanNote({ plan }: { plan: { report?: string; decisions?: unknown[] } }
   );
 }
 
+/** Copies a reply as written (its Markdown), shown under the pointer so the chat stays quiet. */
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+      aria-label="Copy reply"
+      onClick={() =>
+        void navigator.clipboard?.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        })
+      }
+    >
+      {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'Copy'}
+    </button>
+  );
+}
+
 function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => void }) {
   if (event.type === 'user') {
     return (
@@ -61,9 +80,10 @@ function Event({ event, onRestore }: { event: SessionEvent; onRestore?: () => vo
   if (event.type === 'text') {
     const { said, plan } = splitPlan(event.text);
     return (
-      <div className="space-y-1 text-sm">
+      <div className="group space-y-1 text-sm">
         {said && <Markdown>{said}</Markdown>}
         {plan && <PlanNote plan={plan} />}
+        {said && <CopyText text={said} />}
       </div>
     );
   }
