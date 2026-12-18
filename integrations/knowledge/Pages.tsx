@@ -1,4 +1,4 @@
-import { AskFirst, ago, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, ago, Button, Card, Empty, field, Labeled, Page, Problem, Segmented } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend } from '@goalkeeper/sdk/web';
 import { BookMarked, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -148,21 +148,23 @@ function AddNote({ repo, projectId }: { repo?: Repo; projectId?: string }) {
   return (
     <Card className="space-y-2">
       <p className="text-sm font-medium">Add</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Labeled label="Kind">
-          <select className={field} value={kind} onChange={e => setKind(e.target.value as Note['kind'])}>
-            <option value="note">Note: something agents should know</option>
-            <option value="playbook">Playbook: steps you start with /name</option>
-          </select>
-        </Labeled>
-        <Labeled label="For">
-          <select className={field} value={scope} onChange={e => setScope(e.target.value as typeof scope)}>
-            <option value="all">Every agent</option>
-            {projectId && <option value="project">This project</option>}
-            {repo && <option value="repo">Work in {repo.name}</option>}
-          </select>
-        </Labeled>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Segmented label="Kind" value={kind} options={[{ value: 'note', label: 'Note' }, { value: 'playbook', label: 'Playbook' }]} onChange={setKind} />
+        <Segmented
+          label="For"
+          value={scope}
+          options={[
+            { value: 'all' as const, label: 'Every agent' },
+            ...(projectId ? [{ value: 'project' as const, label: 'This project' }] : []),
+            ...(repo ? [{ value: 'repo' as const, label: `In ${repo.name}` }] : []),
+          ]}
+          onChange={setScope}
+        />
       </div>
+      <p className="text-xs text-muted-foreground">
+        {kind === 'playbook' ? 'Steps you start with /name in a message.' : 'Something agents should know.'}{' '}
+        {scope === 'all' ? 'Every agent, everywhere.' : scope === 'project' ? 'Agents working in this project.' : `Agents working in ${repo?.name}.`}
+      </p>
       <Labeled label={kind === 'playbook' ? 'Name (letters, numbers, dashes)' : 'Title'}>
         <input className={field} value={title} onChange={e => setTitle(e.target.value)} data-testid="knowledge-title" />
       </Labeled>
