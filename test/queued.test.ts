@@ -60,6 +60,25 @@ describe('Naming a session', () => {
     expect(named.title).toBe('Health check');
     expect(named.updatedAt).toBe(done.updatedAt);
     await expect(p.call('POST', `/sessions/${s.id}/title`, { title: '' })).rejects.toThrow();
+    // Archived: out of the list, nothing deleted, and back with one call.
+    await p.call('POST', `/sessions/${s.id}/archive`, {});
+    expect(await p.call<string[]>('GET', '/sessions-archived')).toEqual([s.id]);
+    expect((await p.call<Session>('GET', `/sessions/${s.id}`)).title).toBe('Health check');
+    await p.call('POST', `/sessions/${s.id}/archive`, { on: false });
+    expect(await p.call<string[]>('GET', '/sessions-archived')).toEqual([]);
+    await p.kernel.stop();
+  });
+
+  it('will not archive a session that is still working', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(r => (release = r));
+    const p = await product(async ({ emit }) => (await gate, emit({ type: 'text', text: 'done' })));
+    const { id: repoId } = await p.call('POST', '/repos', { path: gitRepo() });
+    const s = await p.call<Session>('POST', '/sessions', { prompt: 'Long one', repoId, runner: 'scripted' });
+    await until(async () => (await p.call<Session>('GET', `/sessions/${s.id}`)).status === 'working' || undefined);
+    await expect(p.call('POST', `/sessions/${s.id}/archive`, {})).rejects.toThrow('still working');
+    release();
+    await until(async () => (await p.call<Session>('GET', `/sessions/${s.id}`)).status === 'complete' || undefined);
     await p.kernel.stop();
   });
 });

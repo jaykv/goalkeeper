@@ -11,6 +11,15 @@ const setup: ServerSetup = ctx => {
   ctx.holdReload(() => (sessions.list().some(s => s.status === 'working') ? 'Wait for the running sessions to finish' : undefined));
 
   ctx.route('GET', '/sessions', () => sessions.list().filter(s => !s.hidden));
+  // Put away from the list by a person: nothing is deleted, and it comes back with one press.
+  const archived = ctx.use(StoreService).collection<{ id: string; at: number }>('sessions-archived');
+  ctx.route('GET', '/sessions-archived', () => archived.all().map(a => a.id));
+  ctx.route('POST', '/sessions/:id/archive', ({ params, body }) => {
+    const session = sessions.get(params.id!);
+    if (body?.on === false) return void archived.delete(session.id);
+    if (session.status === 'working') throw new HttpError(409, 'It is still working; stop it first');
+    archived.put({ id: session.id, at: Date.now() });
+  });
   ctx.route('GET', '/sessions/:id', ({ params }) => ({
     ...sessions.get(params.id!),
     events: sessions.events(params.id!),

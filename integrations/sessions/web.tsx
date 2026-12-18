@@ -1,7 +1,7 @@
 import { waitingNow, type Decision, type Project, type Session } from '@goalkeeper/sdk';
 import { field, Menu, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { Plus, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Plus, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
@@ -236,9 +236,11 @@ const STATUS = {
   failed: { Icon: TriangleAlert, tone: 'text-red-600 dark:text-red-400', label: 'Failed' },
 } as const;
 
-function SessionRow({ session }: { session: Session }) {
+function SessionRow({ session, archived }: { session: Session; archived?: boolean }) {
   const { Icon, tone, label } = STATUS[session.status] ?? STATUS.complete;
+  const archive = useSend<boolean>(on => [`/sessions/${session.id}/archive`, 'POST', { on }]);
   return (
+    <div className="group relative">
     <NavLink
       to={`/sessions/${session.id}`}
       className={({ isActive }) => `flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors ${isActive ? 'bg-muted' : 'hover:bg-card'}`}
@@ -251,16 +253,32 @@ function SessionRow({ session }: { session: Session }) {
           {session.status !== 'working' && <span className="shrink-0 tabular-nums">· {short(session.updatedAt)}</span>}
         </span>
       </span>
-      {session.hasChanges && <GitPullRequest size={12} className="mt-1 shrink-0 text-muted-foreground" aria-label="Has changes" role="img" />}
+      {session.hasChanges && <GitPullRequest size={12} className="mt-1 shrink-0 text-muted-foreground group-focus-within:invisible group-hover:invisible" aria-label="Has changes" role="img" />}
     </NavLink>
+    {session.status !== 'working' && (
+      <button
+        className="absolute right-1 top-1 hidden size-6 place-items-center rounded-md bg-card text-muted-foreground hover:text-foreground focus-visible:grid group-hover:grid"
+        aria-label={archived ? `Bring back ${session.title}` : `Archive ${session.title}`}
+        title={archived ? 'Bring back to the list' : 'Archive: out of the list, nothing deleted'}
+        disabled={archive.isPending}
+        onClick={() => archive.mutate(!archived)}
+      >
+        {archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+      </button>
+    )}
+    </div>
   );
 }
 
 function SessionList() {
   const sessions = useApi<Session[]>('/sessions');
+  const put = new Set(useApi<string[]>('/sessions-archived').data ?? []);
   const inProject = useInProject();
   const [filter, setFilter] = useState('');
-  const shown = inProject(sessions.data ?? []).filter(s => s.title.toLowerCase().includes(filter.toLowerCase()));
+  const [showArchived, setShowArchived] = useState(false);
+  const matching = inProject(sessions.data ?? []).filter(s => s.title.toLowerCase().includes(filter.toLowerCase()));
+  const shown = matching.filter(s => !put.has(s.id));
+  const archived = matching.filter(s => put.has(s.id));
   const groups = [
     ['Working', shown.filter(s => s.status === 'working')],
     ['Recent', shown.filter(s => s.status !== 'working').slice(0, 50)],
@@ -285,6 +303,15 @@ function SessionList() {
           ))}
         </div>
       ))}
+      {archived.length > 0 && (
+        <div className="mt-2">
+          <button className="px-2 text-xs text-muted-foreground hover:text-foreground" aria-expanded={showArchived || !!filter} onClick={() => setShowArchived(v => !v)}>
+            Archived {archived.length}
+          </button>
+          {/* A filter looks through archived ones too, so an old session is found by its name. */}
+          {(showArchived || !!filter) && archived.map(s => <SessionRow key={s.id} session={s} archived />)}
+        </div>
+      )}
     </section>
   );
 }
