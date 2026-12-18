@@ -1,7 +1,7 @@
 import { waitingNow, type Decision, type Project, type Session } from '@goalkeeper/sdk';
 import { field, Menu, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { Plus, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { Plus, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
@@ -126,6 +126,18 @@ function SessionPage() {
   const [search] = useSearchParams();
   const [tab, setTab] = useState(search.get('tab') ?? '');
   useEffect(() => setTab(search.get('tab') ?? ''), [search]);
+  // Escape closes the side panel, unless you have something typed or a menu is open to take it first.
+  useEffect(() => {
+    if (!tab) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      const typing = t.closest('input, select, [contenteditable], [role=menu], [role=dialog]') || (t instanceof HTMLTextAreaElement && t.value);
+      if (e.key !== 'Escape' || e.defaultPrevented || typing) return;
+      setTab('');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab]);
   const current = sessionTabs.find(t => t.id === tab);
   const FIRST = 4;
   const firstTabs = sessionTabs.slice(0, FIRST);
@@ -156,6 +168,11 @@ function SessionPage() {
               ))}
             </div>
             {moreTabs.length > 0 && <Menu label="More" aria-label="More side panels" items={moreTabs} pick={setTab} />}
+            {current && (
+              <button className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close side panel" title="Close (Esc)" onClick={() => setTab('')}>
+                <X size={13} />
+              </button>
+            )}
           </div>
         )}
         <div className="relative flex min-h-0 flex-1">
