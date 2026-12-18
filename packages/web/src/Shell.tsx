@@ -65,7 +65,14 @@ export function Shell() {
 
   if (info.error instanceof Unauthorized) return <SignIn />;
   if (info.error) return <p className="p-8 text-sm text-muted-foreground">{info.error.message}</p>;
-  if (!info.data) return null;
+  // Before the app knows what is on: the frame's outline, so the first paint is not a blank page.
+  if (!info.data)
+    return (
+      <div className="flex h-full gap-1 p-1.5" aria-busy="true">
+        <div className="w-[68px] shrink-0" />
+        <div className="flex-1 rounded-xl border border-border bg-background" />
+      </div>
+    );
 
   const flat = layout.rail === 'top' || layout.rail === 'bottom';
   // The tooltip opens away from the edge the rail sits on.

@@ -1,4 +1,4 @@
-import { AskFirst, Markdown } from '@goalkeeper/sdk/ui';
+import { AskFirst, Empty, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { ChevronRight, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
@@ -137,7 +137,14 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
     if (following.current) end.current?.scrollIntoView({ block: 'end' });
   }, [count, sessionId, session.data?.partial]);
 
-  if (!session.data) return <p className="p-4 text-sm text-muted-foreground">{session.error?.message ?? 'Loading…'}</p>;
+  if (!session.data)
+    return session.error ? (
+      <p className="p-4 text-sm text-muted-foreground">{session.error.message}</p>
+    ) : (
+      <div className="mx-auto w-full max-w-2xl p-4">
+        <Empty>Loading…</Empty>
+      </div>
+    );
   const working = session.data.status === 'working';
   const asked = session.data.events.findLast(e => e.type === 'user')?.at ?? session.data.createdAt;
   return (

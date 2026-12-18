@@ -133,7 +133,12 @@ export const Card = ({ children, className = '' }: { children: ReactNode; classN
 /** What a place looks like with nothing in it yet: what will appear, and how to get there. */
 export const Empty = ({ children, icon, action }: { children: ReactNode; icon?: ReactNode; action?: ReactNode }) =>
   children === 'Loading…' ? (
-    <p className="py-8 text-center text-sm text-muted-foreground">{children}</p>
+    // The shape of what is coming, quietly pulsing, rather than a word.
+    <div role="status" aria-label="Loading" className="space-y-3 py-6">
+      {[92, 76, 84].map(w => (
+        <div key={w} className="h-3.5 animate-pulse rounded-full bg-muted" style={{ width: `${w}%` }} />
+      ))}
+    </div>
   ) : (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center">
       {icon && <span className="text-muted-foreground">{icon}</span>}
