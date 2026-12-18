@@ -251,6 +251,7 @@
     "Labeled",
     "Markdown",
     "Menu",
+    "Notes",
     "Page",
     "Problem",
     "Section",
@@ -262,7 +263,8 @@
     "Segmented",
     "Toggle",
     "ago",
-    "field"
+    "field",
+    "say"
   ],
   "packages/sdk/src/web.tsx": [
     "COMMAND_ID",

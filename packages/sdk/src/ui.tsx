@@ -184,6 +184,57 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   );
 }
 
+type Note = { id: number; text: string; error?: boolean; undo?: () => void };
+let notes: Note[] = [];
+let noteId = 0;
+const noteWatchers = new Set<() => void>();
+const setNotes = (next: Note[]) => ((notes = next), noteWatchers.forEach(w => w()));
+const dropNote = (id: number) => setNotes(notes.filter(n => n.id !== id));
+
+/**
+ * A short line at the foot of the screen saying what just happened, for an action whose result is
+ * not in view, or that can be taken back (`undo`). It goes by itself after a few seconds; an error
+ * stays until closed, since it may be the only place you learn why something did not happen.
+ */
+export function say(text: string, options: { undo?: () => void; error?: boolean } = {}) {
+  const note = { id: ++noteId, text, ...options };
+  setNotes([...notes.slice(-2), note]);
+  if (!note.error) setTimeout(() => dropNote(note.id), note.undo ? 8000 : 4000);
+}
+
+/** Where `say` lines appear. The shell draws it once. */
+export function Notes() {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const watch = () => redraw(n => n + 1);
+    noteWatchers.add(watch);
+    return () => void noteWatchers.delete(watch);
+  }, []);
+  return (
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex flex-col items-center gap-2">
+      {notes.map(n => (
+        <div
+          key={n.id}
+          role={n.error ? 'alert' : 'status'}
+          className={`gk-pop pointer-events-auto flex items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg ${n.error ? 'border-red-300 bg-card text-red-800 dark:border-red-900 dark:text-red-300' : 'border-border bg-foreground text-background'}`}
+        >
+          <span>{n.text}</span>
+          {n.undo && (
+            <button className="font-medium underline underline-offset-2" onClick={() => (n.undo!(), dropNote(n.id))}>
+              Undo
+            </button>
+          )}
+          {(n.error || n.undo) && (
+            <button aria-label="Close" className="-mr-1 opacity-60 hover:opacity-100" onClick={() => dropNote(n.id)}>
+              ×
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** What a place looks like with nothing in it yet: what will appear, and how to get there. */
 export const Empty = ({ children, icon, action }: { children: ReactNode; icon?: ReactNode; action?: ReactNode }) =>
   children === 'Loading…' ? (

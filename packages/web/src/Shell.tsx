@@ -1,6 +1,7 @@
 /** The frame: icon rail, list column, main area. Everything inside comes from integrations. */
 import { SlotsContext, Unauthorized, useApi, useSlots, type WebIntegration } from '@goalkeeper/sdk/web';
 import { arrange, useLayout } from '@goalkeeper/sdk/layout';
+import { Notes } from '@goalkeeper/sdk/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@mastra/playground-ui/components/Tooltip';
 import { Ellipsis, PanelLeft } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -194,6 +195,7 @@ export function Shell() {
       {slots.overlays.map(({ id, Component }) => (
         <Component key={id} />
       ))}
+      <Notes />
     </SlotsContext.Provider>
   );
 }

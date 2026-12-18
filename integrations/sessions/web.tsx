@@ -1,8 +1,9 @@
 import { waitingNow, type Decision, type Project, type Session } from '@goalkeeper/sdk';
-import { field, Menu, Page, Problem } from '@goalkeeper/sdk/ui';
-import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
+import { field, Menu, Page, Problem, say } from '@goalkeeper/sdk/ui';
+import { api, defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Archive, ArchiveRestore, Plus, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { setCurrentRepo, useCurrentRepo } from '../repos/ui.tsx';
@@ -238,7 +239,9 @@ const STATUS = {
 
 function SessionRow({ session, archived }: { session: Session; archived?: boolean }) {
   const { Icon, tone, label } = STATUS[session.status] ?? STATUS.complete;
-  const archive = useSend<boolean>(on => [`/sessions/${session.id}/archive`, 'POST', { on }]);
+  const queries = useQueryClient();
+  // The row is gone by the time Undo is pressed, so the way back does not depend on it.
+  const bringBack = () => void api(`/sessions/${session.id}/archive`, 'POST', { on: false }).then(() => queries.invalidateQueries(), (e: Error) => say(e.message, { error: true }));
   return (
     <div className="group relative">
     <NavLink
@@ -260,8 +263,12 @@ function SessionRow({ session, archived }: { session: Session; archived?: boolea
         className="absolute right-1 top-1 hidden size-6 place-items-center rounded-md bg-card text-muted-foreground hover:text-foreground focus-visible:grid group-hover:grid"
         aria-label={archived ? `Bring back ${session.title}` : `Archive ${session.title}`}
         title={archived ? 'Bring back to the list' : 'Archive: out of the list, nothing deleted'}
-        disabled={archive.isPending}
-        onClick={() => archive.mutate(!archived)}
+        onClick={() =>
+          // Said as soon as it is done: the row leaves the list once the list is read again.
+          void api(`/sessions/${session.id}/archive`, 'POST', { on: !archived })
+            .then(() => (archived || say(`Archived “${session.title}”`, { undo: bringBack }), queries.invalidateQueries()))
+            .catch((e: Error) => say(e.message, { error: true }))
+        }
       >
         {archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
       </button>

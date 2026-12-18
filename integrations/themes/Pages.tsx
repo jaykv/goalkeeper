@@ -1,4 +1,4 @@
-import { Button, Card, field, Labeled, Page, Problem, AskFirst, Segmented } from '@goalkeeper/sdk/ui';
+import { Button, Card, field, Labeled, Page, Problem, AskFirst, Segmented, say } from '@goalkeeper/sdk/ui';
 import { api, useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { DEFAULT_LAYOUT, keepLayoutsWith, setLayout, type Layout } from '@goalkeeper/sdk/layout';
 import { Palette } from 'lucide-react';
@@ -124,10 +124,10 @@ function Editor({ start }: { start: Theme & { builtin: boolean } }) {
       <Area area="tabs" label="Tools beside a session" items={sessionTabs} layout={layout} onChange={l => set({ layout: l })} />
       <Problem error={save.error ?? wrong} />
       <div className="flex gap-2">
-        <Button size="sm" variant="primary" data-testid="theme-save" onClick={() => save.mutate()}>
+        <Button size="sm" variant="primary" data-testid="theme-save" onClick={() => void save.mutateAsync().then(() => say(`Saved “${theme.name}”, and in use`), () => undefined)}>
           Save and use
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(JSON.stringify(theme))}>
+        <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(JSON.stringify(theme)).then(() => say('Copied. Paste it below on another machine to use it there'))}>
           Copy as text
         </Button>
       </div>
