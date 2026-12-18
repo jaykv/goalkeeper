@@ -25,25 +25,20 @@ function RailBadge() {
   );
 }
 
-function PanelLink() {
+/** The browser tab shows the count, so it can be seen from another tab. Draws nothing. */
+function TabCount() {
   const decisions = useDecisions();
   const count = decisions.data?.filter(d => waitingNow(d)).length ?? 0;
-  // The browser tab shows the count, so it can be seen from another tab.
   useEffect(() => {
     document.title = count ? `(${count}) goalkeeper` : 'goalkeeper';
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (icon) icon.href = count ? BADGED : '/icon.svg';
   }, [count]);
-  return (
-    <NavLink to="/needs-you" className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors ${isActive ? 'bg-muted' : 'hover:bg-card'}`}>
-      <Inbox size={14} /> Needs you
-      {count > 0 && <span className="ml-auto rounded-full bg-foreground px-1.5 text-xs tabular-nums text-background">{count}</span>}
-    </NavLink>
-  );
+  return null;
 }
 
 export default defineWebIntegration({
   rail: [{ id: 'needs-you', label: 'Needs you', icon: Inbox, to: '/needs-you', order: 0.2, badge: RailBadge }],
   routes: [{ path: '/needs-you', element: <NeedsYou /> }],
-  panel: [{ id: 'needs-you', order: 1, Component: PanelLink }],
+  overlays: [{ id: 'needs-you-count', Component: TabCount }],
 });

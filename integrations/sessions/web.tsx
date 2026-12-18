@@ -1,8 +1,8 @@
 import { waitingNow, type Decision, type Project, type Session } from '@goalkeeper/sdk';
-import { field, Page, Problem } from '@goalkeeper/sdk/ui';
+import { field, Menu, Page, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { ChevronDown, CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { CircleCheck, CircleDot, GitPullRequest, House, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { setCurrentRepo, useCurrentRepo } from '../repos/ui.tsx';
@@ -58,29 +58,33 @@ function Home() {
             create.mutate({ prompt, mode }, { onSuccess: session => (done(), navigate(`/sessions/${session.id}`)) })
           }
         >
-          <select className="max-w-40 bg-transparent outline-none" value={repo} onChange={e => setCurrentRepo(e.target.value)} aria-label="Repository">
-            {repos.data?.map(r => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <select className="bg-transparent outline-none" value={runner} onChange={e => setRunner(e.target.value)} aria-label="Agent">
-            <option value="">Default agent</option>
-            {ready.map(r => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+          {repos.data && repos.data.length > 0 && (
+            <Menu
+              aria-label="Repository"
+              align="start"
+              className="max-w-44 px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+              label={repos.data.find(r => r.id === repo)?.name ?? 'Repository'}
+              items={repos.data.map(r => ({ id: r.id, label: r.name, active: r.id === repo }))}
+              pick={setCurrentRepo}
+            />
+          )}
+          <Menu
+            aria-label="Agent"
+            align="start"
+            className="max-w-44 px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+            label={ready.find(r => r.id === runner)?.label ?? 'Default agent'}
+            items={[{ id: '', label: 'Default agent', active: !runner }, ...ready.map(r => ({ id: r.id, label: r.label, active: r.id === runner }))]}
+            pick={setRunner}
+          />
           {models.length > 0 && (
-            <select className="max-w-40 bg-transparent outline-none" value={chosen ?? models[0]!.id} onChange={e => setModel(e.target.value)} aria-label="Model">
-              {models.map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+            <Menu
+              aria-label="Model"
+              align="start"
+              className="max-w-44 px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+              label={models.find(m => m.id === (chosen ?? models[0]!.id))?.label}
+              items={models.map(m => ({ id: m.id, label: m.label, active: m.id === (chosen ?? models[0]!.id) }))}
+              pick={setModel}
+            />
           )}
         </Composer>
         {repos.data?.length === 0 && (
@@ -150,7 +154,7 @@ function SessionPage() {
               </button>
             ))}
           </div>
-            {moreTabs.length > 0 && <MoreTabs tabs={moreTabs} pick={setTab} />}
+            {moreTabs.length > 0 && <Menu label="More" aria-label="More side panels" items={moreTabs} pick={setTab} />}
           </div>
         </>
       }
@@ -166,52 +170,6 @@ function SessionPage() {
         )}
       </div>
     </Page>
-  );
-}
-
-/** The side panels past the first few: one button that opens a short list. */
-function MoreTabs({ tabs, pick }: { tabs: { id: string; label: string }[]; pick: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    box.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
-    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open]);
-  return (
-    <div ref={box} className="relative shrink-0">
-      <button
-        type="button"
-        aria-label="More side panels"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className={`flex items-center gap-0.5 rounded-md px-2 py-1 text-xs transition-colors ${open ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-      >
-        More <ChevronDown size={12} />
-      </button>
-      {open && (
-        <div role="menu" className="absolute right-0 top-full z-30 mt-1 min-w-40 rounded-xl border border-border bg-background p-1 shadow-lg">
-          {tabs.map(t => (
-            <button
-              key={t.id}
-              role="menuitem"
-              className="block w-full rounded-lg px-2.5 py-1.5 text-left text-[13px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted"
-              onClick={() => (pick(t.id), setOpen(false))}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -246,7 +204,7 @@ function SessionList() {
   const shown = inProject(sessions.data ?? []).filter(s => s.title.toLowerCase().includes(filter.toLowerCase()));
   const groups = [
     ['Working', shown.filter(s => s.status === 'working')],
-    ['Complete', shown.filter(s => s.status !== 'working').slice(0, 50)],
+    ['Recent', shown.filter(s => s.status !== 'working').slice(0, 50)],
   ] as const;
   return (
     <section className="mt-3">
@@ -254,11 +212,10 @@ function SessionList() {
       {(sessions.data?.length ?? 0) > 8 && (
         <input className={`${field} mt-1`} placeholder="Filter" value={filter} onChange={e => setFilter(e.target.value)} />
       )}
-      {groups.map(([label, items]) => (
+      {groups.filter(([, items]) => items.length > 0).map(([label, items], _, all) => (
         <div key={label} className="mt-2">
-          <p className="px-2 text-xs text-muted-foreground">
-            {label} {items.length}
-          </p>
+          {/* One group needs no name of its own. */}
+          {all.length > 1 && <p className="px-2 pb-0.5 text-xs text-muted-foreground">{label}</p>}
           {items.map(s => (
             <SessionRow key={s.id} session={s} />
           ))}

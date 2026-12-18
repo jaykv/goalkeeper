@@ -1,4 +1,4 @@
-import { Problem } from '@goalkeeper/sdk/ui';
+import { Menu, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSlots } from '@goalkeeper/sdk/web';
 import { ArrowUp, Slash, Square } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -31,6 +31,8 @@ const effect = (c: Entry) =>
             : /playbook/i.test(c.from)
               ? 'The playbook’s steps go to the agent with the rest of your message'
               : 'Filled in for the agent before it reads your message';
+
+const MAKE_CHANGES = 'Does the work: changes code on its own branch, and asks before merging.';
 
 export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope }: Props) {
   const { composerModes, composerActions, chatCommands } = useSlots();
@@ -227,20 +229,14 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
               <Component key={id} insert={spoken => setText(current => `${current}${current && ' '}${spoken}`)} />
             ))}
             {pickMode && (
-              <select
-                className="bg-transparent outline-none"
-                value={mode}
-                onChange={e => setMode(e.target.value)}
+              <Menu
                 aria-label="Mode"
-                title={composerModes.find(m => m.id === mode)?.hint ?? 'Does the work: changes code on its own branch, and asks before merging.'}
-              >
-                <option value="normal" title="Does the work: changes code on its own branch, and asks before merging.">Make changes</option>
-                {composerModes.map(m => (
-                  <option key={m.id} value={m.id} title={m.hint}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                className="px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+                title={composerModes.find(m => m.id === mode)?.hint ?? MAKE_CHANGES}
+                label={composerModes.find(m => m.id === mode)?.label ?? 'Make changes'}
+                items={[{ id: 'normal', label: 'Make changes', title: MAKE_CHANGES, active: mode === 'normal' }, ...composerModes.map(m => ({ id: m.id, label: m.label, title: m.hint, active: m.id === mode }))]}
+                pick={setMode}
+              />
             )}
             {busy && onStop ? (
               <button className="grid size-7 place-items-center rounded-full bg-foreground text-background" onClick={onStop} aria-label="Stop">

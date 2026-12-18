@@ -28,6 +28,90 @@ export const Page = ({ title, actions, children, bleed }: { title: ReactNode; ac
   </>
 );
 
+/**
+ * A button that opens a short list to pick from: in place of a native select, so it looks like the rest
+ * of the app, closes on Escape or a press outside, and moves with the arrow keys.
+ */
+export function Menu({
+  label,
+  items,
+  pick,
+  align = 'end',
+  place = 'below',
+  className = '',
+  ...rest
+}: {
+  label: ReactNode;
+  items: { id: string; label: ReactNode; hint?: ReactNode; title?: string; active?: boolean }[];
+  pick: (id: string) => void;
+  align?: 'start' | 'end';
+  place?: 'below' | 'above';
+  className?: string;
+  'aria-label'?: string;
+  title?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const all = () => [...(box.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
+    (all().find(e => e.dataset.active === 'true') ?? all()[0])?.focus();
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return setOpen(false), box.current?.querySelector<HTMLElement>('button')?.focus();
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const list = all();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  return (
+    <div ref={box} className="relative min-w-0">
+      <button
+        type="button"
+        aria-label={rest['aria-label']}
+        title={rest.title}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`flex min-w-0 items-center gap-1 rounded-md transition-colors ${open ? 'bg-muted text-foreground' : ''} ${className || 'px-2 py-1 text-xs text-muted-foreground hover:text-foreground'}`}
+      >
+        <span className="min-w-0 truncate">{label}</span>
+        <ChevronDown size={12} className="shrink-0 opacity-70" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className={`absolute z-30 max-h-80 min-w-44 overflow-y-auto rounded-xl border border-border bg-background p-1 shadow-lg ${align === 'end' ? 'right-0' : 'left-0'} ${place === 'below' ? 'top-full mt-1' : 'bottom-full mb-1'}`}
+        >
+          {items.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitem"
+              title={item.title}
+              data-active={item.active ? 'true' : undefined}
+              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] outline-none hover:bg-muted focus-visible:bg-muted ${item.active ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              onClick={() => (pick(item.id), setOpen(false))}
+            >
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {item.hint && <span className="shrink-0 text-xs text-muted-foreground">{item.hint}</span>}
+              {item.active && <Check size={13} className="shrink-0" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
   <div className={`rounded-xl border border-border bg-card p-4 ${className}`}>{children}</div>
 );

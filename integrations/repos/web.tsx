@@ -1,4 +1,4 @@
-import { AskFirst, Button, Card, field, Labeled, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, field, Labeled, Menu, Problem } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
 import { useState } from 'react';
 import type { Repo } from './api.ts';
@@ -67,21 +67,23 @@ function Switcher() {
   const repos = useApi<Repo[]>('/repos');
   const current = useCurrentRepo();
   if (!repos.data?.length) return null;
+  const chosen = repos.data.some(r => r.id === current) ? current : repos.data[0]!.id;
   return (
     <div className="sticky -bottom-2 -mb-2 mt-auto bg-background pb-2 pt-2">
-      <p className="px-1 pb-1 text-xs text-muted-foreground">Working in</p>
-      <select
-        className={field}
+      <Menu
         aria-label="Current repository"
-        value={repos.data.some(r => r.id === current) ? current : repos.data[0]!.id}
-        onChange={e => setCurrentRepo(e.target.value)}
-      >
-        {repos.data.map(r => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
+        place="above"
+        align="start"
+        className="w-full justify-between rounded-lg border border-border px-2.5 py-1.5 text-sm hover:bg-muted/60"
+        label={
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="text-xs text-muted-foreground">Working in</span>
+            <span className="truncate">{repos.data.find(r => r.id === chosen)?.name}</span>
+          </span>
+        }
+        items={repos.data.map(r => ({ id: r.id, label: r.name, active: r.id === chosen }))}
+        pick={setCurrentRepo}
+      />
     </div>
   );
 }
