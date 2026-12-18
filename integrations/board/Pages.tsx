@@ -20,7 +20,7 @@ function Row({ message, replies, isReply, showChannel, onThread }: RowProps) {
   const bot = message.author.kind === 'agent' ? bots.data?.find(b => b.name === message.author.name) : undefined;
   const asks = message.text.startsWith('Needs you: ');
   return (
-    <li className="flex gap-3">
+    <li className="group -mx-2 flex gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-card">
       {bot ? (
         <span aria-hidden>
           <Avatar id={bot.id} size={32} />
@@ -53,7 +53,8 @@ function Row({ message, replies, isReply, showChannel, onThread }: RowProps) {
         </p>
         <div className="flex gap-3 text-xs text-muted-foreground">
           {onThread && (
-            <button className="underline" onClick={onThread}>
+            // A bare "Reply" waits for the pointer; a count of replies is news, so it always shows.
+            <button className={`underline ${isReply || replies ? '' : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100'}`} onClick={onThread}>
               {isReply ? 'Thread' : replies ? `${replies} ${replies === 1 ? 'reply' : 'replies'}` : 'Reply'}
             </button>
           )}
@@ -113,7 +114,7 @@ export function BoardPage() {
           ))}
         </nav>
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <ul className="flex-1 space-y-4 overflow-y-auto p-4">
+          <ul className="flex-1 space-y-1 overflow-y-auto p-4">
             {shown.map(m => (
               <Row key={m.id} message={m} showChannel={!channel} replies={replies(m.id)} isReply={!!m.re} onThread={() => setParams({ thread: m.re ?? m.id })} />
             ))}
@@ -129,7 +130,7 @@ export function BoardPage() {
                 <X size={15} />
               </button>
             </div>
-            <ul className="flex-1 space-y-4 overflow-y-auto p-4">
+            <ul className="flex-1 space-y-1 overflow-y-auto p-4">
               <Row message={thread} />
               {messages.filter(m => m.re === thread.id).map(m => (
                 <Row key={m.id} message={m} />
