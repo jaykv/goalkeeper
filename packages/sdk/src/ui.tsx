@@ -140,9 +140,10 @@ export function Toggle({ checked, onChange, children, disabled, title }: { check
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors ${checked ? 'bg-foreground' : 'bg-muted-foreground/30'}`}
+        // Off is an outlined track with a dark knob, so it reads as a switch at a glance, not a faded one.
+        className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors ${checked ? 'bg-foreground' : 'bg-transparent ring-1 ring-inset ring-muted-foreground/80'}`}
       >
-        <span className={`inline-block size-3.5 rounded-full bg-background shadow-sm transition-transform ${checked ? 'translate-x-[16px]' : 'translate-x-[2px]'}`} />
+        <span className={`inline-block rounded-full shadow-sm transition-transform ${checked ? 'size-3.5 translate-x-[16px] bg-background' : 'size-3 translate-x-[3px] bg-muted-foreground'}`} />
       </button>
       {children}
     </label>
