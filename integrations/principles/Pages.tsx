@@ -1,4 +1,4 @@
-import { AskFirst, Button, Card, Empty, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, Card, Empty, field, Labeled, Page, Problem, Segmented } from '@goalkeeper/sdk/ui';
 import { useApi, useInProject, useProject, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Landmark, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
@@ -68,9 +68,9 @@ export function Principles() {
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {evals && p.kind === 'principle' && (
-                <Link className="rounded-md px-2 py-1 text-sm hover:bg-muted" to={`/settings/evals?subject=${encodeURIComponent(p.text)}`} title="Run real tasks with and without it, scored by a command" data-testid="principle-eval">
+                <Button size="sm" variant="ghost" render={<Link to={`/settings/evals?subject=${encodeURIComponent(p.text)}`} />} title="Run real tasks with and without it, scored by a command" data-testid="principle-eval">
                   Does it help?
-                </Link>
+                </Button>
               )}
               {(p.kind === 'principle' || p.kind === 'goal') && (
                 <Button size="sm" variant="ghost" onClick={() => lock.mutate(p)} title={p.locked ? 'Let people’s taste lean away from it' : 'Hold it for everyone'} data-testid="principle-lock">
@@ -88,15 +88,13 @@ export function Principles() {
         ))}
         <Card className="space-y-2">
           <p className="text-sm font-medium">Add one</p>
-          <Labeled label="Kind">
-            <select className={field} value={kind} onChange={e => setKind(e.target.value as Principle['kind'])}>
-              {Object.entries(LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </Labeled>
+          <Segmented
+            label="Kind"
+            value={kind}
+            options={(Object.keys(LABELS) as Principle['kind'][]).map(value => ({ value, label: LABELS[value].split(':')[0]! }))}
+            onChange={setKind}
+          />
+          <p className="text-xs text-muted-foreground">{LABELS[kind].split(': ')[1]!.replace(/^./, c => c.toUpperCase())}.</p>
           <Labeled label={rule ? 'Why (shown when it refuses)' : 'In your words'}>
             <textarea className={field} rows={2} placeholder={rule ? 'Migrations are reviewed by a person first' : 'Say how you know a change works, with the command you ran'} value={text} onChange={e => setText(e.target.value)} data-testid="principle-text" />
           </Labeled>
