@@ -283,22 +283,22 @@ export function Sections({ page, sections, className = 'space-y-4' }: { page: st
   const toggle = (id: string) => save(all.map(s => s.id), hidden.includes(id) ? hidden.filter(h => h !== id) : [...hidden, id]);
   const bar = (
     <div className="flex justify-end gap-2 text-xs">
-    {arranging && (
-      <span className="mr-auto self-center text-muted-foreground">
-        Move sections or hide them.{' '}
-        {layoutsKept() ? 'Kept with your theme.' : 'Turn on Themes to keep this after a reload.'}
-      </span>
-    )}
-    {!arranging && hidden.length > 0 && <span className="self-center text-muted-foreground">{hidden.length} hidden</span>}
-    <button
-      className={`flex items-center gap-1 rounded-md px-2 py-1 transition-colors ${arranging ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-card hover:text-foreground'}`}
-      onClick={() => setArranging(!arranging)}
-      aria-pressed={arranging}
-      data-testid={`arrange-${page}`}
-    >
-      {arranging ? <Check size={13} /> : <LayoutList size={13} />} {arranging ? 'Done' : 'Arrange'}
-    </button>
-  </div>
+      {arranging && (
+        <span className="mr-auto self-center text-muted-foreground">
+          Move sections or hide them.{' '}
+          {layoutsKept() ? 'Kept with your theme.' : 'Turn on Themes to keep this after a reload.'}
+        </span>
+      )}
+      {!arranging && hidden.length > 0 && <span className="self-center text-muted-foreground">{hidden.length} hidden</span>}
+      <button
+        className={`flex items-center gap-1 rounded-md px-2 py-1 transition-colors ${arranging ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-card hover:text-foreground'}`}
+        onClick={() => setArranging(!arranging)}
+        aria-pressed={arranging}
+        data-testid={`arrange-${page}`}
+      >
+        {arranging ? <Check size={13} /> : <LayoutList size={13} />} {arranging ? 'Done' : 'Arrange'}
+      </button>
+    </div>
   );
   return (
     <div className={className}>
