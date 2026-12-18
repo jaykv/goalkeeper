@@ -852,7 +852,12 @@ function Describe({ workflowId, repoId, projectId, onDraft }: { workflowId?: str
             rows={2}
             placeholder="Every morning, fetch open issues labelled bug; if there are any, have an agent pick the easiest, fix it, run the tests, and ask me before merging."
             value={text}
+            // A new workflow starts here, so the cursor does too; changing an existing one starts from its steps.
+            autoFocus={!workflowId}
             onChange={e => setText(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && text.trim() && !busy) (e.preventDefault(), begin(text));
+            }}
             data-testid="workflow-describe-text"
           />
           <Button size="sm" variant="primary" disabled={!text.trim() || busy} onClick={() => begin(text)} data-testid="workflow-describe-go">
@@ -873,7 +878,7 @@ function Describe({ workflowId, repoId, projectId, onDraft }: { workflowId?: str
           {!busy && d?.status === 'gone' && <p className="text-xs text-muted-foreground">That builder has gone. <button className="underline" onClick={() => (setDraftId(undefined), setParams(p => (p.delete('draft'), p), { replace: true }))}>Start again</button></p>}
           {!busy && (d?.status === 'ready' || d?.status === 'failed') && (
             <div className="flex gap-2">
-              <input className={field} placeholder="Change something: “also post the result to Slack”" value={more} onChange={e => setMore(e.target.value)} onKeyDown={e => e.key === 'Enter' && more.trim() && follow.mutate(more, { onSuccess: () => setMore('') })} data-testid="workflow-describe-more" />
+              <input className={field} autoFocus placeholder="Change something: “also post the result to Slack”" value={more} onChange={e => setMore(e.target.value)} onKeyDown={e => e.key === 'Enter' && more.trim() && follow.mutate(more, { onSuccess: () => setMore('') })} data-testid="workflow-describe-more" />
               <Button size="sm" disabled={!more.trim() || follow.isPending} onClick={() => follow.mutate(more, { onSuccess: () => setMore('') })}>Change</Button>
             </div>
           )}
