@@ -172,6 +172,12 @@ function SessionPage() {
   );
 }
 
+/** How long ago, in as few letters as a narrow list needs: 4m, 2h, 3d, 5w. */
+const short = (at: number) => {
+  const m = Math.max(0, Math.round((Date.now() - at) / 60_000));
+  return m < 1 ? 'now' : m < 60 ? `${m}m` : m < 60 * 48 ? `${Math.round(m / 60)}h` : m < 60 * 24 * 14 ? `${Math.round(m / 1440)}d` : `${Math.round(m / 10080)}w`;
+};
+
 const STATUS = {
   working: { Icon: LoaderCircle, tone: 'text-sky-600 dark:text-sky-400 animate-spin', label: 'Working' },
   waiting: { Icon: CircleDot, tone: 'text-amber-600 dark:text-amber-400', label: 'Waiting for you' },
@@ -189,7 +195,10 @@ function SessionRow({ session }: { session: Session }) {
       <Icon size={12} className={`mt-1 shrink-0 ${tone}`} aria-label={label} role="img" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-1 break-all text-sm" title={session.title}>{session.title}</span>
-        <span className="line-clamp-1 break-all text-xs text-muted-foreground">{session.activity || label}</span>
+        <span className="flex gap-1 text-xs text-muted-foreground">
+          <span className="line-clamp-1 min-w-0 break-all">{session.activity || label}</span>
+          {session.status !== 'working' && <span className="shrink-0 tabular-nums">· {short(session.updatedAt)}</span>}
+        </span>
       </span>
       {session.hasChanges && <GitPullRequest size={12} className="mt-1 shrink-0 text-muted-foreground" aria-label="Has changes" role="img" />}
     </NavLink>
