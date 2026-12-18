@@ -1,5 +1,6 @@
 /** Ctrl/⌘+K: everywhere the app can go, every Bot and session, and a few switches, by typing. */
 import { defineWebIntegration } from '@goalkeeper/sdk/web';
+import { Search as SearchIcon } from 'lucide-react';
 import { useTheme } from '@mastra/playground-ui/components/ThemeProvider';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { typedAhead } from './typed.ts';
@@ -66,6 +67,7 @@ function Opener() {
       onClick={() => window.dispatchEvent(new Event('goalkeeper:palette'))}
       data-testid="palette-open"
     >
+      <SearchIcon size={14} className="shrink-0" aria-hidden />
       <span className="flex-1">Go anywhere…</span>
       <kbd className="rounded border border-border px-1 font-sans text-[11px]">{mac ? '⌘K' : 'Ctrl K'}</kbd>
     </button>
