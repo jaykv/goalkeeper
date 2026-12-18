@@ -1,7 +1,7 @@
 import type { Project } from '@goalkeeper/sdk';
 import { Button, Card, Empty, field, Labeled, Page, Problem, AskFirst } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, setProject, useApi, useProject, useSend } from '@goalkeeper/sdk/web';
-import { FolderKanban, Settings2 } from 'lucide-react';
+import { Check, FolderKanban, Plus, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { Repo } from '../repos/api.ts';
@@ -59,24 +59,31 @@ function ProjectForm({ project, repos, done }: { project?: Project; repos: Repo[
       <Labeled label="Goal">
         <textarea className={field} rows={2} placeholder="People can pay without errors, on web and mobile" value={goal} onChange={e => setGoal(e.target.value)} data-testid={project ? undefined : 'project-goal'} />
       </Labeled>
-      <fieldset className="space-y-1 text-sm">
+      <fieldset className="space-y-1.5 text-sm">
         <legend className="text-xs text-muted-foreground">Repositories</legend>
         {repos.length === 0 && (
           <p className="text-xs text-muted-foreground">
             None yet. <Link to="/settings/repos" className="underline underline-offset-2 hover:text-foreground">Add a repository</Link>, then pick it here.
           </p>
         )}
-        {repos.map((r, i) => (
-          <label key={r.id} className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              data-testid={project ? undefined : `project-repo-${i}`}
-              checked={repoIds.includes(r.id)}
-              onChange={e => setRepoIds(e.target.checked ? [...repoIds, r.id] : repoIds.filter(id => id !== r.id))}
-            />
-            {r.name}
-          </label>
-        ))}
+        <div className="flex flex-wrap gap-1.5">
+          {repos.map((r, i) => {
+            const on = repoIds.includes(r.id);
+            return (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={on}
+                data-testid={project ? undefined : `project-repo-${i}`}
+                onClick={() => setRepoIds(on ? repoIds.filter(id => id !== r.id) : [...repoIds, r.id])}
+                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${on ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+              >
+                {on ? <Check size={13} /> : <Plus size={13} />}
+                {r.name}
+              </button>
+            );
+          })}
+        </div>
       </fieldset>
       <Problem error={save.error ?? remove.error} />
       <div className="flex gap-2">
