@@ -1,5 +1,6 @@
 /** The palette itself: loaded the first time it opens, so the first page load doesn't carry it. */
 import { waitingNow, type Decision, type Session } from '@goalkeeper/sdk';
+import { say } from '@goalkeeper/sdk/ui';
 import { api, runCommand, useApi, useCommands, type Command } from '@goalkeeper/sdk/web';
 import {
   CommandDialog,
@@ -86,7 +87,10 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
             {search.trim() &&
               bots.data!.map(b =>
                 item(`wake-${b.id}`, `Wake ${b.name}`, <Zap size={14} />, () => {
-                  void api(`/bots/${b.id}/wake`, 'POST', {});
+                  void api(`/bots/${b.id}/wake`, 'POST', {}).then(
+                    () => say(`${b.name} is looking now. What it finds comes to Needs you`),
+                    (e: Error) => say(e.message, { error: true }),
+                  );
                   go(`/bots/${b.id}`)();
                 }, 'look now', ['wake', 'run', 'now']),
               )}
@@ -96,7 +100,12 @@ export default function PaletteDialog({ open, setOpen, resolvedTheme }: { open: 
                 item(`pause-${b.id}`, `${b.paused ? 'Resume' : 'Pause'} ${b.name}`, b.paused ? <Play size={14} /> : <Pause size={14} />, () => {
                   setOpen(false);
                   // Arrive once it has taken, so the page shows the new state.
-                  void api(`/bots/${b.id}/pause`, 'POST', { on: !b.paused }).finally(() => navigate(`/bots/${b.id}`));
+                  void api(`/bots/${b.id}/pause`, 'POST', { on: !b.paused })
+                    .then(
+                      () => say(b.paused ? `${b.name} is back on its schedule` : `${b.name} is paused; it wakes only when you ask`),
+                      (e: Error) => say(e.message, { error: true }),
+                    )
+                    .finally(() => navigate(`/bots/${b.id}`));
                 }, b.paused ? 'back on its schedule' : 'wakes only when asked', ['pause', 'resume', 'stop', 'schedule']),
               )}
           </CommandGroup>

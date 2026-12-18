@@ -1,7 +1,8 @@
 /** One decision at a time, ready to make. */
 import type { Decision } from '@goalkeeper/sdk';
-import { ago, Button, Card, Empty, field, Problem, Markdown } from '@goalkeeper/sdk/ui';
-import { useSend, useSlots } from '@goalkeeper/sdk/web';
+import { ago, Button, Card, Empty, field, Problem, Markdown, say } from '@goalkeeper/sdk/ui';
+import { api, useSend, useSlots } from '@goalkeeper/sdk/web';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlarmClock, ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -27,7 +28,17 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
   const [other, setOther] = useState('');
   const resolve = useSend<string>(resolution => [`/decisions/${decision.id}`, 'POST', { resolution }]);
   const answer = choice === '' ? other.trim() : choice;
+  const queries = useQueryClient();
   const snooze = useSend<number>(until => [`/decisions/${decision.id}/snooze`, 'POST', { until }]);
+  // The card goes once snoozed, so what happened, and the way back, is said at the foot of the screen.
+  const putOff = (until: number) =>
+    void snooze.mutateAsync(until).then(
+      () =>
+        say(`“${decision.title.slice(0, 48)}” comes back ${new Date(until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`, {
+          undo: () => void api(`/decisions/${decision.id}/snooze`, 'POST', { until: 0 }).then(() => queries.invalidateQueries()),
+        }),
+      () => undefined,
+    );
   // A report you'd only skim can start a Needs you rule, filled in from this one: you see what it would catch and decide.
   const rules = useSlots().settings.some(s => s.id === 'needs-you-rules');
   const likeThis =
@@ -51,7 +62,7 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
         if (answer) (e.preventDefault(), answer.focus());
       } else if (e.key === 's') (e.preventDefault(), setLater(l => !l));
       else if (e.key === 'o' && decision.sessionId) (e.preventDefault(), navigate(`/sessions/${decision.sessionId}`));
-      else if (later && ['1', '2', '3'].includes(e.key)) (e.preventDefault(), snooze.mutate(LATER[Number(e.key) - 1]!.at()));
+      else if (later && ['1', '2', '3'].includes(e.key)) (e.preventDefault(), putOff(LATER[Number(e.key) - 1]!.at()));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -107,7 +118,7 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
         <div className="flex flex-wrap items-center justify-end gap-1 text-xs" role="group" aria-label="Snooze until">
           <span className="text-muted-foreground">Bring it back</span>
           {LATER.map((l, i) => (
-            <button key={l.label} className="rounded-full border border-border px-2 py-1 hover:bg-muted" onClick={() => snooze.mutate(l.at())}>
+            <button key={l.label} className="rounded-full border border-border px-2 py-1 hover:bg-muted" onClick={() => putOff(l.at())}>
               {l.label}
               {keys && <kbd className="ml-1.5 hidden font-mono text-[10px] text-muted-foreground md:inline">{i + 1}</kbd>}
             </button>
