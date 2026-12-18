@@ -210,7 +210,7 @@ function SessionPage() {
         )}
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
-            <Chat key={id} sessionId={id} placeholder="Ask goalkeeper to build features, fix bugs, or work on your code" />
+            <Chat key={id} sessionId={id} placeholder="Reply, or ask for the next change" />
           </div>
           {current && session.data && (
             <div className="absolute inset-0 z-10 flex min-w-0 flex-col overflow-auto bg-background p-3 md:static md:w-1/2 md:border-l md:border-border">

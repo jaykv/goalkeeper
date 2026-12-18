@@ -35,13 +35,28 @@ function PlanNote({ plan }: { plan: { report?: string; decisions?: unknown[] } }
 }
 
 /** A long message (a pasted log, a diff it was handed) shows its start; the rest is one press away. */
+/** A file named with @ reads as the file it is. */
+const Named = ({ text }: { text: string }) => (
+  <>
+    {text.split(/((?:^|(?<=\s))@[\w./-]+)/).map((part, i) =>
+      i % 2 ? (
+        <span key={i} className="rounded bg-background/70 px-1 py-px font-mono text-[0.85em]" title={part.slice(1)}>
+          {part.slice(1).split('/').pop()}
+        </span>
+      ) : (
+        part
+      ),
+    )}
+  </>
+);
+
 function Folded({ text }: { text: string }) {
   const [all, setAll] = useState(false);
   const lines = text.split('\n');
-  if (all || lines.length <= 12) return <>{text}</>;
+  if (all || lines.length <= 12) return <Named text={text} />;
   return (
     <>
-      {lines.slice(0, 6).join('\n')}
+      <Named text={lines.slice(0, 6).join('\n')} />
       {'\n'}
       <button className="mt-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => setAll(true)}>
         Show all {lines.length} lines
