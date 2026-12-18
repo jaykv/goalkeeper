@@ -1,4 +1,4 @@
-import { AskFirst, Button, Card, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
+import { AskFirst, Button, field, Labeled, Page, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { Blocks, Settings as SettingsIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -103,14 +103,14 @@ function Row({ p, all, open, setOpen, toggle }: { p: Info; all: Info[]; open: bo
   // What stops with it: turned on, and unable to run without it.
   const dependents = p.enabled ? all.filter(o => o.enabled && o.requires.includes(p.id)).map(o => o.name) : [];
   return (
-    <Card>
+    <div className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-[16rem] flex-1">
+        <div className="min-w-[16rem] flex-1 space-y-0.5">
           <p className="flex items-center gap-2 text-sm font-medium">
             {p.name}
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-normal ${BADGE[state].className}`}>{BADGE[state].label}</span>
           </p>
-          <p className="text-xs text-muted-foreground">{p.description}</p>
+          <p className="line-clamp-2 text-xs text-muted-foreground" title={p.description}>{p.description}</p>
           {(p.requires.length > 0 || state === 'waiting') && (
             <p className="text-xs text-muted-foreground">
               {p.requires.length > 0 && `Works with ${p.requires.map(name).join(', ')}`}
@@ -156,7 +156,7 @@ function Row({ p, all, open, setOpen, toggle }: { p: Info; all: Info[]; open: bo
         )}
       </div>
       {open && <Configure integration={p} />}
-    </Card>
+    </div>
   );
 }
 
@@ -209,13 +209,16 @@ export function Integrations() {
       <Problem error={toggle.error} />
       {integrations.data && !shown.length && <p className="text-sm text-muted-foreground">Nothing matches.</p>}
       {groups.map(group => (
-        <section key={group} className="space-y-2">
-          <h2 className="pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{group}</h2>
+        <section key={group} className="space-y-1.5">
+          <h2 className="pt-3 text-[13px] font-medium text-muted-foreground">{group}</h2>
+          {/* One card per group, its integrations as rows, so a long list reads as a list. */}
+          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {shown
             .filter(p => (p.category ?? 'Other') === group)
             .map(p => (
               <Row key={p.id} p={p} all={all} open={open === p.id} setOpen={o => setOpen(o ? p.id : '')} toggle={p => toggle.mutate(p)} />
             ))}
+          </div>
         </section>
       ))}
     </div>
