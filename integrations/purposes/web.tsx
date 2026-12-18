@@ -6,8 +6,10 @@ import { JOBS } from './api.ts';
 const WhoDoesWhat = lazyPart(() => import('./Pages.tsx'), 'WhoDoesWhat');
 
 /** Which agent and model a session runs on, for which job, and who chose them. */
-function Chosen({ session }: { session: Session }) {
+function Chosen({ sessionId }: { sessionId?: string }) {
+  const session = useApi<Session>(`/sessions/${sessionId}`, { interval: false, enabled: !!sessionId }).data;
   const runners = useApi<{ id: string; label: string; models?: { id: string; label: string }[] }[]>('/runners', { interval: false });
+  if (!session) return null;
   const runner = runners.data?.find(r => r.id === session.runner);
   const model = runner?.models?.find(m => m.id === session.model)?.label;
   const job = JOBS.find(j => j.id === session.purpose)?.label;
@@ -17,7 +19,7 @@ function Chosen({ session }: { session: Session }) {
     <Link
       to="/settings/who-does-what"
       title={title}
-      className="hidden max-w-40 shrink-0 truncate rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground xl:inline"
+      className="max-w-32 shrink-0 truncate rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
     >
       {/* The model is enough to place it; the job and who chose it are a hover away. */}
       {model ?? runner?.label ?? session.runner}
@@ -27,5 +29,5 @@ function Chosen({ session }: { session: Session }) {
 
 export default defineWebIntegration({
   settings: [{ id: 'who-does-what', label: 'Who does what', group: 'Agents', order: 1.4, Component: WhoDoesWhat }],
-  sessionActions: [{ id: 'chosen', Component: Chosen }],
+  composerActions: [{ id: 'chosen', Component: Chosen }],
 });

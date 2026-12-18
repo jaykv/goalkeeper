@@ -236,7 +236,7 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
               </button>
             )}
             {composerActions.map(({ id, Component }) => (
-              <Component key={id} insert={spoken => setText(current => `${current}${current && ' '}${spoken}`)} />
+              <Component key={id} sessionId={commandScope?.sessionId} insert={spoken => setText(current => `${current}${current && ' '}${spoken}`)} />
             ))}
             {pickMode && (
               <Menu

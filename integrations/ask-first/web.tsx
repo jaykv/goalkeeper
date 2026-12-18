@@ -1,5 +1,4 @@
-/** Ask me first: a picker in the session header and the waiting card at the end of its chat. */
-import type { Session } from '@goalkeeper/sdk';
+/** Ask me first: a picker beside a session's composer and the waiting card at the end of its chat. */
 import { Menu } from '@goalkeeper/sdk/ui';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
 import type { Level } from './api.ts';
@@ -12,31 +11,31 @@ interface State {
 }
 const SHORT: Record<Level, string> = { never: 'Never asks', commands: 'Asks before commands', changes: 'Asks before changes' };
 
-function Picker({ session }: { session: Session }) {
-  const state = useApi<State>(`/ask-first/sessions/${session.id}`, { interval: 10_000 });
-  const set = useSend<Level>(level => [`/ask-first/sessions/${session.id}`, 'POST', { level }]);
+/** Beside the send button: how often this session's agent stops to ask, chosen where you write to it. */
+function Picker({ sessionId }: { sessionId?: string }) {
+  const state = useApi<State>(`/ask-first/sessions/${sessionId}`, { interval: 10_000, enabled: !!sessionId });
+  const set = useSend<Level>(level => [`/ask-first/sessions/${sessionId}`, 'POST', { level }]);
   const keep = useSend<Level>(level => ['/ask-first', 'POST', { level }]);
-  if (!state.data?.asks) return null;
+  if (!sessionId || !state.data?.asks) return null;
   const { level } = state.data;
+  const KEEP = 'keep';
   return (
-    <span className="hidden shrink-0 items-center gap-1 text-xs md:flex">
-      <Menu
-        aria-label="Ask me first"
-        title="Whether the agent stops to ask you before it runs a command or changes a file"
-        label={SHORT[level]}
-        items={(Object.keys(SHORT) as Level[]).map(l => ({ id: l, label: SHORT[l], active: l === level }))}
-        pick={l => set.mutate(l as Level)}
-      />
-      {level !== state.data.default && (
-        <button className="text-muted-foreground underline hover:text-foreground" onClick={() => keep.mutate(level)}>
-          Use for new sessions
-        </button>
-      )}
-    </span>
+    <Menu
+      aria-label="Ask me first"
+      place="above"
+      className="px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+      title="Whether the agent stops to ask you before it runs a command or changes a file"
+      label={SHORT[level]}
+      items={[
+        ...(Object.keys(SHORT) as Level[]).map(l => ({ id: l, label: SHORT[l], active: l === level })),
+        ...(level !== state.data.default ? [{ id: KEEP, label: 'Use this for new sessions', title: `New sessions now: ${SHORT[state.data.default].toLowerCase()}` }] : []),
+      ]}
+      pick={l => (l === KEEP ? keep.mutate(level) : set.mutate(l as Level))}
+    />
   );
 }
 
 export default defineWebIntegration({
-  sessionActions: [{ id: 'ask-first', Component: Picker }],
+  composerActions: [{ id: 'ask-first', Component: Picker }],
   chatBlocks: [{ id: 'ask-first', Component: Asks }],
 });

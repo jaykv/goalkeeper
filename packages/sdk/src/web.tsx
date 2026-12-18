@@ -63,8 +63,8 @@ export interface WebIntegration {
   sessionTabs?: { id: string; label: string; order: number; Component: ComponentType<{ session: Session }> }[];
   /** Buttons in a session's header. */
   sessionActions?: { id: string; Component: ComponentType<{ session: Session }> }[];
-  /** Buttons in the composer that can add to what you are typing. */
-  composerActions?: { id: string; Component: ComponentType<{ insert: (text: string) => void }> }[];
+  /** Buttons in the composer: ones that add to what you are typing, and, inside a session, how its agent runs. */
+  composerActions?: { id: string; Component: ComponentType<{ insert: (text: string) => void; sessionId?: string }> }[];
   /** Drawn at the end of a session's conversation. */
   chatBlocks?: { id: string; Component: ComponentType<{ sessionId: string }> }[];
   /** Always present, over everything: for what belongs to no one page. */
