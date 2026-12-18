@@ -18,6 +18,8 @@ interface Props {
   suggestions?: string[];
   /** Where slash commands are looked up: a session, or a repository a new session would start in. */
   commandScope?: { sessionId?: string; repoId?: string };
+  /** While busy, a message can still be sent: it waits for the agent instead of being held back. */
+  queues?: boolean;
 }
 
 type Entry = MenuCommand & { run?: (rest: string) => void | Promise<void>; mode?: string; modeLabel?: string };
@@ -34,7 +36,7 @@ const effect = (c: Entry) =>
 
 const MAKE_CHANGES = 'Does the work: changes code on its own branch, and asks before merging.';
 
-export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope }: Props) {
+export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope, queues }: Props) {
   const { composerModes, composerActions, chatCommands } = useSlots();
   const [text, setText] = useState('');
   const [mode, setMode] = useState('normal');
@@ -97,7 +99,7 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
   };
   const send = () => {
     const typed = text.trim();
-    if (!typed || busy) return;
+    if (!typed || (busy && !queues)) return;
     setFailed(null);
     const command = typed.startsWith('/') ? commandIn(typed) : undefined;
     const entry = command && entries.find(c => c.name === command.name);
@@ -238,16 +240,17 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
                 pick={setMode}
               />
             )}
-            {busy && onStop ? (
+            {busy && onStop && !(queues && text.trim()) ? (
               <button className="grid size-7 place-items-center rounded-full bg-foreground text-background" onClick={onStop} aria-label="Stop">
                 <Square size={12} />
               </button>
             ) : (
               <button
                 className="grid size-7 place-items-center rounded-full bg-foreground text-background disabled:opacity-30"
-                disabled={!text.trim() || busy}
+                disabled={!text.trim() || (busy && !queues)}
                 onClick={send}
-                aria-label="Send"
+                aria-label={busy ? 'Send when it is ready' : 'Send'}
+                title={busy ? 'It reaches the agent at its next step' : undefined}
                 data-testid="send"
               >
                 <ArrowUp size={14} />

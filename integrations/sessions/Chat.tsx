@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { Composer } from './Composer.tsx';
 
-export type SessionDetail = Session & { events: SessionEvent[]; partial: string };
+export type SessionDetail = Session & { events: SessionEvent[]; partial: string; queued?: { id: string; text: string; at: number }[] };
 
 /** A Bot ends its turn with a plan for the machine; what it did with it shows beside the chat. */
 const PLAN_KEYS = ['report', 'delegate', 'decisions', 'notes', 'insights', 'journal'];
@@ -194,8 +194,10 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
         </div>
       </div>
       <div className="gk-corner-aware mx-auto w-full max-w-2xl p-3">
+        {!!session.data.queued?.length && <Waiting sessionId={sessionId} queued={session.data.queued} working={working} />}
         <Composer
           placeholder={placeholder}
+          queues
           busy={working}
           error={send.error ?? stop.error ?? restore.error}
           onSend={(text, _mode, done) => send.mutate(text, { onSuccess: done })}
@@ -203,6 +205,26 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
           commandScope={{ sessionId }}
         />
       </div>
+    </div>
+  );
+}
+
+/** Messages written while the agent works, docked on the composer until they reach it. */
+function Waiting({ sessionId, queued, working }: { sessionId: string; queued: { id: string; text: string }[]; working: boolean }) {
+  const take = useSend<string>(id => [`/sessions/${sessionId}/queued/${id}`, 'DELETE']);
+  return (
+    <div role="region" aria-label="Waiting to reach the agent" className="-mb-2 space-y-1 rounded-t-xl border border-b-0 border-border bg-muted/50 px-3 pb-4 pt-2">
+      <p className="text-xs text-muted-foreground">
+        {working ? 'Waiting for its next step, or for this turn to end' : 'Sending now'}
+      </p>
+      {queued.map(q => (
+        <div key={q.id} className="flex items-start gap-2 text-sm">
+          <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{q.text}</span>
+          <button className="shrink-0 text-xs text-muted-foreground underline hover:text-foreground" onClick={() => take.mutate(q.id)}>
+            Take back
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

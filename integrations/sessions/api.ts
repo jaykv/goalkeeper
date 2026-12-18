@@ -138,12 +138,27 @@ export interface NewSession {
   at?: string;
 }
 
+export interface Queued {
+  id: string;
+  text: string;
+  at: number;
+}
+
 export interface Sessions {
   list(): Session[];
   get(id: string): Session;
   events(id: string): SessionEvent[];
   create(input: NewSession): Session;
   send(id: string, text: string, person?: boolean): Session;
+  /**
+   * A person's message. Idle: it starts the next turn. Working: it waits, reaches the agent with its next
+   * tool result where the runner reports tool results, and otherwise starts the next turn when this one ends.
+   */
+  follow(id: string, text: string): Session;
+  /** A person's messages still waiting to reach a working agent. */
+  queued(id: string): Queued[];
+  /** Takes back a waiting message before it reaches the agent. */
+  unqueue(id: string, queuedId: string): void;
   stop(id: string): void;
   /** Puts the files back to how they were before the message at this position. */
   restore(id: string, eventIndex: number): Session;

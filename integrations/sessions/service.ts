@@ -4,7 +4,7 @@ import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer } from './api.ts';
+import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
 import { commandIn } from './commands.ts';
 
 const MAX_RUNNING = 3;
@@ -48,6 +48,8 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     return command ? command.expand!(asked!.rest, session) : prompt;
   };
   const running = new Map<string, AbortController>();
+  // A person's messages written while the agent works, oldest first: in memory, as a turn is.
+  const queues = new Map<string, Queued[]>();
   const turns = new Map<string, Promise<Session>>();
   const queue: (() => void)[] = [];
   let slots = MAX_RUNNING;
@@ -102,6 +104,13 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
           ({ feedback } = await hooks.filter(ToolResultHook, { session, ...call }));
         } catch (error) {
           feedback = (error as Error).message;
+        }
+        // What the person wrote while it worked reaches it now, before its next step.
+        const said = queues.get(id) ?? [];
+        if (said.length) {
+          queues.delete(id);
+          for (const q of said) append(id, { type: 'user', text: q.text, at: q.at, person: true });
+          feedback = [feedback, `The person wrote while you worked:\n${said.map(q => q.text).join('\n\n')}`].filter(Boolean).join('\n\n');
         }
         await hooks.emit(ToolCallHook, { session, ...call });
         return { feedback };
@@ -288,6 +297,16 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     const finished = get(id);
     if (!closed) {
       for (const problem of await hooks.emit(TurnHook, finished)) append(id, { type: 'error', text: problem, at: Date.now() });
+      // Messages that never met a tool result become the next turn, unless a hook already started one.
+      const left = queues.get(id) ?? [];
+      if (left.length && !running.has(id)) {
+        queues.delete(id);
+        try {
+          start(id, left.map(q => q.text).join('\n\n'), undefined, true);
+        } catch (error) {
+          append(id, { type: 'error', text: `Your waiting message was not sent: ${(error as Error).message}`, at: Date.now() });
+        }
+      }
     }
     return finished;
   }
@@ -361,6 +380,20 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     send(id, text, person) {
       runnerFor(get(id).runner);
       return start(id, text, text, person);
+    },
+    follow(id, text) {
+      if (!running.has(id)) {
+        runnerFor(get(id).runner);
+        return start(id, text, text, true);
+      }
+      queues.set(id, [...(queues.get(id) ?? []), { id: randomUUID(), text, at: Date.now() }]);
+      return get(id);
+    },
+    queued: id => queues.get(id) ?? [],
+    unqueue(id, queuedId) {
+      const left = (queues.get(id) ?? []).filter(q => q.id !== queuedId);
+      if (left.length) queues.set(id, left);
+      else queues.delete(id);
     },
     stop: id => running.get(id)?.abort(),
     settled: async id => turns.get(id) ?? get(id),

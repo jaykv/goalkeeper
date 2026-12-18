@@ -15,6 +15,7 @@ const setup: ServerSetup = ctx => {
     ...sessions.get(params.id!),
     events: sessions.events(params.id!),
     partial: sessions.partial(params.id!),
+    queued: sessions.queued(params.id!),
   }));
   ctx.route('GET', '/commands', ({ query }) => {
     const session = query.sessionId ? sessions.get(String(query.sessionId)) : undefined;
@@ -35,7 +36,9 @@ const setup: ServerSetup = ctx => {
       mode: sessions.modes().find(m => m.id === body.mode && m.pickable)?.id,
     }),
   );
-  ctx.route('POST', '/sessions/:id/messages', ({ params, body }) => sessions.send(params.id!, requireString(body, 'text'), true));
+  // While it works, a person's message waits for the agent's next step instead of being refused.
+  ctx.route('POST', '/sessions/:id/messages', ({ params, body }) => sessions.follow(params.id!, requireString(body, 'text')));
+  ctx.route('DELETE', '/sessions/:id/queued/:queuedId', ({ params }) => sessions.unqueue(params.id!, params.queuedId!));
   ctx.route('POST', '/sessions/:id/restore', ({ params, body }) => sessions.restore(params.id!, Number(body.eventIndex)));
   ctx.route('POST', '/sessions/:id/stop', ({ params }) => {
     if (sessions.get(params.id!).status !== 'working') throw new HttpError(409, 'The session is not working');
