@@ -187,7 +187,12 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
           ))}
           {working && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LoaderCircle size={14} className="animate-spin" /> Working for {elapsed(asked)}
+              <LoaderCircle size={14} className="shrink-0 animate-spin" />
+              <span className="min-w-0 truncate">
+                Working for {elapsed(asked)}
+                {/* What it is doing this moment, so a long wait reads as progress. */}
+                {session.data.activity && !/^working$/i.test(session.data.activity) && <span className="text-muted-foreground/80"> · {session.data.activity}</span>}
+              </span>
             </p>
           )}
           <div ref={end} />
