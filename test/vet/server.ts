@@ -207,7 +207,7 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
       emit({ type: 'step', verb: 'Planned', target: '0 of 3 done', output: '→ See what the tests cover\n○ Add /healthz\n○ Test it' });
       emit({ type: 'step', verb: 'Ran', target: 'npm test', output: '12 passed' });
       writeFileSync(join(session.workdir, 'health'), `ok ${++change}\n`);
-      emit({ type: 'step', verb: 'Wrote', target: 'health' });
+      emit({ type: 'step', verb: 'Edited', target: 'health', output: `- ok ${change - 1}\n+ ok ${change}` });
       if (tools.ui) {
         const el = (type: string, props: object, children: string[] = []) => ({ type, props, children });
         await useTool(tools.ui, 'ui_show', {

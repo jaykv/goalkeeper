@@ -15,6 +15,14 @@ const VERBS: Record<string, [string, string]> = {
   Agent: ['Delegated', 'description'],
 };
 
+/** What an edit or a new file changed, as -/+ lines the chat tints. Long ones are cut. */
+function changeOf(tool: string, input: any): string | undefined {
+  const lines = (text: unknown, mark: string) => String(text ?? '').split('\n').slice(0, 40).map(l => `${mark} ${l}`);
+  if (tool === 'Edit' && typeof input?.new_string === 'string') return [...lines(input.old_string, '-'), ...lines(input.new_string, '+')].join('\n');
+  if (tool === 'Write' && typeof input?.content === 'string') return lines(input.content, '+').join('\n');
+  return undefined;
+}
+
 /** Turns Claude Code's stream-json lines into session events. */
 export function createParser(workdir: string, emit: (event: RunnerEvent) => void) {
   const pending = new Map<string, { verb: string; target: string; plan?: string }>();
@@ -59,7 +67,7 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
           // Its plan, as a checklist the chat can draw: ✓ done, → doing now, ○ not started.
           const plan = todos.map(t => `${t.status === 'completed' ? '✓' : t.status === 'in_progress' ? '→' : '○'} ${t.content ?? ''}`).join('\n');
           pending.set(block.id, { verb: 'Planned', target: `${todos.filter(t => t.status === 'completed').length} of ${todos.length} done`, plan });
-        } else pending.set(block.id, { verb, target: String(block.input?.[key] ?? '').replace(`${workdir}/`, '') });
+        } else pending.set(block.id, { verb, target: String(block.input?.[key] ?? '').replace(`${workdir}/`, ''), plan: changeOf(block.name, block.input) });
         // Said once the call is whole and before it runs; its result follows as a step.
         emit({ type: 'progress', label: progressLabel(block.name, block.input, workdir) });
       }
@@ -68,7 +76,8 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
         if (!found) continue;
         pending.delete(block.tool_use_id);
         const { plan, ...step } = found;
-        if (plan !== undefined) {
+        // A plan, or what an edit changed, says more than the tool's "file updated"; a failure keeps its own words.
+        if (plan !== undefined && !block.is_error) {
           emit({ type: 'step', ...step, output: plan });
           continue;
         }

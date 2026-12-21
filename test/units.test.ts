@@ -52,11 +52,13 @@ describe('Claude Code output', () => {
     parser.line('{"type":"stream_event","event":{"delta":{"type":"thinking_delta","thinking":"b"}}}');
     parser.line('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"2","name":"TodoWrite","input":{"todos":[{"content":"Read","status":"completed"},{"content":"Fix","status":"in_progress"},{"content":"Test","status":"pending"}]}}]}}');
     parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"2","content":"Todos have been modified"}]}}');
+    parser.line('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"3","name":"Edit","input":{"file_path":"/w/a.ts","old_string":"a","new_string":"b\\nc"}}]}}');
+    parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"3","content":"updated"}]}}');
     parser.line('not json');
     expect(parser.state.resumeId).toBe('abc');
     // Reasoning as it streams is said once, not once a piece.
     expect(said.filter(l => l === 'Thinking')).toHaveLength(1);
-    expect(events).toEqual([{ type: 'step', verb: 'Read', target: 'a.ts', output: 'body' }, { type: 'thought', text: 'It reads fine.' }, { type: 'text', text: 'Done' }, { type: 'step', verb: 'Planned', target: '1 of 3 done', output: '✓ Read\n→ Fix\n○ Test' }]);
+    expect(events).toEqual([{ type: 'step', verb: 'Read', target: 'a.ts', output: 'body' }, { type: 'thought', text: 'It reads fine.' }, { type: 'text', text: 'Done' }, { type: 'step', verb: 'Planned', target: '1 of 3 done', output: '✓ Read\n→ Fix\n○ Test' }, { type: 'step', verb: 'Edited', target: 'a.ts', output: '- a\n+ b\n+ c' }]);
   });
 });
 

@@ -226,7 +226,18 @@ function Event({ event, onRestore, onEdit, onRetry, latestPlan }: { event: Sessi
         {label}
         <ChevronRight size={13} className="ml-auto shrink-0 text-muted-foreground transition-transform group-open/step:rotate-90" aria-hidden />
       </summary>
-      <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-card p-2 text-xs">{event.output}</pre>
+      {/^[-+] /.test(event.output) && event.output.split('\n').every(l => /^[-+] /.test(l)) ? (
+        // What an edit changed: removed lines tinted red, added green.
+        <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-card py-2 text-xs">
+          {event.output.split('\n').map((line, i) => (
+            <span key={i} className={`block px-2 ${line[0] === '+' ? 'bg-green-500/10 text-green-900 dark:text-green-300' : 'bg-red-500/10 text-red-900 dark:text-red-300'}`}>
+              {line}
+            </span>
+          ))}
+        </pre>
+      ) : (
+        <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-card p-2 text-xs">{event.output}</pre>
+      )}
     </details>
   );
 }
