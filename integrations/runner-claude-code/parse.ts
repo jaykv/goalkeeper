@@ -8,6 +8,11 @@ const VERBS: Record<string, [string, string]> = {
   Write: ['Wrote', 'file_path'],
   Glob: ['Searched', 'pattern'],
   Grep: ['Searched', 'pattern'],
+  WebFetch: ['Fetched', 'url'],
+  WebSearch: ['Searched the web for', 'query'],
+  // A subagent: what it was handed, so its own steps that follow read as its work.
+  Task: ['Delegated', 'description'],
+  Agent: ['Delegated', 'description'],
 };
 
 /** Turns Claude Code's stream-json lines into session events. */

@@ -1,7 +1,7 @@
 import { AskFirst, Button, Empty, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { ArrowDown, Check, Circle, CircleCheck, Lightbulb, ListChecks, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
+import { ArrowDown, Check, Circle, CircleCheck, Lightbulb, ListChecks, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Users, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Composer } from './Composer.tsx';
@@ -237,8 +237,10 @@ function stepIcon(verb: string) {
   if (/^(ran|run|exec|bash|shell)/.test(v)) return SquareTerminal;
   if (/^(wrote|write|edit|creat|chang|updat|delet|mov)/.test(v)) return Pencil;
   if (/^(read|open|view|list)/.test(v)) return FileText;
+  if (/^searched the web/.test(v)) return Globe;
   if (/^(search|grep|find|glob)/.test(v)) return Search;
   if (/^(fetch|brows|visit|navigat|request)/.test(v)) return Globe;
+  if (/^delegat/.test(v)) return Users;
   return Wrench;
 }
 
