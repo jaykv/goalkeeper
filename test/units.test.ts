@@ -46,10 +46,10 @@ describe('Claude Code output', () => {
     parser.line('{"type":"system","subtype":"init","session_id":"abc"}');
     parser.line('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Read","input":{"file_path":"/w/a.ts"}}]}}');
     parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"1","content":"body"}]}}');
-    parser.line('{"type":"assistant","message":{"content":[{"type":"text","text":"Done"}]}}');
+    parser.line('{"type":"assistant","message":{"content":[{"type":"thinking","thinking":" It reads fine. "},{"type":"thinking","thinking":""},{"type":"text","text":"Done"}]}}');
     parser.line('not json');
     expect(parser.state.resumeId).toBe('abc');
-    expect(events).toEqual([{ type: 'step', verb: 'Read', target: 'a.ts', output: 'body' }, { type: 'text', text: 'Done' }]);
+    expect(events).toEqual([{ type: 'step', verb: 'Read', target: 'a.ts', output: 'body' }, { type: 'thought', text: 'It reads fine.' }, { type: 'text', text: 'Done' }]);
   });
 });
 

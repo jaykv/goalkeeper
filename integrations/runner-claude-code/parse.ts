@@ -37,6 +37,9 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
     const content = message.message?.content;
     if (!Array.isArray(content)) return;
     for (const block of content) {
+      if (message.type === 'assistant' && block.type === 'thinking' && block.thinking?.trim()) {
+        emit({ type: 'thought', text: block.thinking.trim() });
+      }
       if (message.type === 'assistant' && block.type === 'text' && block.text.trim()) {
         emit({ type: 'text', text: block.text });
       }

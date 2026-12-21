@@ -68,12 +68,20 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
       ...(request.toolHooks && { hooks: mastraHooks(request.toolHooks) }),
     });
     let text = '';
+    let thinking = '';
+    const think = () => {
+      if (thinking.trim()) emit({ type: 'thought', text: thinking.trim() });
+      thinking = '';
+    };
     const flush = () => {
+      think();
       if (text.trim()) emit({ type: 'text', text });
       text = '';
     };
     for await (const chunk of stream.fullStream) {
+      if (chunk.type === 'reasoning-delta') thinking += chunk.payload.text;
       if (chunk.type === 'text-delta') {
+        think();
         text += chunk.payload.text;
         emit({ type: 'delta', text: chunk.payload.text });
       }

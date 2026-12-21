@@ -6,6 +6,8 @@ export type RunnerEvent =
   /** A piece of the reply as it is written; the full 'text' event follows and replaces it. */
   | { type: 'delta'; text: string }
   | { type: 'text'; text: string }
+  /** The model's reasoning, whole, before what it says or does next. */
+  | { type: 'thought'; text: string }
   | { type: 'step'; verb: string; target: string; output?: string }
   /** The agent's context was compacted: detail now lives only in the session's record. */
   | { type: 'compacted' }

@@ -11,6 +11,8 @@ export function record(events: SessionEvent[]): Line[] {
     if (e.type === 'user') return [{ source: e.person ? 'person' : 'claimed', label: e.person ? 'person said' : 'task', text: e.text }];
     if (e.type === 'text') return [{ source: 'claimed', label: 'agent said', text: e.text }];
     if (e.type === 'error') return [{ source: 'observed', label: 'error', text: e.text }];
+    // Its own reasoning on the way: neither a claim it made nor something it saw.
+    if (e.type === 'thought') return [];
     return [{ source: FIRSTHAND.test(e.verb) ? 'observed' : 'claimed', label: e.verb, text: `${e.target}\n${(e.output ?? '').slice(0, 600)}` }];
   });
 }

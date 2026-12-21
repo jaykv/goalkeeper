@@ -1,7 +1,7 @@
 import { AskFirst, Button, Empty, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { ArrowDown, Check, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
+import { ArrowDown, Check, Lightbulb, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Composer } from './Composer.tsx';
@@ -154,6 +154,21 @@ function Event({ event, onRestore, onEdit }: { event: SessionEvent; onRestore?: 
     );
   }
   if (event.type === 'error') return <p className="text-sm text-red-700 dark:text-red-400">{event.text}</p>;
+  if (event.type === 'thought')
+    // Folded to its first line: there to check why it did something, not to read along.
+    return (
+      <details className="group/step text-sm">
+        <summary className="flex list-none items-center gap-2 rounded-md py-0.5 text-muted-foreground hover:bg-card [&::-webkit-details-marker]:hidden">
+          <Lightbulb size={13} className="shrink-0" aria-hidden />
+          <span className="shrink-0">Thought</span>
+          <span className="min-w-0 truncate text-xs italic group-open/step:invisible">{event.text.split('\n')[0]}</span>
+          <ChevronRight size={13} className="ml-auto shrink-0 transition-transform group-open/step:rotate-90" aria-hidden />
+        </summary>
+        <div className="mt-1 border-l-2 border-border pl-3 text-muted-foreground">
+          <Markdown>{event.text}</Markdown>
+        </div>
+      </details>
+    );
   const Icon = stepIcon(event.verb);
   const label = (
     <>
