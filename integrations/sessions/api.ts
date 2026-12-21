@@ -1,14 +1,24 @@
-import type { Session, SessionEvent, Usage } from '@goalkeeper/sdk';
+import type { Session, SessionEvent, StepCall, Usage } from '@goalkeeper/sdk';
 import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
 
 export type RunnerEvent =
   /** A piece of the reply as it is written; the full 'text' event follows and replaces it. */
-  | { type: 'delta'; text: string }
-  | { type: 'text'; text: string }
+  | { type: 'delta'; text: string; agent?: string }
+  | { type: 'text'; text: string; id?: string; agent?: string }
+  /** A piece of the model's reasoning as it arrives; the full 'thought' follows and replaces it. */
+  | { type: 'thinking'; text: string; agent?: string }
   /** The model's reasoning, whole, before what it says or does next. */
-  | { type: 'thought'; text: string }
-  | { type: 'step'; verb: string; target: string; output?: string }
+  | { type: 'thought'; text: string; id?: string; agent?: string; ms?: number }
+  /** A tool call begins. Its 'step', with the same `id`, ends it. All of these are optional for a runner. */
+  | { type: 'call'; id: string; tool: string; agent?: string }
+  /** A piece of the call's arguments, as JSON text. */
+  | { type: 'call-args'; id: string; text: string }
+  /** The arguments are whole and it is about to run. `subagent` names the agent it hands work to. */
+  | { type: 'call-ready'; id: string; input: unknown; subagent?: string }
+  /** What the call has printed so far, a piece at a time. */
+  | { type: 'call-output'; id: string; text: string }
+  | { type: 'step'; verb: string; target: string; output?: string; id?: string; agent?: string; call?: StepCall }
   /** The agent's context was compacted: detail now lives only in the session's record. */
   | { type: 'compacted' }
   /**
@@ -18,6 +28,35 @@ export type RunnerEvent =
   | { type: 'progress'; label: string }
   /** The agent's own slash commands, as it last listed them (ACP's available_commands_update). Not kept in the chat. */
   | { type: 'commands'; commands: AgentCommand[] };
+
+/** Something the agent is in the middle of. */
+export type LiveItem =
+  | { kind: 'text'; id: string; text: string; at: number; agent?: string }
+  | { kind: 'thought'; id: string; text: string; at: number; agent?: string }
+  /** `label` is set once its arguments are whole: what it is doing, in plain words. */
+  | { kind: 'call'; id: string; tool: string; args: string; output: string; label?: string; subagent?: string; at: number; agent?: string };
+
+/** What an integration can tell a session's watchers about: its state, or something it drew that changes in place. */
+export type FeedExtra =
+  | { type: 'state'; snapshot: unknown }
+  | { type: 'state-patch'; patch: JsonPatch }
+  | { type: 'activity'; id: string; activity: string; content: Record<string, unknown> }
+  | { type: 'activity-patch'; id: string; activity: string; patch: JsonPatch }
+  | { type: 'custom'; name: string; value: unknown };
+
+export type JsonPatch = { op: 'add' | 'remove' | 'replace' | 'move' | 'copy' | 'test'; path: string; value?: unknown; from?: string }[];
+
+/** A session as it happens. */
+export type LiveEvent =
+  | { type: 'open'; item: LiveItem }
+  | { type: 'append'; id: string; field: 'text' | 'args' | 'output'; text: string }
+  | { type: 'ready'; id: string; label: string; input?: string; subagent?: string }
+  /** It ended with nothing kept. */
+  | { type: 'close'; id: string }
+  /** Added to the session's record, at this position. */
+  | { type: 'kept'; index: number; event: SessionEvent }
+  | { type: 'session'; session: Session }
+  | FeedExtra;
 
 export interface AgentCommand {
   name: string;
@@ -180,6 +219,12 @@ export interface Sessions {
   addTools(provider: (session: Session) => Record<string, ToolServer>): void;
   /** The reply being written right now. */
   partial(id: string): string;
+  /** Everything it is in the middle of, oldest first. */
+  live(id: string): LiveItem[];
+  /** Tells `see` about everything that happens in a session until the returned function is called; `ended` when the server stops. */
+  watch(id: string, see: (event: LiveEvent) => void, ended?: () => void): () => void;
+  /** Tells a session's watchers about something an integration keeps for it. */
+  publish(id: string, extra: FeedExtra): void;
   /** A person changed files in the session's copy: commit them. */
   recordEdit(id: string, message: string): Session;
   /** Rewrites what a person typed before the agent sees it. */
@@ -204,7 +249,7 @@ export const SessionHook = defineHook<NewSession, Session>('session.create');
 /** Before: the turn is about to run. After: it has ended, however it ended. */
 export const TurnHook = defineHook<TurnStart, Session>('turn');
 /** Each thing the agent says or does, before it is kept or shown. */
-export const TurnEventHook = defineHook<{ session: Session; event: Exclude<RunnerEvent, { type: 'delta' | 'compacted' | 'progress' | 'commands' }> }>('turn.event');
+export const TurnEventHook = defineHook<{ session: Session; event: Extract<RunnerEvent, { type: 'text' | 'thought' | 'step' }> }>('turn.event');
 /** Before: the agent is about to use a tool. Change the input, or throw to deny. */
 export const ToolCallHook = defineHook<ToolCall & { session: Session }, ToolCall & { session: Session; output: unknown }>('tool.call');
 /** Before the agent reads a result: set `feedback` to tell it something, such as what a linter found. */

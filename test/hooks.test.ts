@@ -95,7 +95,7 @@ describe('a mod', () => {
       return found.status !== 'working' && found;
     });
     expect(instructions).toContain('British English');
-    expect(session.events.map((e: any) => e.text ?? `${e.verb} ${e.target}`)).toEqual(['make a file', 'Withheld house rules', 'done']);
+    expect(session.events.filter((e: any) => e.type !== 'turn').map((e: any) => e.text ?? `${e.verb} ${e.target}`)).toEqual(['make a file', 'Withheld house rules', 'done']);
 
     expect((await p.call('POST', '/board/messages', { channel: 'general', text: 'quiet' })).text).toBe('QUIET');
 
@@ -127,7 +127,7 @@ describe('a mod', () => {
       return found.status !== 'working' && found;
     });
     expect(JSON.stringify(session)).not.toContain(value);
-    expect(session.events.at(-1).text).toBe('The key is [API_KEY].');
+    expect(session.events.findLast((e: any) => e.type === 'text').text).toBe('The key is [API_KEY].');
     const post = await p.call('POST', '/board/messages', { channel: 'general', text: `try ${value}` });
     expect(post.text).toBe('try [API_KEY]');
     await p.kernel.stop();
@@ -137,7 +137,7 @@ describe('a mod', () => {
 describe('a refused tool call', () => {
   it('is not shown as having run', () => {
     const events: any[] = [];
-    const parser = createParser('/w', e => e.type !== 'progress' && events.push(e));
+    const parser = createParser('/w', e => e.type === 'step' && events.push(e));
     parser.line(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command: 'rm x' } }] } }));
     parser.line(JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', is_error: true, content: 'PreToolUse:Bash hook error: no' }] } }));
     expect(events).toMatchObject([{ verb: 'Refused', target: 'rm x' }]);

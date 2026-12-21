@@ -1,6 +1,7 @@
-import { requireString, HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
+import { requireString, HttpError, StreamReply, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ReposService } from '../repos/api.ts';
 import { StoreService } from '../store/api.ts';
+import { createTranslator, sse } from './agui.ts';
 import { SessionsService } from './api.ts';
 import { createSessions } from './service.ts';
 
@@ -25,8 +26,23 @@ const setup: ServerSetup = ctx => {
     ...sessions.get(params.id!),
     events: sessions.events(params.id!),
     partial: sessions.partial(params.id!),
+    live: sessions.live(params.id!),
     queued: sessions.queued(params.id!),
   }));
+  // The same session as it happens, in AG-UI events: first what was kept from `from` on and what is under
+  // way, then each thing as it comes. Nothing falls between, since all of it is set up in one step.
+  ctx.route('GET', '/sessions/:id/stream', ({ params, query }) => {
+    const id = sessions.get(params.id!).id;
+    const from = Number(query.from ?? 0);
+    return new StreamReply((send, end) => {
+      const translator = createTranslator({ mark: true });
+      const see = (event: Parameters<typeof translator.translate>[0]) => translator.translate(event).forEach(e => send(sse(e)));
+      sessions.events(id).slice(from).forEach((event, i) => see({ type: 'kept', index: from + i, event }));
+      translator.catchUp(sessions.live(id)).forEach(e => send(sse(e)));
+      see({ type: 'session', session: sessions.get(id) });
+      return sessions.watch(id, see, end);
+    });
+  });
   ctx.route('GET', '/commands', ({ query }) => {
     const session = query.sessionId ? sessions.get(String(query.sessionId)) : undefined;
     const repoId = session?.repoId ?? String(query.repoId ?? '');

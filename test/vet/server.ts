@@ -192,6 +192,44 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
       throw new Error('The release notes page answered with an empty body');
     }
     emit({ type: 'text', text: 'Fetched them: three fixes, no breaking changes.' });
+  } else if (prompt.startsWith('Show me everything')) {
+    // One turn with each thing a runner can stream, at a pace a person can watch.
+    const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+    const type = async (text: string, say: (piece: string) => void, pace = 25) => {
+      for (const piece of text.match(/\S+\s*|\s+/g) ?? []) (say(piece), await wait(pace));
+    };
+    await type('The rate limiter keeps its counts in memory, so two servers each allow the full quota. A shared count fixes that. Redis is already here for sessions.', text => emit({ type: 'thinking', text }));
+    emit({ type: 'thought', text: 'The rate limiter keeps its counts in memory, so two servers each allow the full quota. A shared count fixes that. Redis is already here for sessions.' });
+    const reply = 'I will move the count to Redis, then check it under load with a helper.';
+    await type(reply, text => emit({ type: 'delta', text }));
+    emit({ type: 'text', text: reply });
+    emit({ type: 'step', verb: 'Planned', target: '0 of 3 done', output: '→ Share the count\n○ Check it under load\n○ Run the tests' });
+    const content = Array.from({ length: 14 }, (_, i) => `  // ${i + 1}. count a request, and forget it after the window`).join('\n');
+    emit({ type: 'call', id: 'w1', tool: 'Write' });
+    await type(JSON.stringify({ file_path: `${session.workdir}/src/limit.ts`, content }), text => emit({ type: 'call-args', id: 'w1', text }), 12);
+    emit({ type: 'call-ready', id: 'w1', input: { file_path: `${session.workdir}/src/limit.ts`, content } });
+    await wait(300);
+    emit({ type: 'step', id: 'w1', verb: 'Wrote', target: 'src/limit.ts', output: content.split('\n').map(l => `+ ${l}`).join('\n') });
+    emit({ type: 'step', verb: 'Planned', target: '1 of 3 done', output: '✓ Share the count\n→ Check it under load\n○ Run the tests' });
+    emit({ type: 'call', id: 'a1', tool: 'Task' });
+    emit({ type: 'call-ready', id: 'a1', input: { description: 'Load test the limiter' }, subagent: 'Load tester' });
+    await type('Sending 500 requests from two servers.', text => emit({ type: 'delta', text, agent: 'a1' }), 60);
+    emit({ type: 'text', text: 'Sending 500 requests from two servers.', agent: 'a1' });
+    emit({ type: 'call', id: 'a2', tool: 'Bash', agent: 'a1' });
+    emit({ type: 'call-ready', id: 'a2', input: { command: 'npm run load', description: 'Send 500 requests' } });
+    for (let i = 1; i <= 10; i++) (emit({ type: 'call-output', id: 'a2', text: `${i * 50} sent, ${Math.min(i * 50, 100)} allowed\n` }), await wait(250));
+    emit({ type: 'step', id: 'a2', verb: 'Ran', target: 'npm run load', output: '500 sent, 100 allowed' });
+    emit({ type: 'step', id: 'a1', verb: 'Delegated', target: 'Load test the limiter', output: 'Both servers together allowed **100** of 500, which is the quota.' });
+    emit({ type: 'call', id: 't1', tool: 'Bash' });
+    emit({ type: 'call-ready', id: 't1', input: { command: 'npm test', description: 'Run the tests' } });
+    await wait(700);
+    emit({ type: 'step', id: 't1', verb: 'Ran', target: 'npm test', output: '1 failed: limit.test.ts', call: { tool: 'Bash', failed: true } });
+    emit({ type: 'compacted' });
+    emit({ type: 'step', verb: 'Planned', target: '3 of 3 done', output: '✓ Share the count\n✓ Check it under load\n✓ Run the tests' });
+    const end = 'Both servers now share one count. One old test expected the bug; I left it for you to look at.';
+    await type(end, text => emit({ type: 'delta', text }));
+    emit({ type: 'text', text: end });
+    return { inputTokens: 48_200, outputTokens: 2_300, costUsd: 0.21, contextTokens: 61_000, contextWindow: 200_000 };
   } else if (prompt.startsWith('Try the')) {
     // Two ways side by side; the bigger score wins.
     writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');

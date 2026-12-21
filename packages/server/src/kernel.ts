@@ -118,6 +118,7 @@ export class Kernel {
   private readonly vault: Vault;
   private readonly privatePaths: string[];
   private inbounds = new Map<string, (request: InboundRequest) => InboundReply | Promise<InboundReply>>();
+  private inboundLimits = new Map<string, number>();
   /** Secrets taken out of the environment. */
   private readonly held: Map<string, string>;
   private readonly statePath: string;
@@ -227,6 +228,11 @@ export class Kernel {
     if (held) throw new HttpError(409, held);
   }
 
+  /** The most an address outside the token reads. */
+  inboundLimit(path: string): number {
+    return this.inboundLimits.get(path) ?? 1_000_000;
+  }
+
   async receive(path: string, request: InboundRequest): Promise<InboundReply> {
     const handler = this.inbounds.get(path);
     if (!handler) throw new HttpError(404, 'Nothing here');
@@ -261,6 +267,7 @@ export class Kernel {
     this.services.clear();
     this.holds = [];
     this.inbounds.clear();
+    this.inboundLimits.clear();
     this.hooks.clear();
     this.active.clear();
     this.failed.clear();
@@ -383,10 +390,11 @@ export class Kernel {
       },
       vault: this.vault,
       privatePaths: this.privatePaths,
-      inbound: (path, handler) => {
+      inbound: (path, handler, options) => {
         const key = path.replace(/^\//, '');
         if (this.inbounds.has(key)) throw new Error(`/in/${key} is already taken`);
         this.inbounds.set(key, handler);
+        if (options?.maxBytes) this.inboundLimits.set(key, options.maxBytes);
       },
       provide: <T>(key: ServiceKey<T>, value: T) => {
         if (this.services.has(key.id)) throw new Error(`"${key.id}" is already provided`);

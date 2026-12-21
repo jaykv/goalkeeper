@@ -54,16 +54,37 @@ export interface Usage {
   inputTokens?: number;
   outputTokens?: number;
   costUsd?: number;
+  /** How much of the model's context the conversation fills, and how much there is. */
+  contextTokens?: number;
+  contextWindow?: number;
 }
 
+/** The tool call behind a step, as its runner reported it. */
+export interface StepCall {
+  /** The runner's own name for the tool: "Bash", "mcp__ui__ui_show". */
+  tool: string;
+  /** Its arguments as JSON, cut when long. */
+  input?: string;
+  ms?: number;
+  failed?: boolean;
+  /** The call handed work to another agent; that agent's own events carry this step's id as `agent`. */
+  subagent?: string;
+}
+
+/**
+ * What a session keeps. `id` is the one the event had while it was being written, so whoever watched it
+ * arrive knows it again; `agent` is the id of the step that delegated to the agent it came from.
+ */
 export type SessionEvent =
   /** `checkpoint` is the commit the files were at before this message. */
-  | { type: 'user'; text: string; at: number; checkpoint?: string; person?: boolean }
-  | { type: 'text'; text: string; at: number }
+  | { type: 'user'; text: string; at: number; checkpoint?: string; person?: boolean; id?: string }
+  | { type: 'text'; text: string; at: number; id?: string; agent?: string }
   /** What the model reasoned before it answered or acted, where its runner gives it. Shown folded. */
-  | { type: 'thought'; text: string; at: number }
-  | { type: 'step'; verb: string; target: string; output?: string; at: number }
-  | { type: 'error'; text: string; at: number };
+  | { type: 'thought'; text: string; at: number; id?: string; agent?: string; ms?: number }
+  | { type: 'step'; verb: string; target: string; output?: string; at: number; id?: string; agent?: string; call?: StepCall }
+  | { type: 'error'; text: string; at: number }
+  /** A turn that finished: how long it took and what it used. */
+  | { type: 'turn'; ms: number; usage?: Usage; model?: string; at: number };
 
 /** A standing owner of an outcome. It is given a goal, not a backlog. */
 export interface Bot {

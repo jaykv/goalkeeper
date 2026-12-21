@@ -7,7 +7,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { setCurrentRepo, useCurrentRepo } from '../repos/ui.tsx';
-import { Chat, type SessionDetail } from './Chat.tsx';
+import { Chat } from './Chat.tsx';
+import type { SessionDetail } from './follow.ts';
 import { Composer } from './Composer.tsx';
 
 interface RunnerInfo {

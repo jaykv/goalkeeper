@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      '@ag-ui/client':
+        specifier: 1.0.6
+        version: 1.0.6(zod@4.6.7)
+      '@ag-ui/core':
+        specifier: 1.0.6
+        version: 1.0.6(zod@4.6.7)
       '@agentclientprotocol/sdk':
         specifier: ^2.12.1
         version: 2.12.1(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
@@ -25,10 +31,10 @@ importers:
         version: 0.23.2(react@19.3.1)(zod@4.6.7)
       '@mastra/core':
         specifier: 1.87.0
-        version: 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+        version: 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@mastra/mcp':
         specifier: 2.12.0
-        version: 2.12.0(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tsx@4.23.15)(zod@4.6.7)
+        version: 2.12.0(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tsx@4.23.15)(zod@4.6.7)
       '@orama/orama':
         specifier: ^3.1.18
         version: 3.1.18
@@ -59,7 +65,7 @@ importers:
         version: 6.2.5
       '@mastra/playground-ui':
         specifier: 72.0.0
-        version: 72.0.0(e24fbac2540891d1f54d84815c9c455e)
+        version: 72.0.0(b2cbcf853abcc19216ed6e53efb4edb0)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -149,6 +155,29 @@ packages:
         optional: true
       express:
         optional: true
+
+  '@ag-ui/client@1.0.6':
+    resolution: {integrity: sha512-lJDAG5Oxzxd56QHuO0BUsLp8fwQNNBHnyWVUuo0OXYQDs9p1SDW3b/uPeLFmVk0WtNCZy/6GT+6IPl0lXCKm8w==}
+    peerDependencies:
+      zod: ^3.25.18 || ^4.0.0
+
+  '@ag-ui/core@1.0.6':
+    resolution: {integrity: sha512-R3g9Jqbo2YzxbLMGkafkcUdZL/9Kjgp1LxrmyxfHxQGprGmiVc1vEIb23q8EyONtkHwpZABAM/TkxyK3Z3n+BA==}
+    peerDependencies:
+      zod: ^3.25.18 || ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
+  '@ag-ui/encoder@1.0.6':
+    resolution: {integrity: sha512-K7ZfM3ki7MU5MFk6o4zARnrT8AF8PWtG48cqgW7wkrEDEaZdIhRcUUC+llD8A5Q0C5Rthbwd5vfgbGFmi7IQAQ==}
+    peerDependencies:
+      zod: ^3.25.18 || ^4.0.0
+
+  '@ag-ui/proto@1.0.6':
+    resolution: {integrity: sha512-D4eu3zvUfJCEuwiolursFZhXgC9UUDfQ6EceGTnsW8HrajmNMBLHWG6FjIgGZgZj1foYWeYP8GDMYc7ITbwWkg==}
+    peerDependencies:
+      zod: ^3.25.18 || ^4.0.0
 
   '@agent-browser/cli-darwin-arm64@0.45.0':
     resolution: {integrity: sha512-5oXJso0waXDJ4JhRlf0HMFWPfzCVGCDsAmQKrN05cDluqCCUj55ImWK0XEtiFkjwdJDpHJIJV3f6OOJD+K85Bg==}
@@ -261,6 +290,9 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  '@bufbuild/protobuf@2.17.0':
+    resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
 
   '@chat-adapter/catalog@4.45.0':
     resolution: {integrity: sha512-oP8ySvXTYRVRIusTehLTvpwynMLkEcaFZBASZRDDfNFZzSO02xQX1kVgMAz4VbtiMTMU6k01tjZE4KEDbrmonA==}
@@ -1490,6 +1522,9 @@ packages:
   '@types/use-sync-external-store@0.0.6':
     resolution: {integrity: sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg==}
 
+  '@types/uuid@10.0.0':
+    resolution: {integrity: sha512-7gqG38EyHgyP1S+7+xomFtL+ZNHcKv6DwNaCZmJmo1vgMugyF3TCnXVg4t1uk89mLNwnLtnY3TpOpCOyp1/xHQ==}
+
   '@types/web-push@3.6.4':
     resolution: {integrity: sha512-GnJmSr40H3RAnj0s34FNTcJi1hmWFV5KXugE0mYWnYhgTAHLJ/dJKAwDmvPJYMke0RplY2XE9LnM4hqSqKIjhQ==}
 
@@ -1709,6 +1744,9 @@ packages:
 
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
+
+  compare-versions@6.1.1:
+    resolution: {integrity: sha512-4hm4VPpIecmlg59CHXnRDnqGplJFrbLG4aFEl5vl6cK1u76ws3LLvX7ikFnTDl5vo39sjWD6AaDPYodJp/NNHg==}
 
   content-disposition@2.0.1:
     resolution: {integrity: sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==}
@@ -1996,6 +2034,9 @@ packages:
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
+
+  fast-json-patch@3.2.0:
+    resolution: {integrity: sha512-JQ78E0/weVAUtOee0I+slR2iSdCVy6X88YHHYe5iBQB/QBD61mjYa9DZ0JZexBPoBrf0saegEDmvb26me4FksQ==}
 
   fast-uri@3.1.9:
     resolution: {integrity: sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==}
@@ -2862,6 +2903,9 @@ packages:
     resolution: {integrity: sha512-bpowRfGjEPe8t9R6fJIzhwmyCGAXwKvxBUsgJm+bJukwdcWmUXbMo7p22w7aYmQBPQTUMNqMV39YX0kMou3z8w==}
     engines: {node: '>= 18'}
 
+  rxjs@7.8.1:
+    resolution: {integrity: sha512-AA3TVj+0A2iuIoQkWEK/tqFjBq2j+6PO6Y0zJcvzLAFhEFIO3HL0vls9hWLncZbAAbK0mar7oZ4V079I/qPMxg==}
+
   safe-buffer@5.2.1:
     resolution: {integrity: sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ==}
 
@@ -3006,6 +3050,7 @@ packages:
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
+    deprecated: Versions prior to 1.5.0 are no longer maintained. Please update to version 1.5.0+
 
   type-fest@4.41.0:
     resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
@@ -3052,6 +3097,9 @@ packages:
   unpipe@1.0.0:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
     engines: {node: '>= 0.8'}
+
+  untruncate-json@0.0.1:
+    resolution: {integrity: sha512-4W9enDK4X1y1s2S/Rz7ysw6kDuMS3VmRjMFg7GZrNO+98OSe+x5Lh7PKYoVjy3lW/1wmhs6HW0lusnQRHgMarA==}
 
   use-callback-ref@1.3.3:
     resolution: {integrity: sha512-jQL3lRnocaFtu3V00JToYz/4QkNWswxijDaCVNZRiRTO3HQDLsdu1ZtmIUvV4yPp+rvWm5j0y0TG/S61cuijTg==}
@@ -3267,18 +3315,49 @@ packages:
 
 snapshots:
 
-  '@a2a-js/sdk@0.3.14(express@5.3.0)':
+  '@a2a-js/sdk@0.3.14(@bufbuild/protobuf@2.17.0)(express@5.3.0)':
     dependencies:
       uuid: 11.1.1
     optionalDependencies:
+      '@bufbuild/protobuf': 2.17.0
       express: 5.3.0
 
-  '@a2a-js/sdk@1.0.1(express@5.3.0)':
+  '@a2a-js/sdk@1.0.1(@bufbuild/protobuf@2.17.0)(express@5.3.0)':
     dependencies:
       jose: 6.2.19
       uuid: 11.1.1
     optionalDependencies:
+      '@bufbuild/protobuf': 2.17.0
       express: 5.3.0
+
+  '@ag-ui/client@1.0.6(zod@4.6.7)':
+    dependencies:
+      '@ag-ui/core': 1.0.6(zod@4.6.7)
+      '@ag-ui/encoder': 1.0.6(zod@4.6.7)
+      '@ag-ui/proto': 1.0.6(zod@4.6.7)
+      '@types/uuid': 10.0.0
+      compare-versions: 6.1.1
+      fast-json-patch: 3.2.0
+      rxjs: 7.8.1
+      untruncate-json: 0.0.1
+      uuid: 11.1.1
+      zod: 4.6.7
+
+  '@ag-ui/core@1.0.6(zod@4.6.7)':
+    optionalDependencies:
+      zod: 4.6.7
+
+  '@ag-ui/encoder@1.0.6(zod@4.6.7)':
+    dependencies:
+      '@ag-ui/core': 1.0.6(zod@4.6.7)
+      '@ag-ui/proto': 1.0.6(zod@4.6.7)
+      zod: 4.6.7
+
+  '@ag-ui/proto@1.0.6(zod@4.6.7)':
+    dependencies:
+      '@ag-ui/core': 1.0.6(zod@4.6.7)
+      '@bufbuild/protobuf': 2.17.0
+      zod: 4.6.7
 
   '@agent-browser/cli-darwin-arm64@0.45.0':
     optional: true
@@ -3372,6 +3451,8 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
+
+  '@bufbuild/protobuf@2.17.0': {}
 
   '@chat-adapter/catalog@4.45.0': {}
 
@@ -3712,15 +3793,15 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@mastra/ai-sdk@1.12.2(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/ai-sdk@1.12.2(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       zod: 4.6.7
 
-  '@mastra/client-js@1.63.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/client-js@1.63.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@lukeed/uuid': 2.0.1
-      '@mastra/core': 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@mastra/schema-compat': 1.4.2(zod@4.6.7)
       canonicalize: 1.0.8
       jose: 6.2.19
@@ -3748,10 +3829,10 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  '@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14(express@5.3.0)'
-      '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1(express@5.3.0)'
+      '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14(@bufbuild/protobuf@2.17.0)(express@5.3.0)'
+      '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1(@bufbuild/protobuf@2.17.0)(express@5.3.0)'
       '@ai-sdk/provider-utils-v6': '@ai-sdk/provider-utils@4.0.66(zod@4.6.7)'
       '@ai-sdk/provider-utils-v7': '@ai-sdk/provider-utils@5.0.81(zod@4.6.7)'
       '@ai-sdk/provider-v5': '@ai-sdk/provider@2.0.5'
@@ -3775,7 +3856,7 @@ snapshots:
       p-map: 7.1.1
       p-retry: 7.1.1
       picomatch: 4.0.7
-      posthog-node: 5.74.0
+      posthog-node: 5.74.0(rxjs@7.8.1)
       re2js: 2.10.0
       ws: 8.23.1
       xxhash-wasm: 1.1.0
@@ -3802,17 +3883,17 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  '@mastra/json-render@0.2.0(@json-render/core@0.22.0(zod@4.6.7))(@json-render/react@0.22.0(react@19.3.1)(zod@4.6.7))(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/json-render@0.2.0(@json-render/core@0.22.0(zod@4.6.7))(@json-render/react@0.22.0(react@19.3.1)(zod@4.6.7))(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@json-render/core': 0.22.0(zod@4.6.7)
-      '@mastra/core': 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@json-render/react': 0.22.0(react@19.3.1)(zod@4.6.7)
 
-  '@mastra/mcp@2.12.0(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tsx@4.23.15)(zod@4.6.7)':
+  '@mastra/mcp@2.12.0(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tsx@4.23.15)(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@modelcontextprotocol/client': 2.4.0
       '@modelcontextprotocol/core': 2.4.0
       '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -3826,9 +3907,9 @@ snapshots:
       - react
       - react-dom
 
-  '@mastra/memory@1.42.0(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))':
+  '@mastra/memory@1.42.0(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@mastra/schema-compat': 1.4.2(zod@4.6.7)
       async-mutex: 0.5.0
       diff: 9.0.0
@@ -3840,7 +3921,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mastra/playground-ui@72.0.0(e24fbac2540891d1f54d84815c9c455e)':
+  '@mastra/playground-ui@72.0.0(b2cbcf853abcc19216ed6e53efb4edb0)':
     dependencies:
       '@autoform/core': 3.0.0
       '@autoform/react': 4.0.0(@hookform/resolvers@3.10.0(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1)))(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
@@ -3862,12 +3943,12 @@ snapshots:
       '@lezer/common': 1.5.7
       '@lezer/highlight': 1.2.5
       '@lukeed/uuid': 2.0.1
-      '@mastra/ai-sdk': 1.12.2(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
-      '@mastra/client-js': 1.63.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
-      '@mastra/core': 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
-      '@mastra/json-render': 0.2.0(@json-render/core@0.22.0(zod@4.6.7))(@json-render/react@0.22.0(react@19.3.1)(zod@4.6.7))(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
-      '@mastra/memory': 1.42.0(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))
-      '@mastra/react': 1.17.0(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(express@5.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/ai-sdk': 1.12.2(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
+      '@mastra/client-js': 1.63.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/json-render': 0.2.0(@json-render/core@0.22.0(zod@4.6.7))(@json-render/react@0.22.0(react@19.3.1)(zod@4.6.7))(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
+      '@mastra/memory': 1.42.0(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))
+      '@mastra/react': 1.17.0(@bufbuild/protobuf@2.17.0)(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(express@5.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@mcp-ui/client': 7.1.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@nangohq/frontend': 0.71.9
       '@pierre/diffs': 1.5.1(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3921,11 +4002,11 @@ snapshots:
       - redux
       - supports-color
 
-  '@mastra/react@1.17.0(@mastra/core@1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(express@5.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/react@1.17.0(@bufbuild/protobuf@2.17.0)(@mastra/core@1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(express@5.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@lukeed/uuid': 2.0.1
-      '@mastra/client-js': 1.63.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
-      '@mastra/core': 1.87.0(express@5.3.0)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/client-js': 1.63.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      '@mastra/core': 1.87.0(@bufbuild/protobuf@2.17.0)(express@5.3.0)(rxjs@7.8.1)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@radix-ui/react-tooltip': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       hast-util-to-jsx-runtime: 2.3.7
       lucide-react: 1.87.0(@types/react@19.3.3)(react@19.3.1)
@@ -3968,7 +4049,7 @@ snapshots:
 
   '@mcp-ui/client@7.1.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@modelcontextprotocol/ext-apps': 1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)
+      '@modelcontextprotocol/ext-apps': 1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@3.25.76))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)
       '@modelcontextprotocol/sdk': 1.32.2(zod@3.25.76)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -3991,7 +4072,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/ext-apps@1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)':
+  '@modelcontextprotocol/ext-apps@1.7.5(@modelcontextprotocol/sdk@1.32.2(zod@3.25.76))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@3.25.76)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@3.25.76)
       '@standard-schema/spec': 1.1.0
@@ -4655,6 +4736,8 @@ snapshots:
 
   '@types/use-sync-external-store@0.0.6': {}
 
+  '@types/uuid@10.0.0': {}
+
   '@types/web-push@3.6.4':
     dependencies:
       '@types/node': 22.20.7
@@ -4895,6 +4978,8 @@ snapshots:
       delayed-stream: 1.0.0
 
   comma-separated-tokens@2.0.3: {}
+
+  compare-versions@6.1.1: {}
 
   content-disposition@2.0.1: {}
 
@@ -5191,6 +5276,8 @@ snapshots:
   extend@3.0.2: {}
 
   fast-deep-equal@3.1.3: {}
+
+  fast-json-patch@3.2.0: {}
 
   fast-uri@3.1.9: {}
 
@@ -6002,9 +6089,11 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  posthog-node@5.74.0:
+  posthog-node@5.74.0(rxjs@7.8.1):
     dependencies:
       '@posthog/core': 1.71.2
+    optionalDependencies:
+      rxjs: 7.8.1
 
   prettier@3.10.2: {}
 
@@ -6270,6 +6359,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  rxjs@7.8.1:
+    dependencies:
+      tslib: 2.9.1
+
   safe-buffer@5.2.1: {}
 
   safer-buffer@2.1.2: {}
@@ -6478,6 +6571,8 @@ snapshots:
       unist-util-visit-parents: 6.1.0
 
   unpipe@1.0.0: {}
+
+  untruncate-json@0.0.1: {}
 
   use-callback-ref@1.3.3(@types/react@19.3.3)(react@19.3.1):
     dependencies:

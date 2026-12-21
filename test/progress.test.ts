@@ -19,7 +19,10 @@ describe('tool progress labels', () => {
     const events: RunnerEvent[] = [];
     const { line } = createParser('/w', e => events.push(e));
     line(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Write', input: { file_path: '/w/notes.md', content: 'x' } }] } }));
-    expect(events).toEqual([{ type: 'progress', label: 'Writing notes.md' }]);
+    expect(events).toEqual([
+      { type: 'call', id: 't1', tool: 'Write' },
+      { type: 'call-ready', id: 't1', input: { file_path: '/w/notes.md', content: 'x' } },
+    ]);
     line(JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } }));
     expect(events.at(-1)).toMatchObject({ type: 'step', verb: 'Wrote', target: 'notes.md' });
   });

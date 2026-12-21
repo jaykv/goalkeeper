@@ -46,10 +46,13 @@ describe('the Mastra runner', () => {
     expect(events.filter(e => e.type === 'delta').map(e => e.text)).toEqual(['All ', 'done.']);
     events.splice(0, events.length, ...events.filter(e => e.type !== 'delta'));
     expect(events).toEqual([
-      { type: 'progress', label: 'Running echo from-sandbox' },
+      { type: 'call', id: '1', tool: 'mastra_workspace_execute_command' },
+      { type: 'call-ready', id: '1', input: { command: 'echo from-sandbox' } },
+      // What the command prints reaches the chat while it runs.
+      { type: 'call-output', id: '1', text: 'from-sandbox\n' },
       expect.objectContaining({ type: 'step', verb: 'execute_command', target: 'echo from-sandbox' }),
       { type: 'text', text: 'All done.' },
     ]);
-    expect(events[1].output).toContain('from-sandbox');
+    expect(events[3].output).toContain('from-sandbox');
   });
 });

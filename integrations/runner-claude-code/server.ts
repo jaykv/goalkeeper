@@ -6,7 +6,7 @@ import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { SessionsService, type AgentRunner, type RunRequest, type RunnerModel, type ToolServer } from '../sessions/api.ts';
 import { readInside } from '../repos/api.ts';
 import { othersSignIns } from '../runner-acp/api.ts';
-import { createParser } from './parse.ts';
+import { createParser, planFrom } from './parse.ts';
 import { serveToolHooks } from './tool-hooks.ts';
 
 const isFile = (path: string) => {
@@ -47,7 +47,10 @@ export function claudeArgs(
   model?: string,
 ): string[] {
   const chosen = model && model !== 'default' ? model : process.env.GOALKEEPER_CLAUDE_MODEL;
-  const tools = readOnly ? 'Bash,Read,Glob,Grep' : 'Bash,Read,Edit,Write,Glob,Grep';
+  // Its plan (TodoWrite in older versions, tasks in newer ones) and helpers of its own, which get these same
+  // tools and the same sandbox. Not the web tools: they would reach past the hosts its sandbox is allowed.
+  const plan = 'TodoWrite,TaskCreate,TaskUpdate';
+  const tools = readOnly ? `Bash,Read,Glob,Grep,${plan}` : `Bash,Read,Edit,Write,Glob,Grep,Task,${plan}`;
   const allowed = [tools, ...Object.keys(servers).map(name => `mcp__${name}`)].join(',');
   return [
     '--print',
@@ -98,25 +101,28 @@ export const MODELS: RunnerModel[] = [
   { id: 'haiku', label: 'Haiku (fastest)', tier: 'fast' },
 ];
 
-let installed: boolean | undefined;
-const hasCli = () => {
-  if (installed === undefined) {
+/** What the CLI says it can do; empty when it is not there. */
+let help: string | undefined;
+const cliHelp = () => {
+  if (help === undefined) {
     try {
-      execFileSync('claude', ['--version'], { stdio: 'ignore' });
-      installed = true;
+      help = execFileSync('claude', ['--help'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) || ' ';
     } catch {
-      installed = false;
+      help = '';
     }
   }
-  return installed;
+  return help;
 };
+const hasCli = () => !!cliHelp();
+/** Newer versions also send what its helpers say; an older one would refuse to start with the option. */
+const extraArgs = () => (cliHelp().includes('--forward-subagent-text') ? ['--forward-subagent-text'] : []);
 
 const runner = (private_: string[], exchange: string): AgentRunner => ({
   id: 'claude-code',
   label: 'Claude Code',
   unavailable: () => (hasCli() ? undefined : 'the `claude` CLI is not installed'),
   models: () => MODELS,
-  run: ({ session, prompt, instructions, readOnly, env, tools, network, signal, emit, toolHooks }) =>
+  run: ({ session, prompt, instructions, history, readOnly, env, tools, network, signal, emit, toolHooks }) =>
     new Promise((resolve, reject) => {
       // Each session stands alone: no memory carried in from, or written to, your own Claude Code.
       const childEnv: NodeJS.ProcessEnv = { ...process.env, ...env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
@@ -124,13 +130,13 @@ const runner = (private_: string[], exchange: string): AgentRunner => ({
       delete childEnv.CLAUDECODE;
       delete childEnv.CLAUDE_CODE_ENTRYPOINT;
       const mods = toolHooks && serveToolHooks(join(exchange, session.id), toolHooks);
-      const child = spawn('claude', claudeArgs(readOnly, [instructions, repoGuide(session.workdir)].filter(Boolean).join('\n\n'), session.resumeId, mcpServers(tools), network, private_, mods?.settings, session.model), {
+      const child = spawn('claude', [...claudeArgs(readOnly, [instructions, repoGuide(session.workdir)].filter(Boolean).join('\n\n'), session.resumeId, mcpServers(tools), network, private_, mods?.settings, session.model), ...extraArgs()], {
         cwd: session.workdir,
         env: childEnv,
         signal,
         stdio: ['pipe', 'pipe', 'pipe'],
       });
-      const parser = createParser(session.workdir, emit);
+      const parser = createParser(session.workdir, emit, session.resumeId ? planFrom(history) : undefined);
       let stderr = '';
       // A server the agent left running in the background keeps the CLI alive after its answer.
       // Give it a moment to leave by itself, then stop it, which takes its background tasks too.

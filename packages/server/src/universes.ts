@@ -176,6 +176,7 @@ export class Universes implements UniverseHost {
   catalogue = async () => (await this.ready, this.kernel.list());
   setEnabled = async (id: string, enabled: boolean) => (await this.ready, this.kernel.setEnabled(id, enabled));
   configure = async (id: string, values: Record<string, unknown>) => (await this.ready, this.kernel.configure(id, values));
+  inboundLimit = (path: string) => this.kernel.inboundLimit(path);
   receive = async (path: string, request: InboundRequest) => (await this.ready, this.kernel.receive(path, request));
   handle = async (method: string, path: string, query: Record<string, string>, body: unknown) => (await this.ready, this.kernel.handle(method, path, query, body));
 }

@@ -42,8 +42,8 @@ describe('a Bot plan', () => {
 describe('Claude Code output', () => {
   it('becomes text and steps', () => {
     const events: any[] = [];
-    const said: string[] = [];
-    const parser = createParser('/w', e => (e.type === 'progress' ? said.push(e.label) : events.push(e)));
+    const live: any[] = [];
+    const parser = createParser('/w', e => (['step', 'text', 'thought'].includes(e.type) ? events : live).push(e));
     parser.line('{"type":"system","subtype":"init","session_id":"abc"}');
     parser.line('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Read","input":{"file_path":"/w/a.ts"}}]}}');
     parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"1","content":"body"}]}}');
@@ -56,9 +56,42 @@ describe('Claude Code output', () => {
     parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"3","content":"updated"}]}}');
     parser.line('not json');
     expect(parser.state.resumeId).toBe('abc');
-    // Reasoning as it streams is said once, not once a piece.
-    expect(said.filter(l => l === 'Thinking')).toHaveLength(1);
-    expect(events).toEqual([{ type: 'step', verb: 'Read', target: 'a.ts', output: 'body' }, { type: 'thought', text: 'It reads fine.' }, { type: 'text', text: 'Done' }, { type: 'step', verb: 'Planned', target: '1 of 3 done', output: '✓ Read\n→ Fix\n○ Test' }, { type: 'step', verb: 'Edited', target: 'a.ts', output: '- a\n+ b\n+ c' }]);
+    expect(live.filter(e => e.type === 'thinking').map(e => e.text)).toEqual(['a', 'b']);
+    expect(events).toEqual([
+      { type: 'step', id: '1', verb: 'Read', target: 'a.ts', output: 'body' },
+      { type: 'thought', text: 'It reads fine.' },
+      { type: 'text', text: 'Done' },
+      { type: 'step', id: '2', verb: 'Planned', target: '1 of 3 done', output: '✓ Read\n→ Fix\n○ Test' },
+      { type: 'step', id: '3', verb: 'Edited', target: 'a.ts', output: '- a\n+ b\n+ c' },
+    ]);
+  });
+
+  it('streams a call’s arguments, names helpers, and keeps the plan newer versions send a task at a time', () => {
+    const events: any[] = [];
+    const { line, state } = createParser('/w', e => events.push(e));
+    const send = (m: object) => line(JSON.stringify(m));
+    const tool = (id: string, name: string, input: object, parent?: string) => send({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'tool_use', id, name, input }] } });
+    const result = (id: string, content: string, parent?: string) => send({ type: 'user', parent_tool_use_id: parent, message: { content: [{ type: 'tool_result', tool_use_id: id, content }] } });
+    send({ type: 'stream_event', event: { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'c1', name: 'Bash' } } });
+    send({ type: 'stream_event', event: { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"comm' } } });
+    tool('c1', 'Bash', { command: 'ls' });
+    expect(events).toEqual([{ type: 'call', id: 'c1', tool: 'Bash' }, { type: 'call-args', id: 'c1', text: '{"comm' }, { type: 'call-ready', id: 'c1', input: { command: 'ls' } }]);
+    events.length = 0;
+    tool('p1', 'TaskCreate', { subject: 'Read it' });
+    result('p1', 'Task #1 created successfully: Read it');
+    tool('p2', 'TaskCreate', { subject: 'Fix it' });
+    result('p2', 'Task #2 created successfully: Fix it');
+    tool('p3', 'TaskUpdate', { taskId: '1', status: 'completed' });
+    result('p3', 'Updated task #1 status');
+    expect(events.at(-1)).toMatchObject({ verb: 'Planned', target: '1 of 2 done', output: '✓ Read it\n○ Fix it' });
+    tool('h1', 'Task', { description: 'Look around', subagent_type: 'Explore' });
+    expect(events.at(-1)).toMatchObject({ type: 'call-ready', id: 'h1', subagent: 'Explore' });
+    tool('h2', 'Read', { file_path: '/w/a' }, 'h1');
+    result('h2', 'a', 'h1');
+    expect(events.at(-1)).toMatchObject({ type: 'step', id: 'h2', agent: 'h1', verb: 'Read' });
+    send({ type: 'assistant', message: { content: [], usage: { input_tokens: 10, cache_read_input_tokens: 90, output_tokens: 5 } } });
+    send({ type: 'result', usage: { input_tokens: 1, output_tokens: 2 }, modelUsage: { m: { contextWindow: 200000 } } });
+    expect(state.usage).toMatchObject({ contextTokens: 105, contextWindow: 200000 });
   });
 });
 

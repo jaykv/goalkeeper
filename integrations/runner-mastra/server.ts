@@ -1,10 +1,11 @@
 import { Agent } from '@mastra/core/agent';
 import { MCPClient } from '@mastra/mcp';
 import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
+import type { Usage } from '@goalkeeper/sdk';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { type Hidden, hiddenFrom, privateSandbox } from '../repos/api.ts';
 import { costOf, ProvidersService, type ModelFacts } from '../providers/api.ts';
-import { progressLabel, SessionsService, transcript, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
+import { SessionsService, transcript, type AgentRunner, type RunRequest, type ToolHooks } from '../sessions/api.ts';
 
 const KEYS: Record<string, string> = {
   anthropic: 'ANTHROPIC_API_KEY',
@@ -27,7 +28,7 @@ const mastraHooks = (mods: ToolHooks) => ({
   },
 });
 
-export async function runMastra(request: RunRequest, model: any, hidden?: Hidden, facts?: ModelFacts): Promise<{ usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number } }> {
+export async function runMastra(request: RunRequest, model: any, hidden?: Hidden, facts?: ModelFacts): Promise<{ usage?: Usage }> {
   const { session, readOnly, emit, signal } = request;
   const workspace = new Workspace({
     id: `session-${session.id}`,
@@ -80,24 +81,37 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
     };
     for await (const chunk of stream.fullStream) {
       if (chunk.type === 'reasoning-delta') {
-        if (!thinking) emit({ type: 'progress', label: 'Thinking' });
         thinking += chunk.payload.text;
+        emit({ type: 'thinking', text: chunk.payload.text });
       }
       if (chunk.type === 'text-delta') {
         think();
         text += chunk.payload.text;
         emit({ type: 'delta', text: chunk.payload.text });
       }
-      if (chunk.type === 'tool-call') emit({ type: 'progress', label: progressLabel(chunk.payload.toolName, chunk.payload.args, session.workdir) });
-      if (chunk.type === 'tool-result') {
+      if (chunk.type === 'tool-call-input-streaming-start') emit({ type: 'call', id: chunk.payload.toolCallId, tool: chunk.payload.toolName });
+      if (chunk.type === 'tool-call-delta') emit({ type: 'call-args', id: chunk.payload.toolCallId, text: chunk.payload.argsTextDelta });
+      if (chunk.type === 'tool-call') {
+        // A model that sends its arguments whole never said the call had begun.
+        emit({ type: 'call', id: chunk.payload.toolCallId, tool: chunk.payload.toolName });
+        emit({ type: 'call-ready', id: chunk.payload.toolCallId, input: chunk.payload.args });
+      }
+      if ((chunk.type as string) === 'data-sandbox-stdout' || (chunk.type as string) === 'data-sandbox-stderr') {
+        const { output, toolCallId } = ((chunk as { data?: { output?: string; toolCallId?: string } }).data ?? {});
+        if (output && toolCallId) emit({ type: 'call-output', id: toolCallId, text: output });
+      }
+      if (chunk.type === 'tool-result' || chunk.type === 'tool-error') {
         flush();
         const args = (chunk.payload.args ?? {}) as Record<string, unknown>;
-        const result = chunk.payload.result;
+        const failed = chunk.type === 'tool-error';
+        const result = chunk.type === 'tool-error' ? String((chunk.payload.error as Error)?.message ?? chunk.payload.error) : chunk.payload.result;
         emit({
           type: 'step',
+          id: chunk.payload.toolCallId,
           verb: chunk.payload.toolName.replace(/^mastra_workspace_/, ''),
           target: String(args.command ?? args.path ?? args.pattern ?? ''),
-          output: (typeof result === 'string' ? result : JSON.stringify(result)).slice(0, 4000),
+          output: (typeof result === 'string' ? result : (JSON.stringify(result) ?? '')).slice(0, 4000),
+          ...(failed && { call: { tool: chunk.payload.toolName, failed } }),
         });
       }
       if (chunk.type === 'error') throw chunk.payload.error instanceof Error ? chunk.payload.error : new Error(String(chunk.payload.error));
@@ -105,7 +119,17 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
     flush();
     const used = await stream.totalUsage.catch(() => undefined);
     const costUsd = used && costOf({ inputTokens: used.inputTokens, outputTokens: used.outputTokens, cachedInputTokens: used.cachedInputTokens }, facts);
-    return { usage: used && { inputTokens: used.inputTokens, outputTokens: used.outputTokens, ...(costUsd !== undefined && { costUsd }) } };
+    // The last answer read the whole conversation, so its input is how full the context is.
+    const last = await stream.usage.catch(() => undefined);
+    return {
+      usage: used && {
+        inputTokens: used.inputTokens,
+        outputTokens: used.outputTokens,
+        ...(costUsd !== undefined && { costUsd }),
+        ...(last?.inputTokens && { contextTokens: last.inputTokens + (last.outputTokens ?? 0) }),
+        ...(facts?.maxContextTokens && { contextWindow: facts.maxContextTokens }),
+      },
+    };
   } finally {
     await mcp?.disconnect();
     await workspace.destroy();

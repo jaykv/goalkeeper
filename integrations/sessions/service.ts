@@ -4,12 +4,16 @@ import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import { CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
+import { progressLabel, CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
 import { commandIn } from './commands.ts';
+import { createLive } from './live.ts';
 
 const MAX_RUNNING = 3;
 /** However many a mod asks for. */
 const MAX_ATTEMPTS = 8;
+
+/** How much of a tool call's arguments is kept. */
+const MAX_INPUT = 8000;
 
 const describe = (a: { runner: string; model?: string }) => a.model ?? a.runner;
 
@@ -21,7 +25,16 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   const contexts: { provide: (session: Session) => string; label: string }[] = [];
   const envs: ((session: Session) => Record<string, string>)[] = [];
   const tools: ((session: Session) => Record<string, ToolServer>)[] = [];
-  const partials = new Map<string, string>();
+  /** What the mods make of words before a person reads them: a half-written reply gets the same care as a whole one. */
+  const cleaned = (id: string, text: string): string | undefined => {
+    try {
+      const { event } = hooks.filterSync(TurnEventHook, { session: get(id), event: { type: 'text' as const, text } });
+      return event.type === 'text' ? event.text : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const live = createLive(cleaned);
   const expanders: ((prompt: string, session: Session) => string)[] = [];
   const commandProviders: ((scope: CommandScope) => SlashCommand[])[] = [];
   /** What each session's agent last said it offers; refreshed every turn, so memory is enough. */
@@ -50,6 +63,11 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   const running = new Map<string, AbortController>();
   // A person's messages written while the agent works, oldest first: in memory, as a turn is.
   const queues = new Map<string, Queued[]>();
+  const setQueue = (id: string, waiting: Queued[]) => {
+    if (waiting.length) queues.set(id, waiting);
+    else queues.delete(id);
+    live.publish(id, { type: 'custom', name: 'goalkeeper.queued', value: waiting });
+  };
   const turns = new Map<string, Promise<Session>>();
   const queue: (() => void)[] = [];
   let slots = MAX_RUNNING;
@@ -66,8 +84,16 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     return session;
   };
   const events = (id: string) => logs.get(id)?.events ?? [];
-  const append = (id: string, event: SessionEvent) => logs.put({ id, events: [...events(id), event] });
-  const update = (id: string, patch: Partial<Session>) => sessions.put({ ...get(id), ...patch, updatedAt: Date.now() });
+  const append = (id: string, event: SessionEvent) => {
+    const before = events(id);
+    logs.put({ id, events: [...before, event] });
+    live.kept(id, before.length, event);
+  };
+  const update = (id: string, patch: Partial<Session>) => {
+    const session = sessions.put({ ...get(id), ...patch, updatedAt: Date.now() });
+    live.session(session);
+    return session;
+  };
 
   const acquire = () =>
     new Promise<void>(resolve => {
@@ -108,7 +134,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         // What the person wrote while it worked reaches it now, before its next step.
         const said = queues.get(id) ?? [];
         if (said.length) {
-          queues.delete(id);
+          setQueue(id, []);
           for (const q of said) append(id, { type: 'user', text: q.text, at: q.at, person: true });
           feedback = [feedback, `The person wrote while you worked:\n${said.map(q => q.text).join('\n\n')}`].filter(Boolean).join('\n\n');
         }
@@ -192,6 +218,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         return { ...result, resumeId: current.runner === session.runner ? result.resumeId : undefined };
       } catch (error) {
         if (abort.signal.aborted) throw error;
+        live.drop(id);
         lastError = timedOut ? new Error(`No answer within ${Math.round(plan.firstResponseMs! / 1000)}s: timed out`) : error;
         const text = lastError instanceof Error ? lastError.message : String(lastError);
         failed.push({ ...current, error: text, at: Date.now(), progressed });
@@ -208,6 +235,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     let given: Record<string, ToolServer> = {};
     try {
       if (abort.signal.aborted) throw new Error('Stopped');
+      const began = Date.now();
       const session = update(id, { activity: 'Starting' });
       const mode = modes.get(session.mode) ?? modes.get('normal')!;
       if (history.length === 0) {
@@ -229,11 +257,22 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
       });
       const emit = (event: RunnerEvent) => {
-        if (event.type === 'delta') {
-          partials.set(id, (partials.get(id) ?? '') + event.text);
+        if (event.type === 'delta') return live.say(id, 'text', event.text, event.agent);
+        if (event.type === 'thinking') {
+          if (!live.writing(id, 'thought', event.agent)) update(id, { activity: 'Thinking' });
+          return live.say(id, 'thought', event.text, event.agent);
+        }
+        if (event.type === 'call') return live.call(id, event);
+        if (event.type === 'call-args') return live.add(id, event.id, 'args', event.text);
+        if (event.type === 'call-output') return live.add(id, event.id, 'output', event.text);
+        if (event.type === 'call-ready') {
+          const item = live.find(id, event.id);
+          if (item?.kind !== 'call') return;
+          const label = progressLabel(item.tool, event.input, session.workdir);
+          live.ready(id, event.id, cleaned(id, label) ?? item.tool, cleaned(id, JSON.stringify(event.input ?? {}).slice(0, MAX_INPUT)), event.subagent);
+          update(id, { activity: cleaned(id, label) ?? item.tool });
           return;
         }
-        partials.delete(id);
         if (event.type === 'progress') {
           // Live only: the step that follows is what is kept.
           if (event.label.trim()) update(id, { activity: event.label.trim().slice(0, 120) });
@@ -248,16 +287,25 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
           void hooks.emit(CompactionHook, get(id));
           return;
         }
-        let kept: typeof event;
+        // What was seen being written or run becomes what is kept, under the same id.
+        const under = event.type === 'step' ? (event.id ? live.find(id, event.id) : undefined) : live.writing(id, event.type, event.agent);
+        const whole = { ...event, id: event.id ?? under?.id ?? randomUUID() };
+        if (whole.type === 'thought' && under) whole.ms ??= Date.now() - under.at;
+        if (whole.type === 'step' && under?.kind === 'call') {
+          whole.call = { tool: under.tool, input: under.args || undefined, subagent: under.subagent, ms: Date.now() - under.at, ...whole.call };
+          whole.agent ??= under.agent;
+        }
+        let kept: typeof whole;
         try {
-          ({ event: kept } = hooks.filterSync(TurnEventHook, { session: get(id), event }));
+          ({ event: kept } = hooks.filterSync(TurnEventHook, { session: get(id), event: whole }) as { event: typeof whole });
         } catch (error) {
+          if (under) live.close(id, under.id);
           // Blocked. This runs inside a stream's callback, so it must not throw.
           append(id, { type: 'step', verb: 'Withheld', target: (error as Error).message, at: Date.now() });
           return;
         }
         append(id, { ...kept, at: Date.now() });
-        if (kept.type === 'step') update(id, { activity: `${kept.verb} ${kept.target}`.slice(0, 120) });
+        if (kept.type === 'step' && !kept.agent) update(id, { activity: `${kept.verb} ${kept.target}`.slice(0, 120) });
       };
       const result = await attempts(id, session, abort, async (runner, ranAs, signal, emitted, note) =>
         runner.run({
@@ -281,9 +329,15 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       // Read-only is enforced here too: whatever a command wrote in such a turn is thrown away.
       if (mode.readOnly) repos.discard(session.workdir);
       const changed = !mode.readOnly && repos.commitAll(session.workdir, `${session.title}\n\nGoalkeeper-Session: ${session.id}`, session.branch, session.baseSha);
+      append(id, { type: 'turn', ms: Date.now() - began, usage: result.usage, model: get(id).model, at: Date.now() });
       update(id, { status: 'complete', notice: undefined, hasChanges: changed || (mode.readOnly && session.hasChanges), activity: changed ? 'Changes committed' : 'Done', resumeId: result.resumeId ?? session.resumeId, usage: result.usage });
     } catch (error) {
       const text = abort.signal.aborted ? 'Stopped' : error instanceof Error ? error.message : String(error);
+      // Stopped partway: what it had already written stays.
+      const said = live.text(id);
+      const written = said.trim() ? cleaned(id, said) : undefined;
+      if (written) append(id, { type: 'text', text: written, id: live.writing(id, 'text')?.id, at: Date.now() });
+      live.drop(id);
       append(id, { type: 'error', text, at: Date.now() });
       update(id, { status: 'failed', activity: text.slice(0, 120) });
     } finally {
@@ -291,7 +345,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         await tool.close?.().catch(error => console.error('Closing a tool:', error.message));
       }
       running.delete(id);
-      partials.delete(id);
+      live.drop(id);
       release();
     }
     const finished = get(id);
@@ -300,7 +354,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       // Messages that never met a tool result become the next turn, unless a hook already started one.
       const left = queues.get(id) ?? [];
       if (left.length && !running.has(id)) {
-        queues.delete(id);
+        setQueue(id, []);
         try {
           start(id, left.map(q => q.text).join('\n\n'), undefined, true);
         } catch (error) {
@@ -386,14 +440,12 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         runnerFor(get(id).runner);
         return start(id, text, text, true);
       }
-      queues.set(id, [...(queues.get(id) ?? []), { id: randomUUID(), text, at: Date.now() }]);
+      setQueue(id, [...(queues.get(id) ?? []), { id: randomUUID(), text, at: Date.now() }]);
       return get(id);
     },
     queued: id => queues.get(id) ?? [],
     unqueue(id, queuedId) {
-      const left = (queues.get(id) ?? []).filter(q => q.id !== queuedId);
-      if (left.length) queues.set(id, left);
-      else queues.delete(id);
+      setQueue(id, (queues.get(id) ?? []).filter(q => q.id !== queuedId));
     },
     stop: id => running.get(id)?.abort(),
     rename: (id, title) => sessions.put({ ...get(id), title: title.trim().slice(0, 120) || get(id).title }),
@@ -415,15 +467,12 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     addEnv: provider => void envs.push(provider),
     addTools: provider => void tools.push(provider),
     partial(id) {
-      const text = partials.get(id);
-      if (!text) return '';
-      try {
-        const { event } = hooks.filterSync(TurnEventHook, { session: get(id), event: { type: 'text' as const, text } });
-        return event.type === 'text' ? event.text : '';
-      } catch {
-        return '';
-      }
+      const text = live.text(id);
+      return text ? (cleaned(id, text) ?? '') : '';
     },
+    live: live.items,
+    watch: live.watch,
+    publish: live.publish,
     restore(id, eventIndex) {
       const session = get(id);
       if (running.has(id)) throw new HttpError(409, 'Wait for the session to finish');
@@ -449,6 +498,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     shutdown() {
       closed = true;
       for (const abort of running.values()) abort.abort();
+      live.shutdown();
     },
   };
 }

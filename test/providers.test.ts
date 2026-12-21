@@ -113,7 +113,8 @@ describe('a custom provider', () => {
     });
     expect(done.session.status, JSON.stringify(done.events)).toBe('complete');
     expect(readFileSync(join(done.session.workdir, 'health'), 'utf8')).toBe('ok\n');
-    expect(done.events.at(-1)).toMatchObject({ type: 'text', text: 'Written.' });
+    expect(done.events.at(-1)).toMatchObject({ type: 'turn' });
+    expect(done.events.at(-2)).toMatchObject({ type: 'text', text: 'Written.' });
     const chat = seen.findLast(r => r.body?.stream)!;
     expect(chat.headers['x-team']).toBe('t');
     expect(chat.body.model).toBe('tiny');

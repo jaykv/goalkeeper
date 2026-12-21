@@ -190,6 +190,27 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   return data as T;
 }
 
+/**
+ * Reads a route that answers with a stream of server-sent events, handing on each one's JSON as it comes.
+ * Resolves when the server ends it; rejects when it is cut off or refused.
+ */
+export async function follow(path: string, onEvent: (event: unknown) => void, signal: AbortSignal): Promise<void> {
+  const response = await fetch(`/api${path}`, { headers: { 'x-goalkeeper-token': localStorage.getItem(TOKEN) ?? '' }, signal });
+  if (!response.ok || !response.body) throw new Error(response.statusText || 'No stream');
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const parts = (rest + value).split('\n\n');
+    rest = parts.pop()!;
+    for (const part of parts) {
+      const data = part.split('\n').flatMap(line => (line.startsWith('data:') ? [line.slice(5).trimStart()] : [])).join('\n');
+      if (data) onEvent(JSON.parse(data));
+    }
+  }
+}
+
 /** Live data: re-read every couple of seconds. */
 export const useApi = <T,>(path: string, options: { enabled?: boolean; interval?: number | false } = {}) =>
   useQuery<T, Error>({

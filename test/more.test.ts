@@ -37,18 +37,18 @@ describe('streaming', () => {
     await settled(p, id);
     const done = await p.call('GET', `/sessions/${id}`);
     expect(done.partial).toBe('');
-    expect(done.events.map((e: any) => e.type)).toEqual(['user', 'text']);
+    expect(done.events.map((e: any) => e.type)).toEqual(['user', 'text', 'turn']);
     await p.kernel.stop();
   });
 
-  it('reads Claude Code deltas, but not a subagent’s', () => {
+  it('reads Claude Code deltas, and says which are a subagent’s', () => {
     const events: any[] = [];
     const { line } = createParser('/w', e => events.push(e));
     const delta = (parent: string | null) =>
       JSON.stringify({ type: 'stream_event', parent_tool_use_id: parent, event: { delta: { type: 'text_delta', text: 'a' } } });
     line(delta(null));
     line(delta('sub'));
-    expect(events).toEqual([{ type: 'delta', text: 'a' }]);
+    expect(events).toEqual([{ type: 'delta', text: 'a' }, { type: 'delta', text: 'a', agent: 'sub' }]);
   });
 });
 

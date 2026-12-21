@@ -156,8 +156,11 @@ export interface IntegrationContext {
   /** Folders no agent may read: the server's records and its key. */
   privatePaths: string[];
   route(method: 'GET' | 'POST' | 'DELETE', path: string, handler: RouteHandler): void;
-  /** An address outside the token, at /in/<path>. The handler authenticates every request itself. */
-  inbound(path: string, handler: (request: InboundRequest) => InboundReply | Promise<InboundReply>): void;
+  /**
+   * An address outside the token, at /in/<path>. The handler authenticates every request itself. It takes up
+   * to 1 MB unless `maxBytes` says otherwise.
+   */
+  inbound(path: string, handler: (request: InboundRequest) => InboundReply | Promise<InboundReply>, options?: { maxBytes?: number }): void;
   provide<T>(key: ServiceKey<T>, value: T): void;
   use<T>(key: ServiceKey<T>): T;
   /** A service from an `optional` integration, or undefined while that one is off. */
@@ -188,6 +191,17 @@ export class FileReply {
   constructor(
     readonly path: string,
     readonly type: string,
+  ) {}
+}
+
+/**
+ * Return from a route, or as an inbound reply's `body`, to answer a piece at a time for as long as there is
+ * news. `open` is called once the reader is there and returns what to do when they leave.
+ */
+export class StreamReply {
+  constructor(
+    readonly open: (send: (text: string) => void, end: () => void) => () => void,
+    readonly type = 'text/event-stream',
   ) {}
 }
 

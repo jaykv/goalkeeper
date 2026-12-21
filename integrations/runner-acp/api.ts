@@ -139,7 +139,13 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
   let loading = false;
   let result: { resumeId?: string; models?: AcpModel[] } = {};
   let text = '';
+  let thinking = '';
+  const think = () => {
+    if (thinking.trim()) emit({ type: 'thought', text: thinking.trim() });
+    thinking = '';
+  };
   const flush = () => {
+    think();
     if (text.trim()) emit({ type: 'text', text });
     text = '';
   };
@@ -170,18 +176,37 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
       // A loaded session replays what was said before; it is already in our record.
       if (loading) return;
       if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
+        think();
         text += update.content.text;
         emit({ type: 'delta', text: update.content.text });
+      }
+      if (update.sessionUpdate === 'agent_thought_chunk' && update.content.type === 'text') {
+        thinking += update.content.text;
+        emit({ type: 'thinking', text: update.content.text });
+      }
+      // Its plan arrives whole each time it changes.
+      if (update.sessionUpdate === 'plan' && update.entries.length) {
+        flush();
+        emit({
+          type: 'step',
+          verb: 'Planned',
+          target: `${update.entries.filter(e => e.status === 'completed').length} of ${update.entries.length} done`,
+          output: update.entries.map(e => `${e.status === 'completed' ? '✓' : e.status === 'in_progress' ? '→' : '○'} ${e.content.split('\n')[0]}`).join('\n'),
+        });
       }
       if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
       const before = calls.get(update.toolCallId);
       const call = { kind: update.kind ?? before?.kind ?? 'other', title: update.title ?? before?.title ?? '', input: update.rawInput ?? before?.input };
       calls.set(update.toolCallId, call);
-      if (!before && call.title) emit({ type: 'progress', label: call.title.slice(0, 120) });
+      if (!before) {
+        emit({ type: 'call', id: update.toolCallId, tool: call.kind });
+        // The protocol gives a call a title, which says what it is doing better than its kind would.
+        emit({ type: 'call-ready', id: update.toolCallId, input: { ...(call.input && typeof call.input === 'object' ? call.input : {}), ...(call.title && { description: call.title }) } });
+      }
       if (update.status !== 'completed' && update.status !== 'failed') return;
       const output = JSON.stringify(update.rawOutput ?? update.content ?? '').slice(0, 4000);
       flush();
-      emit({ type: 'step', verb: update.status === 'failed' ? `Failed ${call.kind}` : call.kind, target: call.title, output });
+      emit({ type: 'step', id: update.toolCallId, verb: update.status === 'failed' ? `Failed ${call.kind}` : call.kind, target: call.title, output, ...(update.status === 'failed' && { call: { tool: call.kind, failed: true } }) });
       await toolHooks?.after({ tool: `acp:${call.kind}`, input: call.input ?? { title: call.title }, output });
     });
 
