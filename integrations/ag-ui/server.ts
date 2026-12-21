@@ -50,7 +50,13 @@ interface Thread {
   context: Context[];
   /** Messages of the app's already handed to the agent. */
   seen: string[];
+  /** Where in the session each message it sent stands. */
+  at?: Record<string, number>;
+  /** The message each run was about, for a run that goes on from an earlier one. */
+  runs?: Record<string, { sessionId: string; index: number }>;
 }
+/** The newest of a record that only grows. */
+const latest = <T>(all: Record<string, T>, most = 500) => Object.fromEntries(Object.entries(all).slice(-most));
 
 class RunProblem extends Error {
   constructor(
@@ -129,10 +135,52 @@ const setup: ServerSetup = ctx => {
 
   /** Does what the input asks for. Returns the session to follow and the message this run itself sent. */
   function begin(app: AguiApp, input: RunAgentInput): { sessionId: string; sent?: string } {
-    const known = threadFor(app, input.threadId);
+    const { started, at } = sendOn(app, input);
+    const thread = threadFor(app, input.threadId)!;
+    const index = sessions.events(started.sessionId).findLastIndex(e => e.type === 'user');
+    const last = input.messages.at(-1);
+    threads.put({ ...thread, at: latest({ ...thread.at, ...(at !== undefined && last && { [last.id]: at }) }), runs: latest({ ...thread.runs, [input.runId]: { sessionId: started.sessionId, index } }) });
+    return started;
+  }
+
+  /**
+   * An app goes back: it asks for an answer again, changes an earlier message, or runs on from an earlier
+   * run. That is a branch, so the session it leaves stays in goalkeeper as it was. Returns where to go on.
+   */
+  function wentBack(known: Thread, input: RunAgentInput): Thread {
+    const users = input.messages.filter(m => m.role === 'user');
+    const events = sessions.events(known.sessionId);
+    const placeOf = (id: string | undefined) => {
+      const index = id === undefined ? undefined : (known.at?.[id] ?? (/^e\d+$/.test(id) ? Number(id.slice(1)) : undefined));
+      return index !== undefined && events[index]?.type === 'user' ? index : undefined;
+    };
+    const leave = (sessionId: string, index: number): Thread => {
+      const branch = sessions.branch(sessionId, index);
+      return threads.put({ ...known, sessionId: branch.id, at: Object.fromEntries(Object.entries(known.at ?? {}).filter(([, i]) => i < index)) });
+    };
+    const last = users.at(-1)!;
+    const parent = input.parentRunId ? known.runs?.[input.parentRunId] : undefined;
+    if (parent) {
+      const next = sessions.events(parent.sessionId).findIndex((e, i) => i > parent.index && e.type === 'user');
+      // Only past runs it knows of: what was said here meanwhile is not something it left.
+      if (next >= 0 && Object.values(known.runs ?? {}).some(r => r.sessionId === parent.sessionId && r.index >= next)) return leave(parent.sessionId, next);
+      if (parent.sessionId !== known.sessionId) return threads.put({ ...known, sessionId: parent.sessionId });
+    }
+    if (known.seen.includes(last.id)) {
+      const again = placeOf(last.id) ?? events.findLastIndex(e => e.type === 'user' && e.text === textOf(last.content).trim());
+      if (again < 0) throw new RunProblem('nothing_to_do', 'Send a new message');
+      return leave(known.sessionId, again);
+    }
+    const before = placeOf(users.at(-2)?.id);
+    const after = before === undefined ? [] : Object.values(known.at ?? {}).filter(i => i > before);
+    return after.length ? leave(known.sessionId, Math.min(...after)) : known;
+  }
+
+  function sendOn(app: AguiApp, input: RunAgentInput): { started: { sessionId: string; sent?: string }; /** Where the message it sent stands, once that is known. */ at?: number } {
+    let known = threadFor(app, input.threadId);
     const id = known?.id ?? `${app.id}:${input.threadId}`;
     const last = input.messages.at(-1);
-    const keep = (sessionId: string, seen = known?.seen ?? []) => threads.put({ id, appId: app.id, sessionId, tools: input.tools, context: input.context, seen: seen.slice(-500) });
+    const keep = (sessionId: string, seen = known?.seen ?? []) => (known = threads.put({ ...known, id, appId: app.id, sessionId, tools: input.tools, context: input.context, seen: seen.slice(-500) }));
     if (known) keep(known.sessionId);
 
     // What its own tools answered.
@@ -142,7 +190,7 @@ const setup: ServerSetup = ctx => {
         for (const m of input.messages) if (m.role === 'tool' && open.has(m.toolCallId)) clientTools.settle(known.sessionId, m.toolCallId, m.error ? { error: m.error } : { text: textOf(m.content) });
         const left = clientTools.pending(known.sessionId);
         if (left.length) throw new RunProblem('tool_result_missing', `Send the result of ${left.map(c => c.name).join(', ')} first`);
-        return { sessionId: known.sessionId };
+        return { started: { sessionId: known.sessionId } };
       }
     }
 
@@ -161,15 +209,16 @@ const setup: ServerSetup = ctx => {
           throw new RunProblem('invalid_resume', (error as Error).message);
         }
       }
-      return { sessionId: known.sessionId };
+      return { started: { sessionId: known.sessionId } };
     }
     if (pauses.length) throw new RunProblem('interrupt_pending', 'The agent is waiting for an answer: send it as resume');
 
     if (known && shared && input.state && typeof input.state === 'object' && !Array.isArray(input.state)) shared.put(known.sessionId, input.state, 'person');
 
-    if (last?.role !== 'user' || known?.seen.includes(last.id)) {
+    if (known && last?.role === 'user' && !working(known.sessionId)) known = wentBack(known, input);
+    else if (last?.role !== 'user' || known?.seen.includes(last.id)) {
       // Nothing new was said: carry on watching what is under way.
-      if (known && working(known.sessionId)) return { sessionId: known.sessionId };
+      if (known && working(known.sessionId)) return { started: { sessionId: known.sessionId } };
       throw new RunProblem('nothing_to_do', 'Send a new message');
     }
     const { files, links } = filesOf(last.content);
@@ -178,8 +227,10 @@ const setup: ServerSetup = ctx => {
     const seen = [...(known?.seen ?? []), ...input.messages.map(m => m.id)];
     if (known) {
       keep(known.sessionId, seen);
+      // One that waits for the turn under way has no place yet.
+      const at = working(known.sessionId) ? undefined : sessions.events(known.sessionId).length;
       sessions.follow(known.sessionId, text, files);
-      return { sessionId: known.sessionId, sent: text };
+      return { started: { sessionId: known.sessionId, sent: text }, at };
     }
     // An app that brings a conversation of its own along: the agent reads it once, at the start.
     const before = input.messages.slice(0, -1).flatMap(m => (m.role === 'user' || m.role === 'assistant' ? [`${m.role === 'user' ? 'Person' : 'You'}: ${textOf(m.content as string)}`] : []));
@@ -198,7 +249,7 @@ const setup: ServerSetup = ctx => {
     keep(session.id, seen);
     asking?.choose(session.id, app.readOnly ? 'never' : app.asks);
     if (shared && input.state && typeof input.state === 'object' && !Array.isArray(input.state) && Object.keys(input.state).length) shared.put(session.id, input.state, 'person');
-    return { sessionId: session.id, sent: text };
+    return { started: { sessionId: session.id, sent: text }, at: sessions.events(session.id).findIndex(e => e.type === 'user') };
   }
 
   /**

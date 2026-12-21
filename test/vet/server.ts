@@ -480,6 +480,8 @@ const { url } = await aguiAgent(async (input, say) => {
   say({ type: 'SUBAGENT_STARTED', subagentRunId: 's1', name: 'forecaster', description: 'Look up the forecast' });
   await slowly(randomUUID(), 'Snow, four below.', { subagentRunId: 's1' });
   say({ type: 'SUBAGENT_FINISHED', subagentRunId: 's1', result: 'Snow, -4°', outcome: { type: 'success' } });
+  const task = { taskId: 't', toolName: 'price_watch', args: { topic: 'Trains to Oslo' } };
+  say({ type: 'ACTIVITY_SNAPSHOT', messageId: 't', activityType: 'mastra-background-task', content: { ...task, status: 'running' }, replace: true });
   toolCall(randomUUID(), 'write_file', { path: 'packing.md', content: '- Coat\n- Boots\n- Gloves\n' }).forEach(say);
 });
 await call('POST', '/ag-ui-agents', { name: 'Travel agent', url, files: true });

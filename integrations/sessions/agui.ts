@@ -223,7 +223,8 @@ export function createTranslator({ mark = false }: { mark?: boolean } = {}) {
         return out;
       }),
     finish: (): AGUIEvent[] => {
-      const left = [...open.values()].flatMap(item => ends(item));
+      // A helper cut off by the end of the run is waiting, and goes on under the same id in the next.
+      const left = [...open.values()].reverse().flatMap(item => [...ends(item), ...(agents.has(item.id) ? [{ type: EventType.SUBAGENT_FINISHED as const, subagentRunId: item.id, outcome: { type: 'suspended' as const } }] : [])]);
       open.clear();
       return left;
     },

@@ -38,6 +38,7 @@ describe('a session on an AG-UI agent', () => {
       say({ type: 'REASONING_MESSAGE_CONTENT', messageId: 'r', delta: 'Rain likely.' });
       say({ type: 'REASONING_MESSAGE_END', messageId: 'r' });
       say({ type: 'REASONING_END', messageId: 'r' });
+      say({ type: 'REASONING_ENCRYPTED_VALUE', subtype: 'message', entityId: 'r', encryptedValue: 'only-it-can-read' });
       // Pieces without a start or an end, as many agents send them.
       say({ type: 'TEXT_MESSAGE_CHUNK', messageId: 'm1', role: 'assistant', delta: 'Let me ' });
       say({ type: 'TEXT_MESSAGE_CHUNK', messageId: 'm1', delta: 'look.' });
@@ -67,6 +68,7 @@ describe('a session on an AG-UI agent', () => {
     expect(there.inputs[0]!.context[0]!.description).toBe('How to work here');
     sessions.follow(id, 'And?');
     await sessions.settled(id);
+    expect(JSON.stringify(there.inputs[1]!.messages)).toContain('only-it-can-read');
     expect(there.inputs[1]!.messages.map(m => m.role)).toEqual(expect.arrayContaining(['user', 'assistant', 'tool', 'reasoning']));
     expect(there.inputs[1]!.messages.at(-1)).toMatchObject({ role: 'user', content: 'And?' });
     // The token stays on the server, and does not follow the agent to another address.
@@ -165,5 +167,53 @@ describe('a session on an AG-UI agent', () => {
     await sessions.settled(id);
     expect(gone).toBe(false);
     expect(said(sessions.events(id))).toEqual(['Half']);
+  });
+
+  it('shows shared state while the tool that will change it is still being written', async () => {
+    let go = () => {};
+    const half = new Promise<void>(r => (go = r));
+    const { start, sessions, call } = await remote(async (input, say) => {
+      if (input.messages.at(-1)!.role === 'tool') return;
+      say({ type: 'CUSTOM', name: 'PredictState', value: [{ state_key: 'Letter', tool: 'write_letter', tool_argument: 'text' }] });
+      say({ type: 'TOOL_CALL_START', toolCallId: 'w', toolCallName: 'write_letter' });
+      say({ type: 'TOOL_CALL_ARGS', toolCallId: 'w', delta: '{"text":"Dear all' });
+      await half;
+      say({ type: 'TOOL_CALL_ARGS', toolCallId: 'w', delta: ', hello"}' });
+      say({ type: 'TOOL_CALL_END', toolCallId: 'w' });
+      say({ type: 'TOOL_CALL_RESULT', messageId: 'w1', toolCallId: 'w', content: 'ok' });
+      say({ type: 'STATE_SNAPSHOT', snapshot: { Letter: 'Dear all, hello' } });
+    });
+    const id = await start('Write');
+    await until(async () => (await call('GET', `/shared-state/${id}`)).Letter === 'Dear all');
+    go();
+    await sessions.settled(id);
+    expect(await call('GET', `/shared-state/${id}`)).toEqual({ Letter: 'Dear all, hello' });
+  });
+
+  it('shows work left running, what it remembers, a helper that stops to ask, and anything it does not know once', async () => {
+    const { start, sessions, steps, call } = await remote((input, say, run) => {
+      const activity = (id: string, activityType: string, content: object) => say({ type: 'ACTIVITY_SNAPSHOT', messageId: id, activityType, content, replace: true });
+      if (run === 1) {
+        activity('b', 'mastra-background-task', { taskId: 'b', toolName: 'research', status: 'running', args: { topic: 'Tides' } });
+        activity('b', 'mastra-background-task', { taskId: 'b', toolName: 'research', status: 'running', args: { topic: 'Tides' }, elapsedMs: 10 });
+        activity('b', 'mastra-background-task', { taskId: 'b', toolName: 'research', status: 'completed', args: { topic: 'Tides' }, result: 'High at noon' });
+        activity('o', 'mastra-observational-memory', { phase: 'observation', status: 'completed', observations: 'Likes boats' });
+        for (const n of [1, 2, 3]) activity('u', 'weather-map', { n });
+        say({ type: 'SUBAGENT_STARTED', subagentRunId: 's', name: 'booker', description: 'Book a boat' });
+        say({ type: 'SUBAGENT_FINISHED', subagentRunId: 's', outcome: { type: 'suspended', interruptIds: ['i'] } });
+        return say({ type: 'RUN_FINISHED', outcome: { type: 'interrupt', interrupts: [{ id: 'i', reason: 'confirmation', message: 'Book it?' }] } });
+      }
+      say({ type: 'SUBAGENT_STARTED', subagentRunId: 's', name: 'booker', description: 'Book a boat' });
+      say({ type: 'SUBAGENT_FINISHED', subagentRunId: 's', result: 'Booked', outcome: { type: 'success' } });
+    });
+    const id = await start('Boats');
+    const [question] = await until(async () => {
+      const open = await call('GET', `/questions/sessions/${id}`);
+      return open.length > 0 && open;
+    });
+    await call('POST', `/questions/${question.id}`, { answers: { answer: 'Yes' } });
+    await sessions.settled(id);
+    expect(steps(id).map(s => `${s.verb} ${s.target}`)).toEqual(['Left running research: Tides in the background', 'Finished research: Tides in the background', 'Remembered the conversation so far', 'Asked Book it?', 'Delegated Book a boat', 'Showed weather-map']);
+    expect(steps(id).at(-1)!.output).toContain('3');
   });
 });

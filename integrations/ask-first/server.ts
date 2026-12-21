@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
-import { SessionsService, ToolCallHook } from '../sessions/api.ts';
+import { BranchHook, SessionsService, ToolCallHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { AskFirstService, asks, described, kindOf, LEVELS, type Answer, type Ask, type Level } from './api.ts';
 
@@ -138,6 +138,8 @@ const setup: ServerSetup = ctx => {
     entry.answer(answer ?? 'deny', answer ? undefined : decision.resolution);
   });
 
+  // Kinds allowed there were allowed there.
+  ctx.after(BranchHook, ({ from, to }) => void (chosen.get(from.id) && !chosen.get(to.id) && chosen.put({ id: to.id, level: chosen.get(from.id)!.level, always: [] })));
   ctx.provide(AskFirstService, { choose: (sessionId, level) => void chosen.put({ id: sessionId, level, always: [] }) });
 
   ctx.route('GET', '/ask-first', () => ({ levels: LEVELS, default: defaultLevel(), waiting: [...waiting.values()].map(w => w.ask) }));

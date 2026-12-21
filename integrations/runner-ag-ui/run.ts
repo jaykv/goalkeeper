@@ -7,7 +7,7 @@ import type { AGUIEvent, ContentPart, Interrupt, Message, ResumeEntry } from '@a
 import type { Source, Usage } from '@goalkeeper/sdk';
 import type { Hidden } from '../repos/api.ts';
 import { fieldsOf, type Answers, type Field } from '../questions/api.ts';
-import { toMessages, type RunRequest, type SentFile } from '../sessions/api.ts';
+import { partOf, toMessages, type RunRequest, type SentFile } from '../sessions/api.ts';
 import type { RemoteAgent } from './api.ts';
 import { toolbox, type Toolbox } from './tools.ts';
 
@@ -107,6 +107,7 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
   const writing = new Map<string, string>();
   const helpers = new Map<string, { name: string; what: string }>();
   const calls = new Map<string, { name: string; args: string; agent?: string; done?: boolean }>();
+  const waiting = new Set<string>();
   const shown = new Map<string, string>();
   let ending: Ending | undefined;
   let failure: string | undefined;
@@ -154,9 +155,50 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
     const now = JSON.stringify(plan ?? content);
     if (shown.get(id) === now) return;
     shown.set(id, now);
+    if (/background-?task/i.test(activityType)) return outOfSight(id, content);
+    if (/observational-?memory/i.test(activityType)) return remembered(content);
     if (plan) emit({ type: 'step', verb: 'Planned', ...plan });
-    // Said once, and as it is: better than leaving out what the agent meant to show.
-    else if (!drawAs(id, activityType, content)) emit({ type: 'step', verb: 'Showed', target: activityType, output: JSON.stringify(content, null, 2).slice(0, OUTPUT) });
+    // Said once the run is over, and as it is: better than leaving out what the agent meant to show.
+    else if (!drawAs(id, activityType, content)) unknown.set(id, { type: activityType, content });
+  }
+  const unknown = new Map<string, { type: string; content: unknown }>();
+
+  /** Work the agent set going and does not wait for: that it began, and how it ended if that is heard of. */
+  function outOfSight(id: string, content: Record<string, unknown>) {
+    const what = [content.toolName, isRecord(content.args) && brief(content.args)].filter(Boolean).join(': ') || 'a task';
+    const over = /^(completed|failed|cancelled|suspended)$/.exec(String(content.status))?.[0];
+    if (!over && background.has(id)) return;
+    background.add(id);
+    const output = content.error ?? content.result;
+    emit({
+      type: 'step',
+      verb: !over ? 'Left running' : over === 'completed' ? 'Finished' : over === 'failed' ? 'Failed' : over === 'cancelled' ? 'Cancelled' : 'Paused',
+      target: `${what} in the background`,
+      ...(output !== undefined && { output: (typeof output === 'string' ? output : JSON.stringify(output, null, 2)).slice(0, OUTPUT) }),
+      call: { tool: 'background', input: JSON.stringify(content.args ?? {}), ...(over === 'failed' && { failed: true }) },
+    });
+  }
+  const background = new Set<string>();
+
+  /** What the agent said its tools' arguments become in the state it shares: shown while they are written. */
+  let foreseen: { key: string; tool: string; argument?: string }[] = [];
+  let saw = 0;
+  function foresee(call?: { name: string; args: string }, whole = false) {
+    if (!call || !deps.state || (!whole && Date.now() - saw < 150)) return;
+    for (const { key, tool, argument } of foreseen) {
+      if (tool !== call.name) continue;
+      const args = whole ? parsed(call.args) : undefined;
+      const value = whole ? (argument ? isRecord(args) && args[argument] : args) : argument && partOf(call.args, argument);
+      if (value === undefined || value === false) continue;
+      saw = Date.now();
+      deps.state.put({ ...deps.state.get(), [key]: value });
+    }
+  }
+
+  /** What it chose to remember of a long conversation. */
+  function remembered(content: Record<string, unknown>) {
+    if (!/^(completed|activated)$/.test(String(content.status))) return emit({ type: 'progress', label: 'Going over what it remembers' });
+    if (content.observations) emit({ type: 'step', verb: 'Remembered', target: String(content.currentTask ?? 'the conversation so far').slice(0, 120), output: String(content.observations).slice(0, OUTPUT) });
   }
 
   function see(event: AGUIEvent) {
@@ -185,10 +227,14 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
         return emit({ type: 'call', id: event.toolCallId, tool: event.toolCallName, ...by(event) });
       case 'TOOL_CALL_ARGS': {
         const call = calls.get(event.toolCallId);
-        if (call) call.args += event.delta;
+        if (call) {
+          call.args += event.delta;
+          foresee(call);
+        }
         return emit({ type: 'call-args', id: event.toolCallId, text: event.delta });
       }
       case 'TOOL_CALL_END':
+        foresee(calls.get(event.toolCallId), true);
         return emit({ type: 'call-ready', id: event.toolCallId, input: parsed(calls.get(event.toolCallId)?.args ?? '') });
       case 'TOOL_CALL_RESULT': {
         const parts: ContentPart[] = typeof event.content === 'string' ? [{ type: 'text', text: event.content }] : event.content;
@@ -200,6 +246,8 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
         return ended(event.toolCallId, content, false, pictures);
       }
       case 'SUBAGENT_STARTED': {
+        // One that stopped to ask goes on under the same id.
+        if (waiting.delete(event.subagentRunId)) return;
         const helper = { name: event.name, what: event.description ?? event.name };
         const parent = event.parentSubagentRunId && helpers.has(event.parentSubagentRunId) ? { agent: `helper-${event.parentSubagentRunId}` } : {};
         helpers.set(event.subagentRunId, helper);
@@ -211,6 +259,7 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
         const helper = helpers.get(event.subagentRunId);
         if (!helper) return;
         const failed = event.type === 'SUBAGENT_ERROR';
+        if (event.type === 'SUBAGENT_FINISHED' && event.outcome?.type === 'suspended') return void waiting.add(event.subagentRunId);
         const result = event.type === 'SUBAGENT_ERROR' ? event.message : event.result;
         return emit({ type: 'step', id: `helper-${event.subagentRunId}`, verb: 'Delegated', target: helper.what, output: (typeof result === 'string' ? result : (JSON.stringify(result) ?? 'Done')).slice(0, OUTPUT), call: { tool: 'Agent', subagent: helper.name, ...(failed && { failed }) } });
       }
@@ -218,6 +267,7 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
         return emit({ type: 'progress', label: event.stepName.slice(0, 120) });
       case 'CUSTOM':
         // How LangGraph stopped for a person before the protocol had interrupts of its own.
+        if (event.name === 'PredictState' && Array.isArray(event.value)) foreseen = event.value.filter(isRecord).map(p => ({ key: String(p.state_key), tool: String(p.tool), argument: p.tool_argument ? String(p.tool_argument) : undefined }));
         if (event.name === 'on_interrupt') asked = { value: typeof event.value === 'string' ? parsed(event.value) : event.value };
         return;
       case 'RUN_ERROR':
@@ -296,6 +346,9 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
         agent.addMessage({ id: crypto.randomUUID(), role: 'tool', toolCallId: id, content: result.text, ...(result.failed && { error: result.text }) });
       }
     }
+    for (const { type, content } of unknown.values()) emit({ type: 'step', verb: 'Showed', target: type, output: JSON.stringify(content, null, 2).slice(0, OUTPUT) });
+    // Its agent gave the work that followed the answer another name.
+    for (const id of waiting) emit({ type: 'step', id: `helper-${id}`, verb: 'Delegated', target: helpers.get(id)?.what ?? 'A helper', output: 'It stopped for your answer.', call: { tool: 'Agent', subagent: helpers.get(id)?.name } });
     return Object.keys(total).length ? { usage: total } : {};
   } finally {
     signal.removeEventListener('abort', stop);

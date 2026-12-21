@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import fastJsonPatch from 'fast-json-patch';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import type { Session } from '@goalkeeper/sdk';
-import { fileToolServer, partOf, SessionsService, TurnHook } from '../sessions/api.ts';
+import { BranchHook, fileToolServer, partOf, SessionsService, TurnHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { changes, pointer, SharedStateService, type State } from './api.ts';
 
@@ -50,6 +50,7 @@ const setup: ServerSetup = ctx => {
     }
   }
   sessions.addOpening(id => (store.get(id) ? [{ type: 'state', snapshot: get(id) }] : []));
+  ctx.after(BranchHook, ({ from, to }) => void (store.get(from.id) && !store.get(to.id) && store.put({ ...structuredClone(store.get(from.id)!), id: to.id })));
   ctx.provide(SharedStateService, { get, put, patch });
 
   function call(session: Session, name: string, args: any): string {

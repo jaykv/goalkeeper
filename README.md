@@ -736,10 +736,13 @@ several runs, an approval with an edited command, the app's own tools, shared st
 a stop, coming back partway through, and what a wrong key or answer gets. Not yet tried: a real CopilotKit
 app in front of it, or a real model behind it. The live chat, questions and the shared draft are tested and
 were driven with the scripted agent; a real model's stream has not been.
+An app that asks again, changes an earlier message or runs on from an earlier run gets a branch: a new session,
+with the one it left still here. AG-UI's draft meta events (a thumbs up on a message) are not in its released
+protocol, so they are not here either. Agents that speak only A2A need an AG-UI adapter in front.
 
 Sessions on AG-UI agents are tested against a stand-in server that speaks the protocol: streamed and chunked
 words, reasoning, helpers, a plan, file and command tools run here, interrupts old and new, state, A2UI
-surfaces, an error and a stop. A2UI is tested for both versions' bindings, functions and checks, for refusing
+surfaces, an error and a stop, work left running, what an agent remembers, a helper that waits for an answer. A2UI is tested for both versions' bindings, functions and checks, for refusing
 what it does not know, and in the browser. Not yet tried: an agent from a real framework, or a real model
 writing A2UI.
 

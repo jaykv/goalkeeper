@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { Spec } from '@json-render/core';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
-import { fileToolServer, partOf, SessionsService, TurnEventHook } from '../sessions/api.ts';
+import { BranchHook, fileToolServer, partOf, SessionsService, TurnEventHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
 import { ACTION, applied, isJson, operationsIn, wholeIn, type Json, type Surface } from './a2ui.ts';
 import { a2uiGuide } from './guide.ts';
@@ -149,6 +149,12 @@ const setup: ServerSetup = ctx => {
       }
     });
     return { ...payload, event: { ...event, text: text.trim() || 'It is drawn below.' } };
+  });
+
+  // What was drawn before that message; one changed since shows as it is now.
+  ctx.after(BranchHook, ({ from, to, before }) => {
+    for (const s of surfacesOf(from.id)) if (s.at < before) surfaces.put({ ...s, sessionId: to.id, id: keyOf(to.id, s.id.slice(from.id.length + 1)) });
+    for (const p of panels.all()) if (p.sessionId === from.id && p.at < before) panels.put({ ...p, sessionId: to.id, id: `${to.id}:${p.name}` });
   });
 
   function call(session: Session, tool: string, args: any): string {

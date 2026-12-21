@@ -134,6 +134,51 @@ describe('an app that runs agents here over AG-UI', () => {
     expect(agent.messages.find(m => m.role === 'tool')).toMatchObject({ toolCallId: 'c1', content: 'gone' });
   });
 
+  it('lets the app ask again, change an earlier message, or go on from an earlier run, and keeps what it left', async () => {
+    const heard: string[][] = [];
+    const { ask, agent, sessions, call, read, events } = await other(({ prompt, history, emit }) => {
+      heard.push([...history.flatMap(e => (e.type === 'user' ? [e.text] : [])), prompt]);
+      emit({ type: 'text', text: `Answer ${heard.length}` });
+    });
+    await ask('One');
+    const first = (events[0] as { runId: string }).runId;
+    await ask('Two');
+    const messages = structuredClone(agent.messages);
+    const run = (list: Message[], extra: object = {}) => read('', { threadId: 't1', runId: crypto.randomUUID(), messages: list, tools: [], context: [], state: {}, forwardedProps: {}, ...extra });
+    const two = messages.findIndex(m => m.role === 'user' && m.content === 'Two');
+    // Again: the list ends with a message already answered.
+    await run(messages.slice(0, two + 1));
+    expect(heard[2]).toEqual(['One', 'Two']);
+    // Changed: an earlier message is gone and another stands in its place.
+    await run([...messages.slice(0, two), { id: 'new', role: 'user', content: 'Two, but better' }]);
+    expect(heard[3]).toEqual(['One', 'Two, but better']);
+    await run([{ id: 'other', role: 'user', content: 'From the first run' }], { parentRunId: first });
+    expect(heard[4]).toEqual(['One', 'From the first run']);
+    // Going on as usual is no branch.
+    await run([{ id: 'more', role: 'user', content: 'And more' }]);
+    expect(heard[5]).toEqual(['One', 'From the first run', 'And more']);
+    const all = await call<Session[]>('GET', '/sessions');
+    expect(all).toHaveLength(4);
+    expect(all.some(s => sessions.events(s.id).filter(e => e.type === 'user').map(e => (e as { text: string }).text).join() === 'One,Two')).toBe(true);
+  });
+
+  it('says a helper is waiting when it stops to ask, and goes on with the same one', async () => {
+    const { ask, agent, events, watch } = await other(async ({ emit, toolHooks }) => {
+      emit({ type: 'call', id: 'h', tool: 'Task' });
+      emit({ type: 'call-ready', id: 'h', input: { description: 'Tidy' }, subagent: 'Tidier' });
+      emit({ type: 'call', id: 'c', tool: 'Bash', agent: 'h' });
+      emit({ type: 'call-ready', id: 'c', input: { command: 'ls' } });
+      await toolHooks!.before({ tool: 'Bash', input: { command: 'ls' } });
+      emit({ type: 'step', id: 'c', verb: 'Ran', target: 'ls', agent: 'h' });
+      emit({ type: 'step', id: 'h', verb: 'Delegated', target: 'Tidy', output: 'Tidied' });
+    });
+    await ask('Tidy up');
+    const { interrupts } = outcome(events) as { interrupts: Interrupt[] };
+    expect(events.filter(e => e.type.startsWith('SUBAGENT'))).toMatchObject([{ type: 'SUBAGENT_STARTED', subagentRunId: 'h' }, { type: 'SUBAGENT_FINISHED', subagentRunId: 'h', outcome: { type: 'suspended' } }]);
+    await agent.runAgent({ resume: [{ interruptId: interrupts[0]!.id, status: 'resolved', payload: { approved: true } }] }, watch);
+    expect(events.filter(e => e.type.startsWith('SUBAGENT')).slice(2)).toMatchObject([{ type: 'SUBAGENT_STARTED', subagentRunId: 'h' }, { type: 'SUBAGENT_FINISHED', result: 'Tidied' }]);
+  });
+
   it('gives the agent the app’s own tools, and carries on with what the app answers', async () => {
     let heard: unknown;
     const { ask, agent, events, watch } = await other(async ({ emit, tools }) => {

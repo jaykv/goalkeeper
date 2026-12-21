@@ -109,6 +109,13 @@ describe('branching from a message', () => {
     await sessions.settled(branch.id);
     expect(users(histories.at(-1)!).map(e => e.text)).toEqual(['one']);
     expect([has(branch.id, 'three'), has(id, 'three')]).toEqual([true, false]);
+    // What was agreed for the one holds for the other.
+    await call('POST', `/ask-first/sessions/${id}`, { level: 'commands' });
+    await call('POST', `/shared-state/${id}`, { state: { Notes: 'ours' } });
+    const kept = sessions.branch(id, at);
+    await new Promise(r => setTimeout(r, 20));
+    expect(await call('GET', `/ask-first/sessions/${kept.id}`)).toMatchObject({ level: 'commands' });
+    expect(JSON.stringify(await call('GET', `/shared-state/${kept.id}`))).toContain('ours');
     // Also from a message whose files the session has since gone back from.
     sessions.follow(id, 'four');
     await sessions.settled(id);

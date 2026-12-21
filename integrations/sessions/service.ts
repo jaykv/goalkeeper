@@ -5,7 +5,7 @@ import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import { progressLabel, CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, ToolServersHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type FeedExtra, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
+import { progressLabel, CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, ToolServersHook, BranchHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type FeedExtra, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
 import { commandIn } from './commands.ts';
 import { copyFiles, keptFile, saveFiles, withFiles } from './files.ts';
 import { createLive } from './live.ts';
@@ -482,7 +482,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       }
       const now = Date.now();
       logs.put({ id: own, events: [...before, { type: 'step', verb: 'Branched', target: `from "${source.title}"`, at: now }] });
-      return sessions.put({
+      const made = sessions.put({
         ...source,
         ...copy,
         id: own,
@@ -498,6 +498,8 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         createdAt: now,
         updatedAt: now,
       });
+      void hooks.emit(BranchHook, { from: source, to: made, before: event.at });
+      return made;
     },
     queued: id => queues.get(id) ?? [],
     unqueue(id, queuedId) {

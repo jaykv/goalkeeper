@@ -296,6 +296,8 @@ interface TurnStart {
 export const SessionHook = defineHook<NewSession, Session>('session.create');
 /** Before: the turn is about to run. After: it has ended, however it ended. */
 export const TurnHook = defineHook<TurnStart, Session>('turn');
+/** A session was branched off another: copy what you keep for one, as it was before that message. */
+export const BranchHook = defineHook<never, { from: Session; to: Session; before: number }>('session.branch');
 /** The tool servers a turn gives its agent. Before: put something in a server's place. */
 export const ToolServersHook = defineHook<{ session: Session; servers: Record<string, ToolServer> }>('turn.servers');
 /** Each thing the agent says or does, before it is kept or shown. */
