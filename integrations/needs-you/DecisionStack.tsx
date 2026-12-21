@@ -21,7 +21,8 @@ const LATER = [
 ];
 
 /** `keys`: where one card has the page to itself, s opens snoozing and o opens its session. */
-export function DecisionCard({ decision, keys = false, holding }: { decision: Decision; keys?: boolean; holding?: { text: string; to: string } }) {
+/** `inSession`: drawn in its own session's chat, so it does not offer to open it. */
+export function DecisionCard({ decision, keys = false, holding, inSession = false }: { decision: Decision; keys?: boolean; holding?: { text: string; to: string }; inSession?: boolean }) {
   const navigate = useNavigate();
   const preferred = decision.options?.find(o => o.recommended)?.id ?? decision.options?.[0]?.id ?? '';
   const [choice, setChoice] = useState(preferred);
@@ -90,12 +91,12 @@ export function DecisionCard({ decision, keys = false, holding }: { decision: De
           ))}
         </dl>
       )}
-      {decision.sessionId && (
+      {decision.sessionId && !inSession && (
         <Link className="text-xs underline underline-offset-2 hover:text-foreground" to={`/sessions/${decision.sessionId}`}>
           Open the session
         </Link>
       )}
-      {decision.sessionId && keys && (
+      {decision.sessionId && keys && !inSession && (
         <kbd className="ml-1.5 hidden font-mono text-[10px] text-muted-foreground md:inline">o</kbd>
       )}
       {decision.kind === 'choose' && (

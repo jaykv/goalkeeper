@@ -1,0 +1,9 @@
+# screens: needs-you
+open /
+tap "Uptime Bot: wake-up"
+see "Waiting on you"
+see "Where should it listen?"
+tap "On /status"
+tap "Confirm"
+gone "Where should it listen?"
+see "Uptime Bot report"

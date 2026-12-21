@@ -7,6 +7,7 @@ import { NavLink } from 'react-router';
 import { useDecisions } from './decisions.ts';
 
 const NeedsYou = lazyPart(() => import('./Pages.tsx'), 'NeedsYou');
+const InChat = lazyPart(() => import('./InChat.tsx'), 'InChat');
 
 /** The app icon with an amber dot, for a tab or dock that has something waiting. */
 const BADGED = `data:image/svg+xml,${encodeURIComponent(
@@ -41,4 +42,5 @@ export default defineWebIntegration({
   rail: [{ id: 'needs-you', label: 'Needs you', icon: Inbox, to: '/needs-you', order: 0.2, badge: RailBadge }],
   routes: [{ path: '/needs-you', element: <NeedsYou /> }],
   overlays: [{ id: 'needs-you-count', Component: TabCount }],
+  chatBlocks: [{ id: 'needs-you', Component: InChat }],
 });
