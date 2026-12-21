@@ -151,6 +151,8 @@ export interface ToolServer {
   headers?: Record<string, string>;
   /** The tool is no use unless the agent can serve its app on localhost. */
   needsLocalServer?: boolean;
+  /** Someone else's server, rather than one goalkeeper answers for. */
+  outside?: boolean;
   /** Touches only what goalkeeper itself shows people, so read-only turns may have it too. */
   harmless?: boolean;
   /** Called when the turn ends, however it ends. */
@@ -294,6 +296,8 @@ interface TurnStart {
 export const SessionHook = defineHook<NewSession, Session>('session.create');
 /** Before: the turn is about to run. After: it has ended, however it ended. */
 export const TurnHook = defineHook<TurnStart, Session>('turn');
+/** The tool servers a turn gives its agent. Before: put something in a server's place. */
+export const ToolServersHook = defineHook<{ session: Session; servers: Record<string, ToolServer> }>('turn.servers');
 /** Each thing the agent says or does, before it is kept or shown. */
 export const TurnEventHook = defineHook<{ session: Session; event: Extract<RunnerEvent, { type: 'text' | 'thought' | 'step' }> }>('turn.event');
 /** Before: the agent is about to use a tool. Change the input, or throw to deny. */

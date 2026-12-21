@@ -232,6 +232,10 @@ const { kernel, call, data } = await product(async ({ session, prompt, files, em
     await type(end, text => emit({ type: 'delta', text }));
     emit({ type: 'text', text: end });
     return { inputTokens: 48_200, outputTokens: 2_300, costUsd: 0.21, contextTokens: 61_000, contextWindow: 200_000 };
+  } else if (prompt.startsWith('Show me the weather') && tools.weather) {
+    const said = await useTool(tools.weather, 'forecast', { city: 'Oslo' });
+    emit({ type: 'step', verb: 'forecast', target: 'Oslo', output: said.text });
+    emit({ type: 'text', text: 'This is the week in Oslo. Press Look again for a newer one.' });
   } else if (prompt.startsWith('What is wrong in this picture')) {
     // Looks at what came with the message, takes a picture of its own, and says where its answer comes from.
     const mine = files.find(f => f.type.startsWith('image/'));
@@ -450,6 +454,9 @@ for (const wf of [ship, climb, race, watcher]) await call('POST', `/workflows/${
 await until(async () => (await call<{ status: string }[]>('GET', '/workflows/runs')).every(r => r.status !== 'running'));
 // Set up already: the getting-started card would sit on every screen. Its own screen opens the guide.
 await call('POST', '/onboarding', { dismissed: true });
+
+// An MCP server whose tool comes with a page of its own.
+await kernel.configure('mcp-servers', { GOALKEEPER_MCP_SERVERS: JSON.stringify({ weather: { command: process.execPath, args: [resolve(import.meta.dirname, '../mcp-app-server.mjs')] } }) });
 
 // An AG-UI agent somewhere else, for sessions to run on: it writes a file through goalkeeper's tools, stops to ask, then answers.
 const { url } = await aguiAgent(async (input, say) => {

@@ -93,8 +93,8 @@ const setup: ServerSetup = ctx => {
         plugin.servers.map((server): [string, ToolServer] => [
           `${safeName(record.id)}_${safeName(server.name)}`,
           server.type === 'stdio'
-            ? { command: process.execPath, args: [launch, server.cwd, server.command, ...server.args], env: server.env }
-            : { command: '', args: [], url: server.url, headers: server.headers },
+            ? { command: process.execPath, args: [launch, server.cwd, server.command, ...server.args], env: server.env, outside: true }
+            : { command: '', args: [], url: server.url, headers: server.headers, outside: true },
         ]),
       ),
     ),

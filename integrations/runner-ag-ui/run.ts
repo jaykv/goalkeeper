@@ -73,15 +73,29 @@ function planOf(content: Record<string, unknown>) {
   };
 }
 
-export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: Deps): Promise<{ usage?: Usage }> {
-  const { session, emit, signal } = request;
-  const box: Toolbox = await toolbox(request, remote.files, deps.hidden);
-  const agent = new HttpAgent({
+/** The agent at its address, with its token. */
+const connect = (remote: RemoteAgent, threadId: string, more: { initialMessages?: Message[]; initialState?: unknown } = {}) =>
+  new HttpAgent({
     url: remote.url,
     headers: remote.token ? { Authorization: `Bearer ${remote.token}` } : {},
     // A redirect would carry the token somewhere else.
     fetch: (url, init) => fetch(url, { ...init, redirect: 'error' }),
-    threadId: session.id,
+    threadId,
+    ...more,
+  });
+
+/** One request to an MCP server behind the agent, which AG-UI's MCP Apps adapters answer as a run of its own. */
+export async function askMcp(remote: RemoteAgent, threadId: string, request: { serverId: string; serverHash: string; method: string; params: Record<string, unknown> }): Promise<Record<string, unknown>> {
+  const { result } = await connect(remote, threadId).runAgent({ forwardedProps: { __proxiedMCPRequest: request } });
+  if (!isRecord(result)) throw new Error('The agent did not pass it on');
+  if (typeof result.error === 'string') throw new Error(result.error);
+  return result;
+}
+
+export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: Deps): Promise<{ usage?: Usage }> {
+  const { session, emit, signal } = request;
+  const box: Toolbox = await toolbox(request, remote.files, deps.hidden);
+  const agent = connect(remote, session.id, {
     initialMessages: deps.kept?.messages ?? toMessages(request.history).filter(m => m.role !== 'reasoning' && m.role !== 'activity'),
     initialState: deps.state?.get() ?? deps.kept?.state ?? {},
   });

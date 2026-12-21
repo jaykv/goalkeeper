@@ -13,6 +13,7 @@ import { RunAgentInputSchema } from '@ag-ui/core/schemas';
 import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, StreamReply, type InboundRequest, type ServerSetup } from '@goalkeeper/sdk/server';
 import { AskFirstService, LEVELS } from '../ask-first/api.ts';
+import { McpAppsService, type Json } from '../mcp-apps/api.ts';
 import { ReposService } from '../repos/api.ts';
 import { createTranslator, SessionsService, sse, toMessages, tokenUsage, type LiveEvent, type Pause, type SentFile } from '../sessions/api.ts';
 import { SharedStateService } from '../shared-state/api.ts';
@@ -80,6 +81,7 @@ const setup: ServerSetup = ctx => {
   const repos = ctx.use(ReposService);
   const asking = ctx.optional(AskFirstService);
   const shared = ctx.optional(SharedStateService);
+  const views = ctx.optional(McpAppsService);
 
   sessions.registerMode({ id: 'app-ask', label: 'Asked from an app', readOnly: true, instructions: 'Answer what the person asks about this codebase. Cite files and lines. Do not change anything.' });
 
@@ -276,6 +278,13 @@ const setup: ServerSetup = ctx => {
     };
   }
 
+  /** A view the app shows asks its server something: a run of its own, which nobody sees in the conversation. */
+  async function passOn(app: AguiApp, threadId: string, asked: any): Promise<Json> {
+    const thread = threadFor(app, threadId);
+    if (!thread || !views) throw new Error('No view is open in this conversation');
+    return views.request(thread.sessionId, { server: asked.serverId && String(asked.serverId), serverHash: asked.serverHash && String(asked.serverHash), method: String(asked.method), params: asked.params && typeof asked.params === 'object' ? asked.params : {} });
+  }
+
   /** The record as messages, with calls the app has still to answer where it can find them. */
   const messagesOf = (sessionId: string) => [
     ...toMessages(sessions.events(sessionId)),
@@ -304,6 +313,14 @@ const setup: ServerSetup = ctx => {
           body: new StreamReply((write, end) => {
             const send = (event: AGUIEvent) => write(sse(event));
             send({ type: EventType.RUN_STARTED, ...ids, protocolVersion: PROTOCOL, ...(input.parentRunId && { parentRunId: input.parentRunId }) });
+            const asked = input.forwardedProps?.__proxiedMCPRequest;
+            if (asked) {
+              passOn(app, input.threadId, asked).then(
+                result => send({ type: EventType.RUN_FINISHED, ...ids, result, outcome: { type: 'success' } }),
+                (error: Error) => send({ type: EventType.RUN_FINISHED, ...ids, result: { error: error.message }, outcome: { type: 'success' } }),
+              ).finally(end);
+              return () => {};
+            }
             let started: ReturnType<typeof begin>;
             try {
               started = begin(app, input);

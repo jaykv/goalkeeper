@@ -1,0 +1,8 @@
+{
+  "id": "mcp-apps",
+  "name": "Views from tools",
+  "description": "Some MCP tools come with a small app of their own: a chart to explore, a form, a map. When an agent uses one, it shows in the chat, sealed off from the rest of the page.",
+  "category": "Agents and models",
+  "extra": true,
+  "requires": ["store", "sessions"]
+}

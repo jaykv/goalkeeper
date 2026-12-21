@@ -5,5 +5,5 @@
   "extra": true,
   "category": "Agents and models",
   "requires": ["store", "sessions", "repos", "questions"],
-  "optional": ["shared-state", "generative-ui"]
+  "optional": ["shared-state", "generative-ui", "mcp-apps"]
 }

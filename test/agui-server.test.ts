@@ -1,4 +1,5 @@
 /** goalkeeper's agents run from another app, by AG-UI's own client: what it refuses would break every such app. */
+import { join } from 'node:path';
 import { HttpAgent, type AgentSubscriber } from '@ag-ui/client';
 import type { AGUIEvent, Interrupt, Message, Tool } from '@ag-ui/core';
 import { serve, type ServerType } from '@hono/node-server';
@@ -46,6 +47,21 @@ const outcome = (events: AGUIEvent[]) => (events.findLast(e => e.type === 'RUN_F
 const said = (messages: Message[]) => messages.filter(m => m.role === 'assistant' && m.content).map(m => m.content);
 
 describe('an app that runs agents here over AG-UI', () => {
+  it('shows the pages of tools, and passes on what they ask their server', async () => {
+    const { ask, agent, events, sessions } = await other(async ({ tools, emit }) => {
+      await useTool(tools.weather!, 'forecast', { city: 'Oslo' });
+      emit({ type: 'text', text: 'There.' });
+    });
+    sessions.addTools(() => ({ weather: { command: process.execPath, args: [join(import.meta.dirname, 'mcp-app-server.mjs')], outside: true } }));
+    await ask('Weather');
+    const { content } = events.find(e => e.type === 'ACTIVITY_SNAPSHOT' && e.activityType === 'mcp-apps') as { content: any };
+    expect(content).toMatchObject({ resourceUri: 'ui://weather/forecast.html', serverId: 'weather', toolInput: { city: 'Oslo' }, result: { structuredContent: { city: 'Oslo' } } });
+    const proxied = (method: string, params: object, serverHash = content.serverHash) => agent.runAgent({ forwardedProps: { __proxiedMCPRequest: { serverHash, serverId: 'weather', method, params } } });
+    expect((await proxied('resources/read', { uri: content.resourceUri })).result.contents[0].text).toContain('ui/initialize');
+    expect((await proxied('tools/call', { name: 'refresh', arguments: { city: 'Rome' } })).result.structuredContent.city).toBe('Rome');
+    expect((await proxied('tools/call', { name: 'refresh' }, 'other')).result.error).toContain('No view');
+  });
+
   it('takes files with a message and hands on where an answer comes from', async () => {
     const got: { prompt: string; files: string[] }[] = [];
     const { ask, events } = await other(({ prompt, files, emit }) => {

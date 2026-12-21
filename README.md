@@ -502,7 +502,10 @@ reply carries on in the same session, and the agent is told to look at the files
   `claude mcp add --transport http goalkeeper http://127.0.0.1:4300/in/mcp --header "Authorization: Bearer $TOKEN"`.
   It can start, follow and message sessions and read what needs you. It cannot approve, merge or push.
   Messages it sends are treated as unattended, not as yours.
-- **MCP tools for agents:** list servers in `GOALKEEPER_MCP_SERVERS`. They run outside the sandbox.
+- **MCP tools for agents:** list servers in `GOALKEEPER_MCP_SERVERS`, each a `command` or a `url`. They run outside the sandbox.
+  With **Views from tools** on, a tool that comes with a page of its own ([MCP Apps](https://modelcontextprotocol.io/extensions/apps))
+  shows it in the chat. The page is sealed: no origin, only the addresses its server declares, its own server's
+  tools under the same rules as your agents. What it wants to tell the agent, or open, waits for your press.
 - **OpenTelemetry:** set `OTEL_EXPORTER_OTLP_ENDPOINT` for a trace per turn (tool steps, token use,
   how long decisions waited). Titles, commands and paths are sent only with `OTEL_INCLUDE_CONTENT`.
 - **Command hooks:** shell commands before and after tool calls, in Claude Code's convention. Use
@@ -643,6 +646,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `workflows` | Agent steps, checks, your approval, parallel branches and repeat-until-better loops, started by hand, schedule or event |
 | `agent-plugins` | agent-plugins.org skills and MCP servers |
 | `artifacts` | Documents agents publish for people |
+| `mcp-apps` | Pages MCP tools bring along (MCP Apps), shown in the chat and to apps on the AG-UI endpoint; ones an AG-UI agent opens elsewhere show too |
 | `generative-ui` | Live panels in the chat, and screens the person can use, described in [A2UI](https://a2ui.org) 0.9 or 1.0: forms, choices, tabs, checks before a button works. They appear as the agent writes them, and a press goes back to it as a message |
 | `universes` | Switch, move and share whole setups |
 | `gallery` | Ready-made Bots and workflows by role, added through the share preview |
@@ -738,6 +742,10 @@ words, reasoning, helpers, a plan, file and command tools run here, interrupts o
 surfaces, an error and a stop. A2UI is tested for both versions' bindings, functions and checks, for refusing
 what it does not know, and in the browser. Not yet tried: an agent from a real framework, or a real model
 writing A2UI.
+
+Pages of MCP tools are tested with a stand-in server: the page sealed from the app, calls to its own server, rules
+holding for it, an AG-UI app and an AG-UI agent on either side. Not yet tried: a published MCP App. A page's
+server is started again only by the agent's next turn, and full screen is not offered.
 
 Files on a message, pictures from a step, sources and branching are tested with the scripted agent and the
 AG-UI stand-in: kept out of the commit, never read or written through a link, sent to the agent as parts.

@@ -17,8 +17,8 @@ export interface ToolSpec {
 
 interface FileTools {
   tools: ToolSpec[];
-  /** What the agent reads back. Throwing tells it what was wrong. */
-  call(name: string, args: any): string | Promise<string>;
+  /** What the agent reads back: words, or an MCP result. Throwing tells it what was wrong. */
+  call(name: string, args: any): string | object | Promise<string | object>;
   maxCalls?: number;
   /** How long the agent waits for an answer, where one may take a person; 45 seconds unless said. */
   waitMs?: number;
@@ -49,7 +49,7 @@ export function fileToolServer(dir: string, { tools, call, maxCalls = 100, waitM
           if (!tools.some(t => t.name === tool)) throw new Error(`No tool "${tool}"`);
           return call(tool, args ?? {});
         })
-        .then(text => ({ text }))
+        .then(said => (typeof said === 'string' ? { text: said } : { result: said }))
         .catch(error => ({ error: scrub(String(error.cause?.message ?? error.message)) }))
         .then(reply => {
           writeFileSync(`${base}.tmp`, JSON.stringify(reply));

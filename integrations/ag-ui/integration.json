@@ -5,5 +5,5 @@
   "category": "Agents and models",
   "extra": true,
   "requires": ["store", "sessions", "repos"],
-  "optional": ["ask-first", "questions", "shared-state"]
+  "optional": ["ask-first", "questions", "shared-state", "mcp-apps"]
 }

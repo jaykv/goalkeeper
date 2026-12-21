@@ -37,7 +37,7 @@ createInterface({ input: process.stdin }).on('line', async line => {
   if (method === 'tools/list') return send({ id, result: { tools: JSON.parse(readFileSync(join(dir, 'tools.json'), 'utf8')) } });
   if (method === 'tools/call') {
     const reply = await ask(params.name, params.arguments);
-    return send({ id, result: { content: [{ type: 'text', text: reply.error ?? reply.text }], isError: !!reply.error } });
+    return send({ id, result: reply.result ?? { content: [{ type: 'text', text: reply.error ?? reply.text }], isError: !!reply.error } });
   }
   send({ id, error: { code: -32601, message: `No method "${method}"` } });
 });

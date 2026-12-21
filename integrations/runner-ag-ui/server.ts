@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { PanelsService } from '../generative-ui/api.ts';
+import { ACTIVITY, McpAppsService } from '../mcp-apps/api.ts';
 import { QuestionsService } from '../questions/api.ts';
 import { hiddenFrom } from '../repos/api.ts';
 import { SessionsService, type AgentRunner } from '../sessions/api.ts';
 import { SharedStateService } from '../shared-state/api.ts';
 import { StoreService } from '../store/api.ts';
 import type { RemoteAgent } from './api.ts';
-import { runAgui, type Kept } from './run.ts';
+import { askMcp, runAgui, type Kept } from './run.ts';
 
 /** Only https, or plain http to this machine: a token goes with every run. */
 function addressOf(given: unknown): string {
@@ -31,6 +32,14 @@ const setup: ServerSetup = ctx => {
   const shared = ctx.optional(SharedStateService);
   const panels = ctx.optional(PanelsService);
 
+  const views = ctx.optional(McpAppsService);
+  // A view its agent opened talks to a server only that agent can reach.
+  views?.through('ag-ui', ({ sessionId, server, serverHash }, method, params) => {
+    const remote = agents.get(threads.get(sessionId)?.agentId ?? sessions.get(sessionId).model ?? '');
+    if (!remote) throw new HttpError(404, 'The agent it came from was removed');
+    return askMcp(remote, sessionId, { serverId: server, serverHash, method, params });
+  });
+
   const runner: AgentRunner = {
     id: 'ag-ui',
     label: 'AG-UI agent',
@@ -47,7 +56,11 @@ const setup: ServerSetup = ctx => {
         keep: now => void threads.put({ id, agentId: remote.id, ...now }),
         ask: (title, fields, callId) => questions.ask(id, title, fields, callId),
         state: shared && { get: () => shared.get(id), put: state => void shared.put(id, state, 'agent') },
-        draw: (name, type, content) => !!panels?.draw(id, name, type, content),
+        draw(name, type, content) {
+          if (type !== ACTIVITY || !views) return !!panels?.draw(id, name, type, content);
+          void views.show(id, name, content, 'ag-ui').catch(error => console.error(`Showing a view from ${remote.name}:`, (error as Error).message));
+          return true;
+        },
         hidden: hiddenFrom(ctx.privatePaths),
       });
     },
