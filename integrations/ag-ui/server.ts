@@ -14,7 +14,7 @@ import type { Session } from '@goalkeeper/sdk';
 import { HttpError, requireString, StreamReply, type InboundRequest, type ServerSetup } from '@goalkeeper/sdk/server';
 import { AskFirstService, LEVELS } from '../ask-first/api.ts';
 import { ReposService } from '../repos/api.ts';
-import { createTranslator, SessionsService, sse, toMessages, tokenUsage, type LiveEvent, type Pause } from '../sessions/api.ts';
+import { createTranslator, SessionsService, sse, toMessages, tokenUsage, type LiveEvent, type Pause, type SentFile } from '../sessions/api.ts';
 import { SharedStateService } from '../shared-state/api.ts';
 import { StoreService } from '../store/api.ts';
 import type { AguiApp } from './api.ts';
@@ -22,6 +22,22 @@ import { createClientTools } from './client-tools.ts';
 
 const PROTOCOL = '1.0';
 const MAX_BYTES = 20_000_000;
+
+/**
+ * What came with a message: files it carries go to the agent. One it only links to is named to the agent and
+ * never fetched here, since an app could point this machine at anything it can reach.
+ */
+function filesOf(content: string | ContentPart[]): { files: SentFile[]; links: string[] } {
+  const files: SentFile[] = [];
+  const links: string[] = [];
+  for (const part of typeof content === 'string' ? [] : content) {
+    if (part.type === 'text') continue;
+    const name = String((part.metadata as { filename?: unknown } | undefined)?.filename ?? '');
+    if (part.source.type === 'data') files.push({ name, type: part.source.mimeType, data: part.source.value });
+    else links.push(`${part.type}: ${part.source.value}`);
+  }
+  return { files, links };
+}
 
 /** One of an app's conversations. */
 interface Thread {
@@ -154,12 +170,13 @@ const setup: ServerSetup = ctx => {
       if (known && working(known.sessionId)) return { sessionId: known.sessionId };
       throw new RunProblem('nothing_to_do', 'Send a new message');
     }
-    const text = textOf(last.content).trim();
+    const { files, links } = filesOf(last.content);
+    const text = [textOf(last.content).trim() || (files.length || links.length ? 'See what is attached.' : ''), links.length && `(Linked, not downloaded: ${links.join(', ')})`].filter(Boolean).join('\n');
     if (!text) throw new RunProblem('nothing_to_do', 'The message is empty');
     const seen = [...(known?.seen ?? []), ...input.messages.map(m => m.id)];
     if (known) {
       keep(known.sessionId, seen);
-      sessions.follow(known.sessionId, text);
+      sessions.follow(known.sessionId, text, files);
       return { sessionId: known.sessionId, sent: text };
     }
     // An app that brings a conversation of its own along: the agent reads it once, at the start.
@@ -167,6 +184,7 @@ const setup: ServerSetup = ctx => {
     const session = sessions.create({
       prompt: before.length ? `Earlier in this conversation:\n${before.join('\n\n').slice(-40_000)}\n\nNow: ${text}` : text,
       shown: text,
+      files,
       title: text.split('\n')[0]!.slice(0, 80),
       repoId: app.repoId,
       runner: app.runner,
@@ -348,6 +366,7 @@ const setup: ServerSetup = ctx => {
       identity: { name: app.name, type: 'goalkeeper', description: `${runner?.label ?? 'An agent'} working in its own copy of ${repos.get(app.repoId).name}`, provider: 'goalkeeper' },
       transport: { streaming: true, websocket: false, httpBinary: false, resumable: true },
       tools: { supported: true, clientProvided: true, parallelCalls: true },
+      multimodal: { input: { image: true, audio: false, video: false, pdf: true, file: true } },
       state: { snapshots: !!shared, deltas: !!shared, persistentState: !!shared, memory: true },
       multiAgent: { supported: true, delegation: true, handoffs: false },
       reasoning: { supported: true, streaming: true, encrypted: false },

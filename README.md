@@ -623,7 +623,7 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | Integration | Adds |
 |---|---|
 | `projects` | The context switcher: a goal, several repositories, its Bots |
-| `store`, `repos`, `sessions` | Records; repositories and clones; composer, session list, chat, restore to before a message |
+| `store`, `repos`, `sessions` | Records; repositories and clones; composer, session list, chat, pictures and files on a message (chosen, pasted or dropped), sources under an answer, restore to before a message or branch a new session from it |
 | `session-progress`, `-shell`, `-code`, `-editor`, `-browser` | The tool tabs |
 | `runner-claude-code`, `runner-mastra`, `providers` | What does the work, and on which models |
 | `runner-standard-agents` | Agents on a Standard Agents runtime, over its thread API. Off until its address and token are set |
@@ -738,6 +738,11 @@ words, reasoning, helpers, a plan, file and command tools run here, interrupts o
 surfaces, an error and a stop. A2UI is tested for both versions' bindings, functions and checks, for refusing
 what it does not know, and in the browser. Not yet tried: an agent from a real framework, or a real model
 writing A2UI.
+
+Files on a message, pictures from a step, sources and branching are tested with the scripted agent and the
+AG-UI stand-in: kept out of the commit, never read or written through a link, sent to the agent as parts.
+Claude Code opens them by path; Mastra, ACP and AG-UI agents are handed pictures. Not yet tried with a real
+model looking at one.
 
 Forks are tested with the scripted agent asking, a person answering with another option, and the
 answer arriving as the next message. Not yet tried: whether a real model asks at the right moments,

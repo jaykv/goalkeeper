@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { Session, SessionEvent, Usage } from '@goalkeeper/sdk';
+import { readFileSync } from 'node:fs';
+import type { MessageFile, Session, SessionEvent, Usage } from '@goalkeeper/sdk';
 import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
 import { progressLabel, CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type FeedExtra, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
 import { commandIn } from './commands.ts';
+import { copyFiles, keptFile, saveFiles, withFiles } from './files.ts';
 import { createLive } from './live.ts';
 
 const MAX_RUNNING = 3;
@@ -138,8 +140,8 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         const said = queues.get(id) ?? [];
         if (said.length) {
           setQueue(id, []);
-          for (const q of said) append(id, { type: 'user', text: q.text, at: q.at, person: true });
-          feedback = [feedback, `The person wrote while you worked:\n${said.map(q => q.text).join('\n\n')}`].filter(Boolean).join('\n\n');
+          for (const q of said) append(id, { type: 'user', text: q.text, at: q.at, person: true, ...(q.files && { files: q.files }) });
+          feedback = [feedback, `The person wrote while you worked:\n${said.map(q => withFiles(q.text, q.files)).join('\n\n')}`].filter(Boolean).join('\n\n');
         }
         await hooks.emit(ToolCallHook, { session, ...call });
         return { feedback };
@@ -233,7 +235,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     }
   }
 
-  async function turn(id: string, prompt: string, history: SessionEvent[], abort: AbortController): Promise<Session> {
+  async function turn(id: string, prompt: string, history: SessionEvent[], abort: AbortController, files: MessageFile[]): Promise<Session> {
     await acquire();
     let given: Record<string, ToolServer> = {};
     try {
@@ -241,7 +243,8 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       const began = Date.now();
       const session = update(id, { activity: 'Starting' });
       const mode = modes.get(session.mode) ?? modes.get('normal')!;
-      if (history.length === 0) {
+      const last = history.at(-1);
+      if (!last || (last.type === 'step' && last.verb === 'Branched')) {
         update(id, { activity: 'Setting up' });
         const setup = await repos.prepare(session.repoId, session.workdir);
         if (setup) append(id, { type: 'step', verb: 'Set up', target: setup.command, output: setup.output, at: Date.now() });
@@ -254,7 +257,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       }
       const asked = await hooks.filter(TurnHook, {
         session,
-        prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), expandCommand(prompt, session))].filter(Boolean).join('\n\n'),
+        prompt: [session.notice, expanders.reduce((text, expand) => expand(text, session), expandCommand(prompt, session)), withFiles('', files)].filter(Boolean).join('\n\n'),
         instructions: [mode.instructions, ...contexts.map(c => c.provide(session))].filter(Boolean).join('\n\n'),
         env: Object.assign({}, ...envs.map(provide => provide(session))),
         allowedHosts: repos.get(session.repoId).allowedHosts ?? [],
@@ -292,11 +295,19 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         }
         // What was seen being written or run becomes what is kept, under the same id.
         const under = event.type === 'step' ? (event.id ? live.find(id, event.id) : undefined) : live.writing(id, event.type, event.agent);
-        const whole = { ...event, id: event.id ?? under?.id ?? randomUUID() };
+        const { pictures, ...said } = event.type === 'step' ? event : { ...event, pictures: undefined };
+        const whole = { ...said, id: event.id ?? under?.id ?? randomUUID() };
         if (whole.type === 'thought' && under) whole.ms ??= Date.now() - under.at;
         if (whole.type === 'step' && under?.kind === 'call') {
           whole.call = { tool: under.tool, input: under.args || undefined, subagent: under.subagent, ms: Date.now() - under.at, ...whole.call };
           whole.agent ??= under.agent;
+        }
+        if (whole.type === 'step' && pictures?.length) {
+          try {
+            whole.files = saveFiles(session.workdir, pictures.slice(0, 4));
+          } catch {
+            // Too big to keep: the step still says what happened.
+          }
         }
         let kept: typeof whole;
         try {
@@ -314,6 +325,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         runner.run({
           session: ranAs,
           prompt: note ? `${asked.prompt}\n\n${note}` : asked.prompt,
+          files: files.map(f => ({ ...f, data: () => readFileSync(keptFile(session.workdir, f).path) })),
           instructions: asked.instructions,
           history,
           readOnly: mode.readOnly,
@@ -359,7 +371,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       if (left.length && !running.has(id)) {
         setQueue(id, []);
         try {
-          start(id, left.map(q => q.text).join('\n\n'), undefined, true);
+          start(id, left.map(q => q.text).join('\n\n'), undefined, true, left.flatMap(q => q.files ?? []));
         } catch (error) {
           append(id, { type: 'error', text: `Your waiting message was not sent: ${(error as Error).message}`, at: Date.now() });
         }
@@ -368,14 +380,14 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     return finished;
   }
 
-  function start(id: string, prompt: string, shown = prompt, person?: boolean): Session {
+  function start(id: string, prompt: string, shown = prompt, person?: boolean, files: MessageFile[] = []): Session {
     if (running.has(id)) throw new HttpError(409, 'The session is still working');
     const history = events(id);
-    append(id, { type: 'user', text: shown, at: Date.now(), checkpoint: repos.head(get(id).workdir), person });
+    append(id, { type: 'user', text: shown, at: Date.now(), checkpoint: repos.head(get(id).workdir), person, ...(files.length && { files }) });
     const session = update(id, { status: 'working', activity: slots > 0 ? 'Starting' : 'Queued' });
     const abort = new AbortController();
     running.set(id, abort);
-    turns.set(id, turn(id, prompt, history, abort));
+    turns.set(id, turn(id, prompt, history, abort, files));
     return session;
   }
 
@@ -430,7 +442,15 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
         hidden: input.hidden,
         ...copy,
       });
-      const session = start(id, input.prompt, input.shown, input.person);
+      let files: MessageFile[];
+      try {
+        files = saveFiles(copy.workdir, input.files ?? []);
+      } catch (error) {
+        repos.removeCopy(copy.workdir);
+        sessions.delete(id);
+        throw error;
+      }
+      const session = start(id, input.prompt, input.shown, input.person, files);
       void hooks.emit(SessionHook, session);
       return session;
     },
@@ -438,13 +458,45 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
       runnerFor(get(id).runner);
       return start(id, text, text, person);
     },
-    follow(id, text) {
-      if (!running.has(id)) {
-        runnerFor(get(id).runner);
-        return start(id, text, text, true);
-      }
-      setQueue(id, [...(queues.get(id) ?? []), { id: randomUUID(), text, at: Date.now() }]);
+    follow(id, text, sent = []) {
+      if (!running.has(id)) runnerFor(get(id).runner);
+      const files = saveFiles(get(id).workdir, sent);
+      if (!running.has(id)) return start(id, text, text, true, files);
+      setQueue(id, [...(queues.get(id) ?? []), { id: randomUUID(), text, at: Date.now(), ...(files.length && { files }) }]);
       return get(id);
+    },
+    branch(id, eventIndex) {
+      const source = get(id);
+      const event = events(id)[eventIndex];
+      if (event?.type !== 'user' || !event.checkpoint) throw new HttpError(400, 'It can only branch from one of your messages');
+      const own = randomUUID();
+      const before = events(id).slice(0, eventIndex);
+      const copy = repos.createCopy(source.repoId, own, source.baseSha);
+      try {
+        repos.startFrom(copy.workdir, copy.branch, source.workdir, event.checkpoint);
+        copyFiles(source.workdir, copy.workdir, before.flatMap(e => ('files' in e ? (e.files ?? []) : [])));
+      } catch (error) {
+        repos.removeCopy(copy.workdir);
+        throw error;
+      }
+      const now = Date.now();
+      logs.put({ id: own, events: [...before, { type: 'step', verb: 'Branched', target: `from "${source.title}"`, at: now }] });
+      return sessions.put({
+        ...source,
+        ...copy,
+        id: own,
+        title: `${source.title} (branch)`.slice(0, 120),
+        parentId: id,
+        // Its agent starts afresh and reads the conversation so far.
+        resumeId: undefined,
+        notice: undefined,
+        usage: undefined,
+        status: 'complete',
+        activity: 'Branched',
+        hasChanges: repos.commitAll(copy.workdir, 'Branch', copy.branch, copy.baseSha),
+        createdAt: now,
+        updatedAt: now,
+      });
     },
     queued: id => queues.get(id) ?? [],
     unqueue(id, queuedId) {

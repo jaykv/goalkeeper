@@ -3,11 +3,11 @@
  * tool of ours or an answer from the person, and the next one carries what came of it.
  */
 import { HttpAgent } from '@ag-ui/client';
-import type { AGUIEvent, Interrupt, Message, ResumeEntry } from '@ag-ui/core';
-import type { Usage } from '@goalkeeper/sdk';
+import type { AGUIEvent, ContentPart, Interrupt, Message, ResumeEntry } from '@ag-ui/core';
+import type { Source, Usage } from '@goalkeeper/sdk';
 import type { Hidden } from '../repos/api.ts';
 import { fieldsOf, type Answers, type Field } from '../questions/api.ts';
-import { toMessages, type RunRequest } from '../sessions/api.ts';
+import { toMessages, type RunRequest, type SentFile } from '../sessions/api.ts';
 import type { RemoteAgent } from './api.ts';
 import { toolbox, type Toolbox } from './tools.ts';
 
@@ -50,6 +50,18 @@ const brief = (input: unknown) => {
 };
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
+/** The sources an agent put beside a message, under the key adapters use for them. */
+function sourcesIn(metadata: unknown): { sources?: Source[] } {
+  const cited = isRecord(metadata) && Array.isArray(metadata.citations) ? metadata.citations.filter(isRecord) : [];
+  const sources = cited.slice(0, 30).map((c): Source => {
+    const location = isRecord(c.location) ? c.location : {};
+    const url = [location.url, c.url, c.source].find(u => typeof u === 'string' && /^https?:\/\//.test(u)) as string | undefined;
+    const quote = Array.isArray(c.sourceContent) && isRecord(c.sourceContent[0]) ? String(c.sourceContent[0].text ?? '').slice(0, 500) : '';
+    return { title: String(c.title || url || c.source || 'Source').slice(0, 200), ...(url && { url }), ...(quote && { quote }) };
+  });
+  return sources.length ? { sources } : {};
+}
+
 /** A plan as agents send it: `steps` or `todos`, each with a title and how far it is. */
 function planOf(content: Record<string, unknown>) {
   const steps = [content.steps, content.todos, content.items].find(Array.isArray) as Record<string, unknown>[] | undefined;
@@ -73,7 +85,8 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
     initialMessages: deps.kept?.messages ?? toMessages(request.history).filter(m => m.role !== 'reasoning' && m.role !== 'activity'),
     initialState: deps.state?.get() ?? deps.kept?.state ?? {},
   });
-  agent.addMessage({ id: crypto.randomUUID(), role: 'user', content: request.prompt });
+  const parts = request.files.map(f => ({ type: (/^(image|audio|video)\//.exec(f.type)?.[1] ?? 'document') as 'image' | 'audio' | 'video' | 'document', source: { type: 'data' as const, value: f.data().toString('base64'), mimeType: f.type } }));
+  agent.addMessage({ id: crypto.randomUUID(), role: 'user', content: parts.length ? [{ type: 'text', text: request.prompt }, ...parts] : request.prompt });
 
   const total: Usage = {};
   const said = new Set<string>();
@@ -90,7 +103,7 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
     const id = (event as { subagentRunId?: string }).subagentRunId;
     return id && helpers.has(id) ? { agent: `helper-${id}` } : {};
   };
-  const ended = (id: string, output: string, failed?: boolean) => {
+  const ended = (id: string, output: string, failed?: boolean, pictures?: SentFile[]) => {
     const call = calls.get(id);
     if (!call || call.done) return;
     call.done = true;
@@ -101,6 +114,7 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
       target: brief(parsed(call.args)),
       output: output.slice(0, OUTPUT),
       ...(call.agent && { agent: call.agent }),
+      ...(pictures?.length && { pictures }),
       call: { tool: call.name, input: call.args, ...(failed && { failed }) },
     });
   };
@@ -149,7 +163,7 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
         const text = writing.get(event.messageId);
         writing.delete(event.messageId);
         said.add(event.messageId);
-        if (text?.trim()) emit({ type: event.type === 'TEXT_MESSAGE_END' ? 'text' : 'thought', text, ...by(event) });
+        if (text?.trim()) emit({ type: event.type === 'TEXT_MESSAGE_END' ? 'text' : 'thought', text, ...by(event), ...(event.type === 'TEXT_MESSAGE_END' && sourcesIn(event.metadata)) });
         return;
       }
       case 'TOOL_CALL_START':
@@ -163,11 +177,13 @@ export async function runAgui(remote: RemoteAgent, request: RunRequest, deps: De
       case 'TOOL_CALL_END':
         return emit({ type: 'call-ready', id: event.toolCallId, input: parsed(calls.get(event.toolCallId)?.args ?? '') });
       case 'TOOL_CALL_RESULT': {
-        const content = typeof event.content === 'string' ? event.content : JSON.stringify(event.content);
+        const parts: ContentPart[] = typeof event.content === 'string' ? [{ type: 'text', text: event.content }] : event.content;
+        const content = parts.map(p => (p.type === 'text' ? p.text : `(${p.type})`)).join('\n');
+        const pictures = parts.flatMap(p => (p.type === 'image' && p.source.type === 'data' ? [{ name: '', type: p.source.mimeType, data: p.source.value }] : []));
         // An agent's own drawing tool answers with the surface it made.
         const drawing = content.includes('a2ui_operations') ? parsed(content) : undefined;
         if (isRecord(drawing) && drawAs(event.toolCallId, 'a2ui-surface', drawing)) return ended(event.toolCallId, 'Shown in the chat');
-        return ended(event.toolCallId, content);
+        return ended(event.toolCallId, content, false, pictures);
       }
       case 'SUBAGENT_STARTED': {
         const helper = { name: event.name, what: event.description ?? event.name };

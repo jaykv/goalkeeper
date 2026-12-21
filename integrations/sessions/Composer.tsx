@@ -1,15 +1,17 @@
 import { Menu, Problem } from '@goalkeeper/sdk/ui';
 import { useApi, useSlots } from '@goalkeeper/sdk/web';
-import { ArrowUp, Slash, Square } from 'lucide-react';
+import { ArrowUp, Paperclip, Slash, Square } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import type { SentFile } from './api.ts';
+import { Chosen, readFiles } from './attached.tsx';
 import { commandIn, filterCommands, grouped, slashQuery, type MenuCommand } from './commands.ts';
 
 interface Props {
   placeholder: string;
   busy?: boolean;
   error?: Error | null;
-  onSend: (text: string, mode: string, done: () => void) => void;
+  onSend: (text: string, mode: string, done: () => void, files: SentFile[]) => void;
   onStop?: () => void;
   /** Extra pickers, shown beside the mode. */
   children?: ReactNode;
@@ -22,6 +24,10 @@ interface Props {
   queues?: boolean;
   /** Takes the keys on arrival, so you can type straight away: unless you were already typing elsewhere, or 'always' for a box you just opened. */
   autoFocus?: boolean | 'always';
+  /** Takes files with the message: chosen, pasted or dropped. */
+  attaches?: boolean;
+  /** What the box starts with. */
+  start?: { text: string; files: SentFile[] };
 }
 
 type Entry = MenuCommand & { run?: (rest: string) => void | Promise<void>; mode?: string; modeLabel?: string };
@@ -54,9 +60,19 @@ function rankFiles(paths: string[], typed: string) {
 
 const MAKE_CHANGES = 'Does the work: changes code on its own branch, and asks before merging.';
 
-export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope, queues, autoFocus }: Props) {
+export function Composer({ placeholder, busy, error, onSend, onStop, children, pickMode, suggestions, commandScope, queues, autoFocus, attaches, start }: Props) {
   const { composerModes, composerActions, chatCommands } = useSlots();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(start?.text ?? '');
+  const [attached, setAttached] = useState<SentFile[]>(start?.files ?? []);
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const attach = (list: FileList | null) => {
+    const chosen = [...(list ?? [])];
+    if (attached.length + chosen.length > 10) return setFailed(new Error('At most 10 files with one message'));
+    setFailed(null);
+    readFiles(chosen).then(more => setAttached(now => [...now, ...more]), setFailed);
+    box.current?.focus();
+  };
   const [mode, setMode] = useState('normal');
   const [failed, setFailed] = useState<Error | null>(null);
   const [picked, setPicked] = useState(0);
@@ -136,7 +152,8 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
   };
   const send = () => {
     const typed = text.trim();
-    if (!typed || (busy && !queues)) return;
+    if ((!typed && !attached.length) || (busy && !queues)) return;
+    const sent = () => (setText(''), setAttached([]));
     setFailed(null);
     const command = typed.startsWith('/') ? commandIn(typed) : undefined;
     const entry = command && entries.find(c => c.name === command.name);
@@ -148,10 +165,10 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
     }
     if (entry?.mode) {
       if (!command!.rest) return setFailed(new Error(`Say what to do after /${entry.name}`));
-      onSend(command!.rest, entry.mode, () => setText(''));
+      onSend(command!.rest, entry.mode, sent, attached);
       return;
     }
-    onSend(typed, mode, () => setText(''));
+    onSend(typed, mode, sent, attached);
   };
 
   return (
@@ -241,7 +258,13 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
           </p>
         </div>
       )}
-      <div className="rounded-2xl border border-border bg-card p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(0_0_0/0.12)] transition-[border-color,box-shadow] focus-within:border-foreground/30 focus-within:shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_32px_-12px_rgb(0_0_0/0.18)]">
+      <div
+        onDragOver={attaches ? e => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setOver(true)) : undefined}
+        onDragLeave={() => setOver(false)}
+        onDrop={attaches ? e => e.dataTransfer.files.length && (e.preventDefault(), setOver(false), attach(e.dataTransfer.files)) : undefined}
+        className={`${over ? 'border-foreground/60' : 'border-border'} rounded-2xl border bg-card p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(0_0_0/0.12)] transition-[border-color,box-shadow] focus-within:border-foreground/30 focus-within:shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_32px_-12px_rgb(0_0_0/0.18)]`}
+      >
+        <Chosen files={attached} drop={i => setAttached(now => now.filter((_, at) => at !== i))} />
         <textarea
           ref={box}
           className="w-full resize-none bg-transparent text-sm outline-none"
@@ -255,6 +278,7 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
           aria-controls={mentioning && found.length ? 'mention-menu' : open && ordered.length ? 'slash-menu' : undefined}
           aria-activedescendant={mentioning && shown ? `mention-${found.indexOf(shown)}` : open && active ? `slash-${active.name}` : undefined}
           onChange={e => (setText(e.target.value), setPicked(0), setFailed(null))}
+          onPaste={e => attaches && e.clipboardData.files.length && (e.preventDefault(), attach(e.clipboardData.files))}
           onKeyDown={e => {
             if (mentioning && e.key === 'Escape') {
               e.preventDefault();
@@ -303,6 +327,14 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
           <div className="flex items-center gap-2">
+            {attaches && (
+              <>
+                <input ref={picker} type="file" multiple hidden data-testid="attach" onChange={e => (attach(e.target.files), (e.target.value = ''))} />
+                <button className="grid size-7 place-items-center rounded-full transition-colors hover:bg-muted hover:text-foreground" aria-label="Attach files" title="Attach files, or paste or drop them here" onClick={() => picker.current?.click()}>
+                  <Paperclip size={13} />
+                </button>
+              </>
+            )}
             {commandScope && (
               <button
                 className="grid size-7 place-items-center rounded-full transition-colors hover:bg-muted hover:text-foreground"
@@ -326,14 +358,14 @@ export function Composer({ placeholder, busy, error, onSend, onStop, children, p
                 pick={setMode}
               />
             )}
-            {busy && onStop && !(queues && text.trim()) ? (
+            {busy && onStop && !(queues && (text.trim() || attached.length)) ? (
               <button className="grid size-7 place-items-center rounded-full bg-foreground text-background" onClick={onStop} aria-label="Stop">
                 <Square size={12} />
               </button>
             ) : (
               <button
                 className="grid size-7 place-items-center rounded-full bg-foreground text-background disabled:opacity-30"
-                disabled={!text.trim() || (busy && !queues)}
+                disabled={(!text.trim() && !attached.length) || (busy && !queues)}
                 onClick={send}
                 aria-label={busy ? 'Send when it is ready' : 'Send'}
                 title={busy ? 'It reaches the agent at its next step' : undefined}

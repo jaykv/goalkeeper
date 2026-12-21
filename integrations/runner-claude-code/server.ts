@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
-import { SessionsService, type AgentRunner, type RunRequest, type RunnerModel, type ToolServer } from '../sessions/api.ts';
+import { SessionsService, transcript, type AgentRunner, type RunRequest, type RunnerModel, type ToolServer } from '../sessions/api.ts';
 import { readInside } from '../repos/api.ts';
 import { othersSignIns } from '../runner-acp/api.ts';
 import { createParser, planFrom } from './parse.ts';
@@ -156,7 +156,9 @@ const runner = (private_: string[], exchange: string): AgentRunner => ({
         if ((code === 0 || parser.state.done) && !parser.state.error) resolve({ resumeId: parser.state.resumeId, usage: parser.state.usage });
         else reject(new Error(parser.state.error || stderr.trim() || `claude exited with ${code}`));
       });
-      child.stdin.end(prompt);
+      // A session branched from another has a past Claude Code does not know.
+      const earlier = session.resumeId ? '' : transcript(history);
+      child.stdin.end(earlier ? `Earlier in this session:\n${earlier}\n\nNow: ${prompt}` : prompt);
     }),
 });
 

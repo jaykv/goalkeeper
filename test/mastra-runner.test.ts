@@ -32,7 +32,7 @@ describe('the Mastra runner', () => {
       {
         session: { id: 's1', workdir: tmp() } as any,
         prompt: 'go',
-        instructions: '',
+        files: [], instructions: '',
         history: [],
         readOnly: false,
         env: {},

@@ -1,10 +1,11 @@
 /** How each thing in a session's conversation is drawn: what was kept, and what is still happening. */
 import { AskFirst, Button, Markdown } from '@goalkeeper/sdk/ui';
-import type { SessionEvent } from '@goalkeeper/sdk';
-import { Check, Circle, CircleCheck, CircleX, Lightbulb, ListChecks, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Scissors, Search, SquareTerminal, Users, Wrench } from 'lucide-react';
+import type { SessionEvent, Source } from '@goalkeeper/sdk';
+import { Check, Circle, CircleCheck, CircleX, Lightbulb, ListChecks, ChevronRight, Copy, FileText, GitBranch, Globe, LoaderCircle, Pencil, RotateCcw, Scissors, Search, SquareTerminal, Users, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { LiveItem } from './api.ts';
+import { Attached } from './attached.tsx';
 import { partOf } from './feed.ts';
 
 /** A Bot ends its turn with a plan for the machine; what it did with it shows beside the chat. */
@@ -79,6 +80,32 @@ function Pressed({ text }: { text: string }) {
       <span className="text-muted-foreground">Pressed</span> {String(action.name).replace(/[-_]/g, ' ')}
       {sent.length > 0 && <Folded text={`\n${sent.map(([k, v]) => `${k.replace(/[-_]/g, ' ')}: ${Array.isArray(v) && v.every(x => typeof x === 'string') ? v.join(', ') : typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n')}`} />}
     </>
+  );
+}
+
+/** Where an answer comes from, each once: the passage under the pointer, the page behind the press. */
+function Sources({ sources }: { sources: Source[] }) {
+  const once = sources.filter((s, i) => sources.findIndex(o => (o.url ?? o.title) === (s.url ?? s.title)) === i);
+  const chip = 'flex max-w-64 items-center gap-1.5 rounded-full border border-border px-2 py-0.5';
+  return (
+    <ul className="flex flex-wrap items-center gap-1.5 pt-1 text-xs" aria-label="Sources">
+      {once.map((s, i) => (
+        <li key={i} title={s.quote}>
+          {s.url && /^https?:\/\//.test(s.url) ? (
+            <a href={s.url} target="_blank" rel="noreferrer" className={`${chip} hover:bg-muted`}>
+              <Globe size={11} className="shrink-0 text-muted-foreground" aria-hidden />
+              <span className="truncate">{s.title}</span>
+              <span className="shrink-0 text-muted-foreground">{new URL(s.url).hostname.replace(/^www\./, '')}</span>
+            </a>
+          ) : (
+            <span className={chip}>
+              <FileText size={11} className="shrink-0 text-muted-foreground" aria-hidden />
+              <span className="truncate">{s.title}</span>
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -164,7 +191,7 @@ const Marker = ({ icon: Icon, children }: { icon: typeof Scissors; children: Rea
 /** What an agent it delegated to said and did, under the step that handed it the work. */
 const Helped = ({ children }: { children: ReactNode }) => <div className="ml-1.5 mt-1 space-y-1.5 border-l-2 border-border pl-3">{children}</div>;
 
-export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }: { event: SessionEvent; onRestore?: () => void; onEdit?: (text: string) => void; onRetry?: () => void; latestPlan?: boolean; /** What the agent this step delegated to did. */ inside?: ReactNode }) {
+export function Event({ sessionId, event, onBranch, onRestore, onEdit, onRetry, latestPlan, inside }: { sessionId: string; event: SessionEvent; onBranch?: () => void; onRestore?: () => void; onEdit?: (text: string) => void; onRetry?: () => void; latestPlan?: boolean; /** What the agent this step delegated to did. */ inside?: ReactNode }) {
   const [editing, setEditing] = useState<string | null>(null);
   if (event.type === 'user' && editing !== null && onEdit) {
     const save = () => editing.trim() && editing.trim() !== event.text && (onEdit(editing.trim()), setEditing(null));
@@ -203,6 +230,16 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
             <Pencil size={13} />
           </button>
         )}
+        {onBranch && (
+          <button
+            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+            aria-label="Branch from here"
+            title="Branch from here: a new session from before this message, and this one stays as it is"
+            onClick={onBranch}
+          >
+            <GitBranch size={13} />
+          </button>
+        )}
         {onRestore && (
           <AskFirst
             size="sm"
@@ -217,8 +254,11 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
             <RotateCcw size={14} />
           </AskFirst>
         )}
-        <div className="whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5 text-sm" data-testid="user-message">
-          <Pressed text={event.text} />
+        <div className="min-w-0">
+          <Attached sessionId={sessionId} files={event.files} className="mb-1.5 justify-end" />
+          <div className="ml-auto w-fit whitespace-pre-wrap break-words rounded-2xl bg-muted px-4 py-2.5 text-sm" data-testid="user-message">
+            <Pressed text={event.text} />
+          </div>
         </div>
       </div>
     );
@@ -229,6 +269,7 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
     return (
       <div className="group relative space-y-1 pr-16 text-sm">
         {said && <Markdown>{said}</Markdown>}
+        {event.sources && <Sources sources={event.sources} />}
         {plan && <PlanNote plan={plan} />}
         {said && <CopyText text={said} />}
       </div>
@@ -293,6 +334,7 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
     );
   }
   if (event.verb === 'Compacted') return <Marker icon={Scissors}>To make room, {event.target}</Marker>;
+  if (event.verb === 'Branched') return <Marker icon={GitBranch}>Branched {event.target}</Marker>;
   if (event.verb === 'Retried' || event.verb === 'Fell back') return <Marker icon={RotateCcw}>{event.verb === 'Retried' ? 'Tried again on' : 'Switched model:'} {event.target}</Marker>;
   const Icon = event.call?.failed ? CircleX : stepIcon(event.verb);
   const label = (
@@ -304,8 +346,14 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
       <Took ms={event.call?.ms} />
     </>
   );
-  if (!event.output && !inside) return <div className="flex items-center gap-2 py-0.5 text-sm">{label}</div>;
-  return (
+  if (!event.output && !inside)
+    return (
+      <>
+        <div className="flex items-center gap-2 py-0.5 text-sm">{label}</div>
+        <Attached sessionId={sessionId} files={event.files} className="py-1" />
+      </>
+    );
+  const row = (
     <details className="text-sm">
       <summary className={ROW}>
         {label}
@@ -314,6 +362,14 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
       {inside && <Helped>{inside}</Helped>}
       {event.output && (isChange(event.output) ? <Change text={event.output} /> : event.call?.subagent ? <div className="mt-1 rounded-lg bg-card p-2"><Markdown>{event.output}</Markdown></div> : <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-card p-2 text-xs">{event.output}</pre>)}
     </details>
+  );
+  return event.files ? (
+    <>
+      {row}
+      <Attached sessionId={sessionId} files={event.files} className="py-1" />
+    </>
+  ) : (
+    row
   );
 }
 

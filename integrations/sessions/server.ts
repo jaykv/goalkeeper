@@ -1,8 +1,9 @@
-import { requireString, HttpError, StreamReply, type ServerSetup } from '@goalkeeper/sdk/server';
+import { FileReply, requireString, HttpError, StreamReply, type ServerSetup } from '@goalkeeper/sdk/server';
 import { ReposService } from '../repos/api.ts';
 import { StoreService } from '../store/api.ts';
 import { createTranslator, sse } from './agui.ts';
-import { SessionsService } from './api.ts';
+import { SessionsService, type SentFile } from './api.ts';
+import { keptFile } from './files.ts';
 import { createSessions } from './service.ts';
 
 const setup: ServerSetup = ctx => {
@@ -45,6 +46,15 @@ const setup: ServerSetup = ctx => {
       return sessions.watch(id, see, end);
     });
   });
+  // A picture in the chat. Only what the record names: not any file an agent put beside it.
+  ctx.route('GET', '/sessions/:id/attached', ({ params, query }) => {
+    const file = [...sessions.events(params.id!), ...sessions.queued(params.id!)].flatMap(e => ('files' in e ? (e.files ?? []) : [])).find(f => f.path === query.path);
+    if (!file) throw new HttpError(404, 'No such file');
+    const { path, type } = keptFile(sessions.get(params.id!).workdir, file);
+    return new FileReply(path, type);
+  });
+  const sent = (body: any): SentFile[] => (Array.isArray(body.files) ? body.files : []);
+  const textOf = (body: any, name: string) => (sent(body).length && !String(body[name] ?? '').trim() ? 'See what is attached.' : requireString(body, name));
   ctx.route('GET', '/commands', ({ query }) => {
     const session = query.sessionId ? sessions.get(String(query.sessionId)) : undefined;
     const repoId = session?.repoId ?? String(query.repoId ?? '');
@@ -59,7 +69,8 @@ const setup: ServerSetup = ctx => {
   ctx.route('GET', '/runners', () => sessions.runners().map(r => ({ id: r.id, label: r.label, unavailable: r.unavailable() ?? null, models: r.models?.() })));
   ctx.route('POST', '/sessions', ({ body }) =>
     sessions.create({
-      prompt: requireString(body, 'prompt'),
+      prompt: textOf(body, 'prompt'),
+      files: sent(body),
       repoId: requireString(body, 'repoId'),
       projectId: body.projectId || undefined,
       runner: body.runner || undefined,
@@ -70,7 +81,8 @@ const setup: ServerSetup = ctx => {
     }),
   );
   // While it works, a person's message waits for the agent's next step instead of being refused.
-  ctx.route('POST', '/sessions/:id/messages', ({ params, body }) => sessions.follow(params.id!, requireString(body, 'text')));
+  ctx.route('POST', '/sessions/:id/messages', ({ params, body }) => sessions.follow(params.id!, textOf(body, 'text'), sent(body)));
+  ctx.route('POST', '/sessions/:id/branch', ({ params, body }) => sessions.branch(params.id!, Number(body.eventIndex)));
   ctx.route('DELETE', '/sessions/:id/queued/:queuedId', ({ params }) => sessions.unqueue(params.id!, params.queuedId!));
   ctx.route('POST', '/sessions/:id/title', ({ params, body }) => sessions.rename(params.id!, requireString(body, 'title')));
   ctx.route('POST', '/sessions/:id/restore', ({ params, body }) => sessions.restore(params.id!, Number(body.eventIndex)));

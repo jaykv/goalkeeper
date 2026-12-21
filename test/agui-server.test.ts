@@ -46,6 +46,22 @@ const outcome = (events: AGUIEvent[]) => (events.findLast(e => e.type === 'RUN_F
 const said = (messages: Message[]) => messages.filter(m => m.role === 'assistant' && m.content).map(m => m.content);
 
 describe('an app that runs agents here over AG-UI', () => {
+  it('takes files with a message and hands on where an answer comes from', async () => {
+    const got: { prompt: string; files: string[] }[] = [];
+    const { ask, events } = await other(({ prompt, files, emit }) => {
+      got.push({ prompt, files: files.map(f => `${f.type} ${f.data()}`) });
+      emit({ type: 'text', text: 'A cat.', sources: [{ title: 'Cats', url: 'https://cats.example', quote: 'Meow' }] });
+    });
+    const parts = [
+      { type: 'document', source: { type: 'data', value: Buffer.from('hi').toString('base64'), mimeType: 'text/plain' }, metadata: { filename: 'a.txt' } },
+      { type: 'image', source: { type: 'url', value: 'http://169.254.169.254/latest' } },
+    ];
+    await ask(parts as never);
+    expect(got[0]!.files).toEqual(['text/plain hi']);
+    expect(got[0]!.prompt).toContain('Linked, not downloaded: image: http://169.254.169.254/latest');
+    expect(events.find(e => e.type === 'TEXT_MESSAGE_END')).toMatchObject({ metadata: { citations: [{ title: 'Cats', location: { type: 'web', url: 'https://cats.example' }, sourceContent: [{ text: 'Meow' }] }] } });
+  });
+
   it('chats across runs in one session: words, reasoning, tool calls, helpers, a plan and what it used', async () => {
     const heard: string[] = [];
     const { ask, agent, events, session, call } = await other(({ emit, prompt, instructions }) => {

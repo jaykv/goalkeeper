@@ -1,11 +1,18 @@
-import type { Session, SessionEvent, StepCall, Usage } from '@goalkeeper/sdk';
+import type { MessageFile, Session, SessionEvent, Source, StepCall, Usage } from '@goalkeeper/sdk';
 import { defineHook } from '@goalkeeper/sdk/hooks';
 import { defineService } from '@goalkeeper/sdk/server';
+
+/** A file as it is sent: `data` is base64. */
+export interface SentFile {
+  name: string;
+  type: string;
+  data: string;
+}
 
 export type RunnerEvent =
   /** A piece of the reply as it is written; the full 'text' event follows and replaces it. */
   | { type: 'delta'; text: string; agent?: string }
-  | { type: 'text'; text: string; id?: string; agent?: string }
+  | { type: 'text'; text: string; id?: string; agent?: string; sources?: Source[] }
   /** A piece of the model's reasoning as it arrives; the full 'thought' follows and replaces it. */
   | { type: 'thinking'; text: string; agent?: string }
   /** The model's reasoning, whole, before what it says or does next. */
@@ -18,7 +25,7 @@ export type RunnerEvent =
   | { type: 'call-ready'; id: string; input: unknown; subagent?: string }
   /** What the call has printed so far, a piece at a time. */
   | { type: 'call-output'; id: string; text: string }
-  | { type: 'step'; verb: string; target: string; output?: string; id?: string; agent?: string; call?: StepCall }
+  | { type: 'step'; verb: string; target: string; output?: string; id?: string; agent?: string; call?: StepCall; /** Pictures its result held, such as a screenshot. */ pictures?: SentFile[]; files?: MessageFile[] }
   /** The agent's context was compacted: detail now lives only in the session's record. */
   | { type: 'compacted' }
   /**
@@ -121,6 +128,8 @@ export interface RunRequest {
   toolHooks?: ToolHooks;
   session: Session;
   prompt: string;
+  /** What came with the message. The prompt names them too; a runner that can hand them to the model does. */
+  files: (MessageFile & { data(): Buffer })[];
   instructions: string;
   /** Earlier turns, for runners that keep no conversation of their own. */
   history: SessionEvent[];
@@ -198,6 +207,7 @@ export interface NewSession {
   hidden?: boolean;
   /** Start from another session's work in the same repository: its branch is brought into the new copy first. */
   from?: string;
+  files?: SentFile[];
   /** Start from this commit rather than the repository's latest: a replay of work done back then. */
   at?: string;
 }
@@ -205,6 +215,7 @@ export interface NewSession {
 export interface Queued {
   id: string;
   text: string;
+  files?: MessageFile[];
   at: number;
 }
 
@@ -218,7 +229,12 @@ export interface Sessions {
    * A person's message. Idle: it starts the next turn. Working: it waits, reaches the agent with its next
    * tool result where the runner reports tool results, and otherwise starts the next turn when this one ends.
    */
-  follow(id: string, text: string): Session;
+  follow(id: string, text: string, files?: SentFile[]): Session;
+  /**
+   * A new session that goes on from before the message at this position: the conversation up to there and the
+   * files as they were. Nothing runs until it is sent something.
+   */
+  branch(id: string, eventIndex: number): Session;
   /** A person's messages still waiting to reach a working agent. */
   queued(id: string): Queued[];
   /** Takes back a waiting message before it reaches the agent. */

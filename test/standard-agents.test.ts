@@ -51,7 +51,7 @@ function request(over: Partial<RunRequest> = {}, session: object = {}) {
   const run: RunRequest = {
     session: { id: 's1', model: 'triage', ...session } as any,
     prompt: 'Triage issue 42',
-    instructions: 'You work for Jay.',
+    files: [], instructions: 'You work for Jay.',
     history: [],
     readOnly: false,
     network: { allowedHosts: [], localServer: false },

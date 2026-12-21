@@ -154,6 +154,15 @@ export function createRepos(store: Store, dataDir: string, hooks?: Hooks) {
       git(safe(workdir), 'checkout', '--quiet', '-f', '-B', branch, sha);
       git(workdir, 'clean', '-fdq');
     },
+    startFrom(workdir, branch, from, sha) {
+      try {
+        // By its id: a commit the other copy has since gone back from is on no branch of it.
+        git(safe(workdir), 'fetch', '--quiet', '--no-tags', safe(from), sha);
+      } catch {
+        throw new HttpError(409, 'The files from then are gone');
+      }
+      this.restore(workdir, branch, sha);
+    },
     take(workdir, from, fromBranch) {
       git(safe(workdir), 'fetch', '--quiet', '--no-tags', safe(from), `+refs/heads/${fromBranch}:refs/goalkeeper/taken`);
       try {

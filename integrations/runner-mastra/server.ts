@@ -1,7 +1,7 @@
 import { Agent } from '@mastra/core/agent';
 import { MCPClient } from '@mastra/mcp';
 import { LocalFilesystem, Workspace } from '@mastra/core/workspace';
-import type { Usage } from '@goalkeeper/sdk';
+import type { Source, Usage } from '@goalkeeper/sdk';
 import type { ServerSetup } from '@goalkeeper/sdk/server';
 import { type Hidden, hiddenFrom, privateSandbox } from '../repos/api.ts';
 import { costOf, ProvidersService, type ModelFacts } from '../providers/api.ts';
@@ -65,27 +65,32 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
       earlier = `(Earlier turns were left out. Search memory for them.)\n${earlier.slice(-HISTORY_LIMIT)}`;
       emit({ type: 'compacted' });
     }
-    const stream = await agent.stream(earlier ? `Earlier in this session:\n${earlier}\n\nNow: ${request.prompt}` : request.prompt, {
+    // Pictures go to the model itself; other files it opens with its tools.
+    const seen = request.files.filter(f => f.type.startsWith('image/')).map(f => ({ type: 'image' as const, image: f.data(), mimeType: f.type }));
+    const stream = await agent.stream([{ role: 'user', content: [{ type: 'text', text: earlier ? `Earlier in this session:\n${earlier}\n\nNow: ${request.prompt}` : request.prompt }, ...seen] }], {
       maxSteps: 60,
       abortSignal: signal,
       ...(request.toolHooks && { hooks: mastraHooks(request.toolHooks) }),
     });
     let text = '';
     let thinking = '';
+    let sources: Source[] = [];
     const think = () => {
       if (thinking.trim()) emit({ type: 'thought', text: thinking.trim() });
       thinking = '';
     };
     const flush = () => {
       think();
-      if (text.trim()) emit({ type: 'text', text });
+      if (text.trim()) emit({ type: 'text', text, ...(sources.length && { sources }) });
       text = '';
+      sources = [];
     };
     for await (const chunk of stream.fullStream) {
       if (chunk.type === 'reasoning-delta') {
         thinking += chunk.payload.text;
         emit({ type: 'thinking', text: chunk.payload.text });
       }
+      if (chunk.type === 'source') sources.push({ title: chunk.payload.title || chunk.payload.url || chunk.payload.filename || 'Source', url: chunk.payload.url });
       if (chunk.type === 'text-delta') {
         think();
         text += chunk.payload.text;

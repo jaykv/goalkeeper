@@ -51,7 +51,8 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
     pending.delete(id);
     const said = Array.isArray(block.content) ? block.content.map((c: any) => c.text ?? '').join('') : String(block.content ?? '');
     const failed = !!block.is_error;
-    const base = { type: 'step' as const, id, ...(agent && { agent }), ...(failed && { call: { tool, failed } }) };
+    const pictures = Array.isArray(block.content) ? block.content.flatMap((c: any) => (c.type === 'image' && c.source?.type === 'base64' ? [{ name: '', type: c.source.media_type, data: c.source.data }] : [])) : [];
+    const base = { type: 'step' as const, id, ...(pictures.length && { pictures }), ...(agent && { agent }), ...(failed && { call: { tool, failed } }) };
     if (!failed) {
       // Each change to its plan says the whole plan again. Older versions send it as one list, newer ones a task at a time.
       if (tool === 'TodoWrite' && Array.isArray(input?.todos)) return emit({ ...base, ...planned(input.todos) });
@@ -111,7 +112,7 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
     if (!Array.isArray(content)) return;
     for (const block of content) {
       if (message.type === 'assistant' && block.type === 'thinking' && block.thinking?.trim()) emit({ type: 'thought', text: block.thinking.trim(), ...from });
-      if (message.type === 'assistant' && block.type === 'text' && block.text.trim()) emit({ type: 'text', text: block.text, ...from });
+      if (message.type === 'assistant' && block.type === 'text' && block.text.trim()) emit({ type: 'text', text: block.text, ...from, ...(block.citations?.length && { sources: block.citations.map((c: any) => ({ title: c.title ?? c.document_title ?? c.url ?? 'Source', url: c.url, quote: c.cited_text })) }) });
       if (message.type === 'assistant' && block.type === 'tool_use') {
         pending.set(block.id, { tool: block.name, input: block.input, agent });
         if (!started.has(block.id)) emit({ type: 'call', id: block.id, tool: block.name, ...from });

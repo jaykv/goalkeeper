@@ -24,7 +24,7 @@ const token = 'vet-harness';
 let change = 0;
 let fetchedOnce = false;
 
-const { kernel, call, data } = await product(async ({ session, prompt, emit, tools, toolHooks }) => {
+const { kernel, call, data } = await product(async ({ session, prompt, files, emit, tools, toolHooks }) => {
   if (session.mode === 'bot-design' && tools.bots) {
     // First turn drafts the goal and asks for the number; an answer fills in the rest.
     const answered = prompt.includes('overdue');
@@ -232,6 +232,19 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
     await type(end, text => emit({ type: 'delta', text }));
     emit({ type: 'text', text: end });
     return { inputTokens: 48_200, outputTokens: 2_300, costUsd: 0.21, contextTokens: 61_000, contextWindow: 200_000 };
+  } else if (prompt.startsWith('What is wrong in this picture')) {
+    // Looks at what came with the message, takes a picture of its own, and says where its answer comes from.
+    const mine = files.find(f => f.type.startsWith('image/'));
+    emit({ type: 'step', verb: 'Read', target: mine?.name ?? 'nothing attached' });
+    if (mine) emit({ type: 'step', verb: 'Took', target: 'a picture of the page now', pictures: [{ name: 'now.png', type: mine.type, data: mine.data().toString('base64') }] });
+    emit({
+      type: 'text',
+      text: 'The button is pushed out of its row when the label is long. Letting the row wrap fixes it.',
+      sources: [
+        { title: 'flex-wrap', url: 'https://developer.mozilla.org/docs/Web/CSS/flex-wrap', quote: 'The flex-wrap CSS property sets whether flex items are forced onto one line or can wrap onto multiple lines.' },
+        { title: 'docs/buttons.md', quote: 'Rows of buttons wrap.' },
+      ],
+    });
   } else if (prompt.startsWith('Draft the release notes with me') && tools.draft && tools.questions) {
     // Stops to ask, then writes a shared draft a word at a time.
     const said = await useTool(tools.questions, 'ask_question', { title: 'Who will read them?', fields: [{ id: 'who', label: 'Who will read them?', kind: 'choice', options: ['Customers', 'Our own team'] }] });

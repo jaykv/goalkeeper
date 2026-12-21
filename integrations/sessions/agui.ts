@@ -4,17 +4,20 @@
  * another AG-UI client would; what only goalkeeper knows travels in `metadata.goalkeeper`.
  */
 import { EventType, type AGUIEvent, type Message, type TokenUsage } from '@ag-ui/core';
-import type { SessionEvent, Usage } from '@goalkeeper/sdk';
+import type { SessionEvent, Source, Usage } from '@goalkeeper/sdk';
 import type { JsonPatch, LiveEvent, LiveItem } from './api.ts';
 
 type Step = Extract<SessionEvent, { type: 'step' }>;
 
 /** Steps goalkeeper itself takes around the agent, which are phases of the run rather than tool calls. */
-const PHASES = /^(Set up|Retried|Fell back|Compacted|Restored|Started)$/;
+const PHASES = /^(Set up|Retried|Fell back|Compacted|Restored|Started|Branched)$/;
 const isPhase = (step: Step) => !step.call && PHASES.test(step.verb);
 
 /** An event's lasting id: the one it had while it was written, or its place in the record. */
 const idOf = (event: SessionEvent, index: number) => ('id' in event && event.id) || `e${index}`;
+
+/** Where an answer comes from, under the key other AG-UI agents use for it. */
+const cited = (sources?: Source[]) => (sources ? { metadata: { citations: sources.map(s => ({ title: s.title, ...(s.url && { source: s.url, location: { type: 'web', url: s.url } }), ...(s.quote && { sourceContent: [{ text: s.quote }] }) })) } } : {});
 
 /** What a step's call was given: its arguments as JSON, or what the step says of it. */
 const argsOf = (step: Step) => step.call?.input ?? JSON.stringify(step.target ? { target: step.target } : {});
@@ -38,8 +41,8 @@ export function toMessages(events: SessionEvent[]): Message[] {
   events.forEach((event, index) => {
     const id = idOf(event, index);
     const by = 'agent' in event && event.agent ? { subagentRunId: event.agent } : {};
-    if (event.type === 'user') messages.push({ id, role: 'user', content: event.text });
-    if (event.type === 'text') messages.push({ id, role: 'assistant', content: event.text, ...by });
+    if (event.type === 'user') messages.push({ id, role: 'user', content: event.files ? `${event.text}\n(Attached: ${event.files.map(f => f.name).join(', ')})` : event.text });
+    if (event.type === 'text') messages.push({ id, role: 'assistant', content: event.text, ...cited(event.sources), ...by });
     if (event.type === 'thought') messages.push({ id, role: 'reasoning', content: event.text, ...by });
     if (event.type !== 'step' || isPhase(event)) return;
     messages.push({ id: `${id}:call`, role: 'assistant', toolCalls: [{ id, type: 'function', function: { name: toolOf(event), arguments: argsOf(event) } }], ...by });
@@ -81,9 +84,9 @@ export function createTranslator({ mark = false }: { mark?: boolean } = {}) {
     if (item.kind === 'thought') return [{ type: EventType.REASONING_MESSAGE_CONTENT, messageId: item.id, delta, ...who }];
     return [{ type: EventType.TOOL_CALL_ARGS, toolCallId: item.id, delta, ...who }];
   };
-  const ends = (item: LiveItem): AGUIEvent[] => {
+  const ends = (item: LiveItem, sources?: Source[]): AGUIEvent[] => {
     const who = by(item.agent);
-    if (item.kind === 'text') return [{ type: EventType.TEXT_MESSAGE_END, messageId: item.id, ...who }];
+    if (item.kind === 'text') return [{ type: EventType.TEXT_MESSAGE_END, messageId: item.id, ...cited(sources), ...who }];
     if (item.kind === 'thought') return [{ type: EventType.REASONING_MESSAGE_END, messageId: item.id, ...who }, { type: EventType.REASONING_END, messageId: item.id, ...who }];
     return item.label ? [] : [{ type: EventType.TOOL_CALL_END, toolCallId: item.id, ...who }];
   };
@@ -133,7 +136,8 @@ export function createTranslator({ mark = false }: { mark?: boolean } = {}) {
       const item: LiveItem = seen ?? { kind: event.type, id, text: event.text, at: event.at, agent };
       // A runner may finish with more than it streamed.
       const rest = seen && seen.kind !== 'call' && event.text.startsWith(seen.text) ? event.text.slice(seen.text.length) : '';
-      return seen ? [...says(item, rest), ...ends(item)] : [...starts(item), ...says(item, event.text), ...ends(item)];
+      const closed = ends(item, event.type === 'text' ? event.sources : undefined);
+      return seen ? [...says(item, rest), ...closed] : [...starts(item), ...says(item, event.text), ...closed];
     }
     const item = (seen ?? { kind: 'call', id, tool: toolOf(event), args: '', output: '', at: event.at, agent }) as LiveItem & { kind: 'call' };
     const failed = event.call?.failed;
@@ -177,7 +181,7 @@ export function createTranslator({ mark = false }: { mark?: boolean } = {}) {
         if (mark) {
           const last = out.at(-1);
           const metadata = { goalkeeper: { index: event.index, event: event.event } };
-          if (last) out[out.length - 1] = { ...last, metadata } as AGUIEvent;
+          if (last) out[out.length - 1] = { ...last, metadata: { ...last.metadata, ...metadata } } as AGUIEvent;
           else out.push({ type: EventType.CUSTOM, name: 'goalkeeper.kept', value: null, metadata });
         }
         return out;

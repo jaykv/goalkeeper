@@ -71,17 +71,33 @@ export interface StepCall {
   subagent?: string;
 }
 
+/** A file in a session's own copy that came with a message or a step; `path` is from the top of the copy. */
+export interface MessageFile {
+  name: string;
+  type: string;
+  size: number;
+  path: string;
+}
+
+/** Where something an agent said comes from. */
+export interface Source {
+  title: string;
+  url?: string;
+  /** The passage it rests on, in the source's words. */
+  quote?: string;
+}
+
 /**
  * What a session keeps. `id` is the one the event had while it was being written, so whoever watched it
  * arrive knows it again; `agent` is the id of the step that delegated to the agent it came from.
  */
 export type SessionEvent =
   /** `checkpoint` is the commit the files were at before this message. */
-  | { type: 'user'; text: string; at: number; checkpoint?: string; person?: boolean; id?: string }
-  | { type: 'text'; text: string; at: number; id?: string; agent?: string }
+  | { type: 'user'; text: string; at: number; checkpoint?: string; person?: boolean; id?: string; files?: MessageFile[] }
+  | { type: 'text'; text: string; at: number; id?: string; agent?: string; sources?: Source[] }
   /** What the model reasoned before it answered or acted, where its runner gives it. Shown folded. */
   | { type: 'thought'; text: string; at: number; id?: string; agent?: string; ms?: number }
-  | { type: 'step'; verb: string; target: string; output?: string; at: number; id?: string; agent?: string; call?: StepCall }
+  | { type: 'step'; verb: string; target: string; output?: string; at: number; id?: string; agent?: string; call?: StepCall; files?: MessageFile[] }
   | { type: 'error'; text: string; at: number }
   /** A turn that finished: how long it took and what it used. */
   | { type: 'turn'; ms: number; usage?: Usage; model?: string; at: number };

@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Repo } from '../repos/api.ts';
 import { setCurrentRepo, useCurrentRepo } from '../repos/ui.tsx';
+import type { SentFile } from './api.ts';
 import { Chat } from './Chat.tsx';
 import type { SessionDetail } from './follow.ts';
 import { Composer } from './Composer.tsx';
@@ -34,10 +35,10 @@ function Home() {
   const models = ready.find(r => r.id === runner)?.models ?? [];
   const chosen = models.find(m => m.id === model)?.id;
   const repo = repos.data?.find(r => r.id === current)?.id ?? repos.data?.[0]?.id ?? '';
-  const create = useSend<{ prompt: string; mode: string }, Session>(({ prompt, mode }) => [
+  const create = useSend<{ prompt: string; mode: string; files: SentFile[] }, Session>(({ prompt, mode, files }) => [
     '/sessions',
     'POST',
-    { prompt, mode, repoId: repo, projectId: project?.id, runner: runner || undefined, model: runner ? chosen : undefined },
+    { prompt, mode, files, repoId: repo, projectId: project?.id, runner: runner || undefined, model: runner ? chosen : undefined },
   ]);
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-4 gk-home">
@@ -57,8 +58,9 @@ function Home() {
           busy={create.isPending}
           commandScope={repo ? { repoId: repo } : undefined}
           error={create.error}
-          onSend={(prompt, mode, done) =>
-            create.mutate({ prompt, mode }, { onSuccess: session => (done(), navigate(`/sessions/${session.id}`)) })
+          attaches
+          onSend={(prompt, mode, done, files) =>
+            create.mutate({ prompt, mode, files }, { onSuccess: session => (done(), navigate(`/sessions/${session.id}`)) })
           }
         >
           {repos.data && repos.data.length > 0 && (

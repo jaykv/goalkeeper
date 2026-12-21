@@ -3,7 +3,6 @@
  * that point at each other by id, bound to data the person's typing changes. Versions 0.9 and 1.0 are both
  * read. Nothing in it runs; what is not known here is refused with what is wrong, so the agent can fix it.
  */
-import { components as ownComponents } from './catalog.ts';
 
 export type Json = Record<string, unknown>;
 interface A2uiComponent extends Json {
@@ -45,20 +44,6 @@ export const OWN = ['Heading', 'Stat', 'Badge', 'Table', 'Bars', 'Progress', 'Ch
 const isOwn = (name: string): name is (typeof OWN)[number] => (OWN as readonly string[]).includes(name);
 
 export const isJson = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value);
-
-/** Tells agents what they may use, in the words of `render_a2ui`. */
-export const a2uiGuide = () => {
-  const own = OWN.map(name => `${name}{${Object.keys(ownComponents[name].props.shape).join(', ')}}`).join(', ');
-  return [
-    'Components are a flat list; each has a unique "id" and "component", its props beside them, and the top one has id "root". Point at others by id: "children": ["a","b"] or "child": "a".',
-    'Text{text, variant?: h1-h5|caption|body}, Row/Column{children, justify?, align?}, List{children, direction?}, Card{child}, Tabs{tabs:[{title,child}]}, Modal{trigger, content}, Divider, Icon{name}, Image{url, description?},',
-    'Button{child, action:{event:{name, context?}}, variant?: primary|borderless, checks?}, TextField{label, value, variant?: shortText|longText|number|obscured, placeholder?, checks?}, CheckBox{label, value}, ChoicePicker{label?, options:[{label,value}], value, variant?: mutuallyExclusive|multipleSelection}, Slider{label, value, min, max}, DateTimeInput{value, enableDate, enableTime},',
-    `and for figures: ${own}.`,
-    'Bind to data with {"path": "/form/name"}: what the person types is written there, and a button\'s context sends it back. Repeat with "children": {"componentId": "row", "path": "/items"}; inside, paths are relative to the item.',
-    'checks: [{"condition": {"call": "required", "args": {"value": {"path": "/form/name"}}}, "message": "..."}] keeps a button off until they pass (required, email, regex, length, numeric).',
-    'A press comes back to you as a message that starts "A2UI user action:".',
-  ].join('\n');
-};
 
 /** The ids a component points at. */
 function pointsAt(c: Json): string[] {

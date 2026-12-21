@@ -1,15 +1,17 @@
 import { Empty } from '@goalkeeper/sdk/ui';
-import type { SessionEvent } from '@goalkeeper/sdk';
-import { useSend, useSlots } from '@goalkeeper/sdk/web';
+import { useLocation, useNavigate } from 'react-router';
+import type { Session, SessionEvent } from '@goalkeeper/sdk';
+import { api, useSend, useSlots } from '@goalkeeper/sdk/web';
 import { ArrowDown, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { LiveItem } from './api.ts';
+import type { LiveItem, Queued, SentFile } from './api.ts';
+import { Attached, filesAgain } from './attached.tsx';
 import { Composer } from './Composer.tsx';
 import { Event, Happening, Ticking } from './Events.tsx';
 import { useSession } from './follow.ts';
 
 const agentOf = (event: SessionEvent) => ('agent' in event ? event.agent : undefined);
-const isRow = (event: SessionEvent) => event.type === 'step' && !/^(Compacted|Retried|Fell back)$/.test(event.verb);
+const isRow = (event: SessionEvent) => event.type === 'step' && !/^(Branched|Compacted|Retried|Fell back)$/.test(event.verb);
 
 /** Runs of steps sit together on one line down the side, so the words stand out from the work. */
 function groupSteps(events: { event: SessionEvent; index: number }[]) {
@@ -26,24 +28,47 @@ function groupSteps(events: { event: SessionEvent; index: number }[]) {
 export function Chat({ sessionId, placeholder }: { sessionId: string; placeholder: string }) {
   const { chatBlocks } = useSlots();
   const session = useSession(sessionId);
-  const send = useSend<string>(text => [`/sessions/${sessionId}/messages`, 'POST', { text }]);
+  const send = useSend<{ text: string; files?: SentFile[]}>(({ text, files }) => [`/sessions/${sessionId}/messages`, 'POST', { text, files }]);
+  const navigate = useNavigate();
+  const [trouble, setTrouble] = useState<Error | null>(null);
+  /** Your message as it was, files too, in the box of the branch, for you to change and send. */
+  const branch = async (eventIndex: number, event: Extract<SessionEvent, { type: 'user' }>) => {
+    const files = await filesAgain(sessionId, event.files);
+    const made = await api<Session>(`/sessions/${sessionId}/branch`, 'POST', { eventIndex });
+    navigate(`/sessions/${made.id}`, { state: { start: { text: event.text, files } } });
+  };
+  const again = async (event: Extract<SessionEvent, { type: 'user' }>) => send.mutate({ text: event.text, files: await filesAgain(sessionId, event.files) });
+  const tried = (work: Promise<unknown>) => (setTrouble(null), void work.catch(setTrouble));
+  const start = (useLocation().state as { start?: { text: string; files: SentFile[] } } | null)?.start;
   const stop = useSend<void>(() => [`/sessions/${sessionId}/stop`]);
   const restore = useSend<number>(eventIndex => [`/sessions/${sessionId}/restore`, 'POST', { eventIndex }]);
   const end = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   // Follow new words only while the reader is at the bottom; scrolling up to read stays put.
   const following = useRef(true);
+  const top = useRef(0);
   // Scrolled up to read: a button back to the newest, marked when something arrived meanwhile.
   const [behind, setBehind] = useState<false | number>(false);
   const count = session.data?.events.length;
   useEffect(() => {
     following.current = true;
+    top.current = 0;
     setBehind(false);
   }, [sessionId]);
   // Braces: scrollIntoView returns a promise in some browsers, which React would take for a cleanup.
   useEffect(() => {
     if (following.current) end.current?.scrollIntoView({ block: 'end' });
   }, [count, sessionId, session.data?.live]);
+
+  // A picture takes its place only once it has loaded.
+  const shown = !!session.data;
+  useEffect(() => {
+    if (!content.current) return;
+    const grows = new ResizeObserver(() => following.current && end.current?.scrollIntoView({ block: 'end' }));
+    grows.observe(content.current);
+    return () => grows.disconnect();
+  }, [shown, sessionId]);
 
   if (!session.data)
     return session.error ? (
@@ -74,7 +99,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
     return (
       <>
         {kept.map(({ event, index }) => (
-          <Event key={index} event={event} inside={event.type === 'step' ? helped(event.id) : undefined} />
+          <Event key={index} sessionId={sessionId} event={event} inside={event.type === 'step' ? helped(event.id) : undefined} />
         ))}
         {now.map(item => (
           <Happening key={item.id} item={item} inside={helped(item.id)} />
@@ -91,17 +116,19 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
         className="min-h-0 flex-1 overflow-y-auto"
         onScroll={e => {
           const el = e.currentTarget;
-          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          // Only the reader goes up: words and pictures arriving below also leave a gap.
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 || (following.current && el.scrollTop >= top.current);
+          top.current = el.scrollTop;
           setBehind(b => (following.current ? false : b === false ? (count ?? 0) : b));
         }}
       >
-        <div className="mx-auto max-w-2xl space-y-3 p-4">
+        <div ref={content} className="mx-auto max-w-2xl space-y-3 p-4">
           {groupSteps(under(undefined)).map(({ start, steps: rows, events }) => {
             if (rows)
               return (
                 <div key={start} className="space-y-0.5 border-l-2 border-border pl-3">
                   {events.map(({ event, index }) => (
-                    <Event key={index} event={event} latestPlan={index === lastPlan} inside={event.type === 'step' ? helped(event.id) : undefined} />
+                    <Event key={index} sessionId={sessionId} event={event} latestPlan={index === lastPlan} inside={event.type === 'step' ? helped(event.id) : undefined} />
                   ))}
                 </div>
               );
@@ -110,15 +137,17 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
             return (
               <Event
                 key={start}
+                sessionId={sessionId}
+                onBranch={event.type === 'user' && event.checkpoint ? () => tried(branch(start, event)) : undefined}
                 event={event}
                 onRestore={checkpoint ? () => restore.mutate(start) : undefined}
                 onRetry={
                   session.data!.status === 'failed' && event.type === 'error' && start === session.data!.events.length - 1 && lastAsked >= 0
-                    ? () => send.mutate((session.data!.events[lastAsked] as { text: string }).text)
+                    ? () => tried(again((session.data!.events[lastAsked] as Extract<SessionEvent, { type: 'user' }>)))
                     : undefined
                 }
                 // Only your last message: put the files back to before it, then send the new words.
-                onEdit={checkpoint && start === lastAsked ? text => restore.mutate(start, { onSuccess: () => send.mutate(text) }) : undefined}
+                onEdit={checkpoint && start === lastAsked ? text => tried(filesAgain(sessionId, (event as Extract<SessionEvent, { type: 'user' }>).files).then(files => restore.mutate(start, { onSuccess: () => send.mutate({ text, files }) }))) : undefined}
               />
             );
           })}
@@ -156,11 +185,14 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
         {!!session.data.queued?.length && <Waiting sessionId={sessionId} queued={session.data.queued} working={working} />}
         <Composer
           placeholder={placeholder}
+          key={sessionId}
+          start={start}
+          attaches
           queues
           autoFocus
           busy={working}
-          error={send.error ?? stop.error ?? restore.error}
-          onSend={(text, _mode, done) => send.mutate(text, { onSuccess: done })}
+          error={trouble ?? send.error ?? stop.error ?? restore.error}
+          onSend={(text, _mode, done, files) => send.mutate({ text, files }, { onSuccess: done })}
           onStop={() => stop.mutate()}
           commandScope={{ sessionId }}
         />
@@ -170,7 +202,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
 }
 
 /** Messages written while the agent works, docked on the composer until they reach it. */
-function Waiting({ sessionId, queued, working }: { sessionId: string; queued: { id: string; text: string }[]; working: boolean }) {
+function Waiting({ sessionId, queued, working }: { sessionId: string; queued: Queued[]; working: boolean }) {
   const take = useSend<string>(id => [`/sessions/${sessionId}/queued/${id}`, 'DELETE']);
   return (
     <div role="region" aria-label="Waiting to reach the agent" className="-mb-2 space-y-1 rounded-t-xl border border-b-0 border-border bg-muted/50 px-3 pb-4 pt-2">
@@ -179,7 +211,7 @@ function Waiting({ sessionId, queued, working }: { sessionId: string; queued: { 
       </p>
       {queued.map(q => (
         <div key={q.id} className="flex items-start gap-2 text-sm">
-          <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{q.text}</span>
+          <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{q.text}{q.files && <Attached sessionId={sessionId} files={q.files} className="mt-1" />}</span>
           <button className="shrink-0 text-xs text-muted-foreground underline hover:text-foreground" onClick={() => take.mutate(q.id)}>
             Take back
           </button>

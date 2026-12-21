@@ -4,7 +4,8 @@ import type { Session } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { fileToolServer, partOf, SessionsService, TurnEventHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
-import { a2uiGuide, ACTION, applied, isJson, operationsIn, wholeIn, type Json, type Surface } from './a2ui.ts';
+import { ACTION, applied, isJson, operationsIn, wholeIn, type Json, type Surface } from './a2ui.ts';
+import { a2uiGuide } from './guide.ts';
 import { PanelsService } from './api.ts';
 import { checked, guide, patched, SCREEN_ID } from './catalog.ts';
 
@@ -136,6 +137,8 @@ const setup: ServerSetup = ctx => {
   ctx.before(TurnEventHook, payload => {
     const { event, session } = payload;
     if (event.type !== 'text' || !event.text.includes('```a2ui')) return payload;
+    // Still being written: the surface's code is kept off the page until it can be drawn.
+    if (!event.id) return { ...payload, event: { ...event, text: event.text.replace(/```a2ui[\s\S]*?(```|$)/g, '') } };
     const text = event.text.replace(FENCE, (all, body: string) => {
       try {
         const sent = JSON.parse(body);

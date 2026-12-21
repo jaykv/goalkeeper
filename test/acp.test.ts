@@ -15,7 +15,7 @@ function request(over: Partial<RunRequest> = {}) {
   const run: RunRequest = {
     session: { workdir } as any,
     prompt: 'Add a file',
-    instructions: '',
+    files: [], instructions: '',
     history: [],
     readOnly: false,
     network: { allowedHosts: [], localServer: false },

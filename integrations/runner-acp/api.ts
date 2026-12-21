@@ -115,6 +115,7 @@ function modelsOf(config: ConfigOption[] | null | undefined): { configId?: strin
 interface Capabilities {
   loadSession?: boolean;
   mcpCapabilities?: { http?: boolean };
+  promptCapabilities?: { image?: boolean };
   sessionCapabilities?: { resume?: object | null } | null;
 }
 
@@ -243,7 +244,8 @@ export async function runAcp(agent: AcpAgent, request: RunRequest, privatePaths:
         const earlier = resumed ? '' : transcript(request.history);
         // The protocol has no separate place for instructions, so they lead the first prompt.
         const prompt = resumed ? request.prompt : [request.instructions, earlier && `Earlier in this session:\n${earlier}`, request.prompt].filter(Boolean).join('\n\n---\n\n');
-        const { stopReason } = await cx.request<{ stopReason: string }>('session/prompt', { sessionId, prompt: [{ type: 'text', text: prompt }] });
+        const pictures = can.promptCapabilities?.image ? request.files.filter(f => f.type.startsWith('image/')).map(f => ({ type: 'image', mimeType: f.type, data: f.data().toString('base64') })) : [];
+        const { stopReason } = await cx.request<{ stopReason: string }>('session/prompt', { sessionId, prompt: [{ type: 'text', text: prompt }, ...pictures] });
         flush();
         if (stopReason !== 'end_turn') throw new Error(`The agent stopped: ${stopReason}`);
       }),
