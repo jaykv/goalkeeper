@@ -20,6 +20,7 @@ process.env.WORKFLOWS_HTTP_PRIVATE = 'true';
 const port = Number(process.argv[2] ?? 5399);
 const token = 'vet-harness';
 let change = 0;
+let fetchedOnce = false;
 
 const { kernel, call, data } = await product(async ({ session, prompt, emit, tools, toolHooks }) => {
   if (session.mode === 'bot-design' && tools.bots) {
@@ -184,6 +185,13 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
     await call('POST', `/ask-first/sessions/${session.id}`, { level: 'commands' });
     const said = await toolHooks.before({ tool: 'Bash', input: { command: 'rm -rf build && npm run build', description: 'Clear the old build and make a fresh one' } });
     emit({ type: 'text', text: said.deny ? `Left the build alone (${said.deny}).` : 'Rebuilt from clean.' });
+  } else if (prompt.startsWith('Fetch the release notes')) {
+    // Fails the first time with nothing a fallback would retry, so Try again has something to do.
+    if (!fetchedOnce) {
+      fetchedOnce = true;
+      throw new Error('The release notes page answered with an empty body');
+    }
+    emit({ type: 'text', text: 'Fetched them: three fixes, no breaking changes.' });
   } else if (prompt.startsWith('Try the')) {
     // Two ways side by side; the bigger score wins.
     writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');

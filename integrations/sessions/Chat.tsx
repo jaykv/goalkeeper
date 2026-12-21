@@ -84,7 +84,7 @@ function CopyText({ text }: { text: string }) {
   );
 }
 
-function Event({ event, onRestore, onEdit }: { event: SessionEvent; onRestore?: () => void; onEdit?: (text: string) => void }) {
+function Event({ event, onRestore, onEdit, onRetry }: { event: SessionEvent; onRestore?: () => void; onEdit?: (text: string) => void; onRetry?: () => void }) {
   const [editing, setEditing] = useState<string | null>(null);
   if (event.type === 'user' && editing !== null && onEdit) {
     const save = () => editing.trim() && editing.trim() !== event.text && (onEdit(editing.trim()), setEditing(null));
@@ -153,7 +153,21 @@ function Event({ event, onRestore, onEdit }: { event: SessionEvent; onRestore?: 
       </div>
     );
   }
-  if (event.type === 'error') return <p className="text-sm text-red-700 dark:text-red-400">{event.text}</p>;
+  if (event.type === 'error')
+    return onRetry ? (
+      // The run ended on it: say so, and offer the same message again rather than making you retype it.
+      <div className="flex items-start gap-3 rounded-xl border border-red-300/70 bg-red-500/5 px-3 py-2.5 text-sm dark:border-red-900" role="alert">
+        <p className="min-w-0 flex-1 text-red-800 dark:text-red-300">
+          <span className="font-medium">{event.text === 'Stopped' ? 'Stopped.' : 'It stopped with an error.'}</span>
+          {event.text !== 'Stopped' && <span className="block break-words text-xs">{event.text}</span>}
+        </p>
+        <Button size="sm" variant="default" onClick={onRetry}>
+          <RotateCcw size={13} /> Try again
+        </Button>
+      </div>
+    ) : (
+      <p className="text-sm text-red-700 dark:text-red-400">{event.text}</p>
+    );
   if (event.type === 'thought')
     // Folded to its first line: there to check why it did something, not to read along.
     return (
@@ -282,6 +296,11 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
                     : undefined
                 }
                 // Only your last message: put the files back to before it, then send the new words.
+                onRetry={
+                  session.data!.status === 'failed' && group.events[0]!.type === 'error' && group.start === session.data!.events.length - 1 && lastAsked >= 0
+                    ? () => send.mutate((session.data!.events[lastAsked] as { text: string }).text)
+                    : undefined
+                }
                 onEdit={
                   group.start === lastAsked && group.events[0]!.type === 'user' && group.events[0]!.checkpoint && !working
                     ? text => restore.mutate(group.start, { onSuccess: () => send.mutate(text) })

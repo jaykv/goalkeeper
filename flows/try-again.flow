@@ -1,0 +1,8 @@
+# screens: home
+open /
+type composer "Fetch the release notes"
+tap send
+see "It stopped with an error"
+tap "Try again"
+see "Fetched them"
+gone "Try again"
