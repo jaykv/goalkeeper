@@ -1,0 +1,8 @@
+{
+  "id": "shared-state",
+  "name": "Shared draft",
+  "description": "A session can keep named values that you and its agent both read and edit while it works: a document you write together, settings, a list. What you change, the agent sees; what it writes appears as it writes it.",
+  "category": "Work",
+  "extra": true,
+  "requires": ["store", "sessions"]
+}

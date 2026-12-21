@@ -15,6 +15,8 @@ export interface Panel {
 }
 
 const MAX_PANELS = 6;
+/** What AG-UI clients know a panel by. */
+const ACTIVITY = 'goalkeeper.panel';
 
 const TOOLS = [
   {
@@ -42,16 +44,20 @@ const setup: ServerSetup = ctx => {
       if (!existing) throw new Error(`There is no panel "${name}"; show it first`);
       if (!Array.isArray(args.patches) || args.patches.length > 100) throw new Error('patches is a list of up to 100 operations');
       panels.put({ ...existing, spec: patched(existing.spec, args.patches), at: Date.now() });
+      sessions.publish(session.id, { type: 'activity-patch', id, activity: ACTIVITY, patch: args.patches.map((p: { path: string }) => ({ ...p, path: `/spec${p.path}` })) });
       return 'Updated.';
     }
     if (!existing && panels.all().filter(p => p.sessionId === session.id).length >= MAX_PANELS) throw new Error(`A session has at most ${MAX_PANELS} panels`);
-    panels.put({ id, sessionId: session.id, name, spec: checked(args.spec), at: Date.now() });
+    const spec = checked(args.spec);
+    panels.put({ id, sessionId: session.id, name, spec, at: Date.now() });
+    sessions.publish(session.id, { type: 'activity', id, activity: ACTIVITY, content: { name, spec } });
     return 'Shown to the person.';
   }
 
   sessions.addTools(session => ({
     ui: { harmless: true, ...fileToolServer(join(ctx.dataDir, 'ui', session.id), { tools: TOOLS, call: (name, args) => call(session, name, args), maxCalls: 300 }) },
   }));
+  sessions.addOpening(id => panels.all().filter(p => p.sessionId === id).map(p => ({ type: 'activity', id: p.id, activity: ACTIVITY, content: { name: p.name, spec: p.spec } })));
   ctx.route('GET', '/sessions/:id/panels', ({ params }) => panels.all().filter(p => p.sessionId === params.id));
 
   // Screens: whole pages an integration declares in its manifest, written as specs rather than code,

@@ -39,6 +39,8 @@ const setup: ServerSetup = ctx => {
       const see = (event: Parameters<typeof translator.translate>[0]) => translator.translate(event).forEach(e => send(sse(e)));
       sessions.events(id).slice(from).forEach((event, i) => see({ type: 'kept', index: from + i, event }));
       translator.catchUp(sessions.live(id)).forEach(e => send(sse(e)));
+      sessions.opening(id).forEach(see);
+      sessions.pauses(id).forEach(({ answer: _, ...pause }) => see({ type: 'pause', pause }));
       see({ type: 'session', session: sessions.get(id) });
       return sessions.watch(id, see, end);
     });

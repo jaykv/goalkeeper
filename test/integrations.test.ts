@@ -164,7 +164,7 @@ describe('MCP tools for agents', () => {
     }
     expect(given[0]!.docs).toEqual({ command: 'docs-mcp', args: ['--x'], env: { K: 'v' } });
     // Only what merely shows people things, reads what they wrote, or asks them.
-    expect(Object.keys(given[1]!).sort()).toEqual(['artifacts', 'forks', 'knowledge', 'ui']);
+    expect(Object.keys(given[1]!).sort()).toEqual(['artifacts', 'draft', 'forks', 'knowledge', 'questions', 'ui']);
     expect(() => parseServers('{"memory":{"command":"x"}}')).toThrow('cannot be');
     await p.kernel.stop();
   });

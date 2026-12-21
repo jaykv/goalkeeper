@@ -1,4 +1,6 @@
 /** Ask me first: which tool calls stop to ask a person, and what is waiting on an answer. */
+import { defineService } from '@goalkeeper/sdk/server';
+
 
 /** How much a session asks before doing. */
 export type Level = 'never' | 'commands' | 'changes';
@@ -40,7 +42,12 @@ export interface Ask {
   what: string;
   /** Why the agent wants it, where it said. */
   why?: string;
+  /** What it would run or write to, where a person may change it before allowing it. */
+  editable?: string;
   at: number;
 }
 
 export type Answer = 'allow' | 'always' | 'deny';
+
+/** For an integration that starts sessions for people elsewhere. */
+export const AskFirstService = defineService<{ choose(sessionId: string, level: Level): void }>('ask-first');

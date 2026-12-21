@@ -4,7 +4,7 @@ import { HttpError } from '@goalkeeper/sdk/server';
 import type { Hooks } from '@goalkeeper/sdk/hooks';
 import type { Repos } from '../repos/api.ts';
 import type { Store } from '../store/api.ts';
-import { progressLabel, CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
+import { progressLabel, CompactionHook, ToolDeniedHook, ToolCallHook, ToolResultHook, SessionHook, TurnEventHook, TurnHook, ModelAttemptHook, type AgentCommand, type AgentRunner, type CommandScope, type FailedAttempt, type FeedExtra, type SlashCommand, type ModelAttempt, type RunnerEvent, type NewSession, type SessionMode, type Sessions, type ToolHooks, type ToolServer, type Queued } from './api.ts';
 import { commandIn } from './commands.ts';
 import { createLive } from './live.ts';
 
@@ -24,6 +24,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   const modes = new Map<string, SessionMode>([['normal', { id: 'normal', label: 'Normal', readOnly: false, instructions: '' }]]);
   const contexts: { provide: (session: Session) => string; label: string }[] = [];
   const envs: ((session: Session) => Record<string, string>)[] = [];
+  const openings: ((sessionId: string) => FeedExtra[])[] = [];
   const tools: ((session: Session) => Record<string, ToolServer>)[] = [];
   /** What the mods make of words before a person reads them: a half-written reply gets the same care as a whole one. */
   const cleaned = (id: string, text: string): string | undefined => {
@@ -473,6 +474,10 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     live: live.items,
     watch: live.watch,
     publish: live.publish,
+    addOpening: provide => void openings.push(provide),
+    opening: id => openings.flatMap(provide => provide(id)),
+    pause: live.pause,
+    pauses: live.pauses,
     restore(id, eventIndex) {
       const session = get(id);
       if (running.has(id)) throw new HttpError(409, 'Wait for the session to finish');

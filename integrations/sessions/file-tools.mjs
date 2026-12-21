@@ -1,16 +1,17 @@
-// An MCP server over files, for file-tools.ts. node file-tools.mjs <folder>
+// An MCP server over files, for file-tools.ts. node file-tools.mjs <folder> [how long to wait for an answer, ms]
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const dir = process.argv[2];
+const patience = Number(process.argv[3]) || 45_000;
 
 async function ask(tool, args) {
   const base = join(dir, randomUUID());
   writeFileSync(`${base}.tmp`, JSON.stringify({ tool, args }));
   renameSync(`${base}.tmp`, `${base}.req`);
-  for (let waited = 0; waited < 45_000; waited += 50) {
+  for (let waited = 0; waited < patience; waited += 50) {
     if (existsSync(`${base}.res`)) {
       const reply = JSON.parse(readFileSync(`${base}.res`, 'utf8'));
       rmSync(`${base}.res`);

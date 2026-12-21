@@ -1,0 +1,9 @@
+{
+  "id": "questions",
+  "name": "Questions while it works",
+  "description": "The agent can stop and ask you something with a short form in the chat, wait for your answer, and carry on in the same turn. Unanswered for a while, it also comes to Needs you.",
+  "category": "Work",
+  "extra": true,
+  "requires": ["store", "sessions"],
+  "optional": ["needs-you"]
+}

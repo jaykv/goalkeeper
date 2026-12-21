@@ -39,6 +39,8 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
   const mcp = Object.keys(request.tools).length
     ? new MCPClient({
         id: `session-${session.id}`,
+        // A tool may be waiting for a person to answer.
+        timeout: 30 * 60_000,
         servers: Object.fromEntries(
           Object.entries(request.tools).map(([name, { command, args, env, url, headers }]) => [
             name,

@@ -655,7 +655,10 @@ Integrations turns it on, along with anything off that it needs. A choice you ma
 | `replay` | Replays: finished sessions run again from the commit they started at, once per setup (agent, model, added or removed instructions), scored side by side by a command or the repository's gates. A clear winner comes to Needs you as one rollout decision. Off by default (each run costs agent sessions) |
 | `second-opinion` | A reviewer reads each Bot change first and sends it back once. Off by default |
 | `agent-runs` | Runs: every agent turn with live output, cost, time and its own diff; stop, retry and open from the keyboard. Off by default |
-| `ask-first` | A session you started can stop and ask before a command or file change; answer with one key in the chat or on Runs, or from Needs you. Off by default |
+| `ask-first` | A session you started can stop and ask before a command or file change; answer with one key in the chat or on Runs, or from Needs you, and change the command first if it is nearly right. Off by default |
+| `questions` | An agent can stop and ask you something with a small form in the chat: choices, text, numbers, yes or no. Unanswered after a minute, it also shows in Needs you. Off by default |
+| `shared-state` | Shared draft: named values you and a session's agent both read and edit while it works, shown as the agent writes them. Off by default |
+| `ag-ui` | Other apps chat with goalkeeper's agents over [AG-UI](https://docs.ag-ui.com) (`/in/ag-ui`): each app has its own key and repository. Runs stream words, reasoning, tool calls, helpers, plans, shared state and panels; approvals and questions end a run as interrupts and carry on when answered; the app can bring its own tools and context. Off by default |
 | `overview` | Your agents at a glance: what needs you, what is running right now (time, model, cost so far, what it waits on), what happened while you were away (a timeline per Bot and workflow), what ran and failed each day, which changes held, how long you take to decide, each Bot's measure over time |
 | `ntfy` | Pushes what needs you to your phone or desktop through [ntfy](https://ntfy.sh) (self-hostable). Off until `NTFY_TOPIC` is set |
 | `watch-tests` | Watch it being tested: each session's tests, gates and screenshots as they run, with a note sent straight back to the agent. Off by default |
@@ -677,7 +680,7 @@ expect differences in detail. It is not a 1-to-1 copy. Not built:
 - Code hosts other than GitHub, GitLab, Gitea/Forgejo and Bitbucket Cloud (Azure DevOps, Bitbucket Data Center) are not written yet. Bitbucket issue triggers match a component, since Bitbucket issues have no labels.
 - A token saved for gh, glab, Gitea or Bitbucket is used for that host's API or tool only; `git push` uses the server's own git credentials.
 - Session sharing, teams, accounts, billing.
-- The interface polls every second or two.
+- An open session streams while its agent works; the rest of the interface polls every second or two.
 - Search by meaning covers notes and playbooks, not Wiki pages, and needs an embeddings endpoint: no model runs inside goalkeeper.
 - Taste is one person's: there are no accounts, so a team cannot yet see whose taste leans away from which default.
 - Hooks are server-side. The interface has slots to add to, but no way to wrap or replace what is there.
@@ -722,6 +725,12 @@ with a real model or harness.
 What helped is tested on recorded collections (sessions, gate runs, checks, Needs you, forks,
 rules): its counts per principle, project goal, taste line and Bot brief, a hidden eval session left
 out, and nothing named with too few changes. Not yet tried: whether people act on it.
+
+The AG-UI endpoint is tested with AG-UI's own client (`HttpAgent`) against the scripted agent: a chat over
+several runs, an approval with an edited command, the app's own tools, shared state both ways, a failure,
+a stop, coming back partway through, and what a wrong key or answer gets. Not yet tried: a real CopilotKit
+app in front of it, or a real model behind it. The live chat, questions and the shared draft are tested and
+were driven with the scripted agent; a real model's stream has not been.
 
 Forks are tested with the scripted agent asking, a person answering with another option, and the
 answer arriving as the next message. Not yet tried: whether a real model asks at the right moments,

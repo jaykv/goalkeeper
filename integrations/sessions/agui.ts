@@ -26,7 +26,7 @@ const planOf = (output: string) => ({
   steps: output.split('\n').map(line => ({ title: line.slice(2), status: line[0] === '✓' ? 'completed' : line[0] === '→' ? 'in_progress' : 'pending' })),
 });
 
-const tokenUsage = (usage: Usage | undefined, model?: string): TokenUsage[] | undefined =>
+export const tokenUsage = (usage: Usage | undefined, model?: string): TokenUsage[] | undefined =>
   usage && (usage.inputTokens !== undefined || usage.outputTokens !== undefined)
     ? [{ ...(model && { model }), ...(usage.inputTokens !== undefined && { inputTokens: usage.inputTokens }), ...(usage.outputTokens !== undefined && { outputTokens: usage.outputTokens }) }]
     : undefined;
@@ -131,7 +131,9 @@ export function createTranslator({ mark = false }: { mark?: boolean } = {}) {
     const agent = event.agent ?? seen?.agent;
     if (event.type !== 'step') {
       const item: LiveItem = seen ?? { kind: event.type, id, text: event.text, at: event.at, agent };
-      return seen ? ends(item) : [...starts(item), ...says(item, event.text), ...ends(item)];
+      // A runner may finish with more than it streamed.
+      const rest = seen && seen.kind !== 'call' && event.text.startsWith(seen.text) ? event.text.slice(seen.text.length) : '';
+      return seen ? [...says(item, rest), ...ends(item)] : [...starts(item), ...says(item, event.text), ...ends(item)];
     }
     const item = (seen ?? { kind: 'call', id, tool: toolOf(event), args: '', output: '', at: event.at, agent }) as LiveItem & { kind: 'call' };
     const failed = event.call?.failed;
@@ -156,6 +158,7 @@ export function createTranslator({ mark = false }: { mark?: boolean } = {}) {
         if (!item) return [];
         if (event.field === 'output') return [{ type: EventType.CUSTOM, name: 'goalkeeper.call.output', value: { toolCallId: item.id, delta: event.text }, ...by(item.agent) }];
         if (item.kind === 'call') item.args += event.text;
+        else item.text += event.text;
         return says(item, event.text);
       }
       case 'ready': {
@@ -183,6 +186,10 @@ export function createTranslator({ mark = false }: { mark?: boolean } = {}) {
         const { id, title, status, activity, usage, hasChanges, updatedAt } = event.session;
         return [{ type: EventType.CUSTOM, name: 'goalkeeper.session', value: { id, title, status, activity, updatedAt, ...(usage && { usage }), ...(hasChanges !== undefined && { hasChanges }) } }];
       }
+      case 'pause':
+        return [{ type: EventType.CUSTOM, name: 'goalkeeper.paused', value: event.pause }];
+      case 'unpause':
+        return [{ type: EventType.CUSTOM, name: 'goalkeeper.resumed', value: { id: event.id } }];
       case 'state':
         return [{ type: EventType.STATE_SNAPSHOT, snapshot: event.snapshot }];
       case 'state-patch':

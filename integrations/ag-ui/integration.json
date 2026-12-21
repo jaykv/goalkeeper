@@ -1,0 +1,9 @@
+{
+  "id": "ag-ui",
+  "name": "AG-UI",
+  "description": "Other apps can chat with goalkeeper's agents over AG-UI (docs.ag-ui.com), the protocol CopilotKit and others speak. Each app gets its own key, one repository and only what you allow it. Merging still waits for you here.",
+  "category": "Agents and models",
+  "extra": true,
+  "requires": ["store", "sessions", "repos"],
+  "optional": ["ask-first", "questions", "shared-state"]
+}

@@ -230,6 +230,19 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
     await type(end, text => emit({ type: 'delta', text }));
     emit({ type: 'text', text: end });
     return { inputTokens: 48_200, outputTokens: 2_300, costUsd: 0.21, contextTokens: 61_000, contextWindow: 200_000 };
+  } else if (prompt.startsWith('Draft the release notes with me') && tools.draft && tools.questions) {
+    // Stops to ask, then writes a shared draft a word at a time.
+    const said = await useTool(tools.questions, 'ask_question', { title: 'Who will read them?', fields: [{ id: 'who', label: 'Who will read them?', kind: 'choice', options: ['Customers', 'Our own team'] }] });
+    const value = `# Release notes\n\nFor: ${said.text.split(': ').at(-1)}\n\n- Two servers now share one request count.\n- Exports work in Safari again.\n- Sign-in is twice as fast on slow networks.\n`;
+    emit({ type: 'call', id: 'd1', tool: 'mcp__draft__draft_write' });
+    for (const piece of JSON.stringify({ key: 'Release notes', value }).match(/\S+\s*/g)!) {
+      emit({ type: 'call-args', id: 'd1', text: piece });
+      await new Promise(r => setTimeout(r, 70));
+    }
+    emit({ type: 'call-ready', id: 'd1', input: { key: 'Release notes', value } });
+    await useTool(tools.draft, 'draft_write', { key: 'Release notes', value });
+    emit({ type: 'step', id: 'd1', verb: 'Drafted', target: 'Release notes', output: 'Written. The person sees it.' });
+    emit({ type: 'text', text: 'The first version is in the draft. Change anything you like and tell me when to go on.' });
   } else if (prompt.startsWith('Try the')) {
     // Two ways side by side; the bigger score wins.
     writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');

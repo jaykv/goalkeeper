@@ -20,11 +20,13 @@ interface FileTools {
   /** What the agent reads back. Throwing tells it what was wrong. */
   call(name: string, args: any): string | Promise<string>;
   maxCalls?: number;
+  /** How long the agent waits for an answer, where one may take a person; 45 seconds unless said. */
+  waitMs?: number;
   /** Cleans an error before the agent sees it. */
   scrub?(message: string): string;
 }
 
-export function fileToolServer(dir: string, { tools, call, maxCalls = 100, scrub = m => m }: FileTools): ToolServer {
+export function fileToolServer(dir: string, { tools, call, maxCalls = 100, waitMs, scrub = m => m }: FileTools): ToolServer {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   writeFileSync(join(dir, 'tools.json'), JSON.stringify(tools));
@@ -60,7 +62,7 @@ export function fileToolServer(dir: string, { tools, call, maxCalls = 100, scrub
   timer.unref();
   return {
     command: process.execPath,
-    args: [script, dir],
+    args: [script, dir, ...(waitMs ? [String(waitMs)] : [])],
     async close() {
       clearInterval(timer);
       rmSync(dir, { recursive: true, force: true });

@@ -4,7 +4,7 @@ import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { SessionsService, ToolCallHook } from '../sessions/api.ts';
 import { StoreService } from '../store/api.ts';
-import { asks, described, kindOf, LEVELS, type Answer, type Ask, type Level } from './api.ts';
+import { AskFirstService, asks, described, kindOf, LEVELS, type Answer, type Ask, type Level } from './api.ts';
 
 const GIVE_UP_MS = 15 * 60_000;
 const OPTIONS = [
@@ -20,13 +20,22 @@ interface Chosen {
   always: string[];
 }
 
+/** The call as a person changed it before allowing it; undefined when they left it alone. */
+function changed(ask: Ask, input: Record<string, unknown>, edited: unknown): Record<string, unknown> | undefined {
+  if (!edited || typeof edited !== 'object' || JSON.stringify(edited) === JSON.stringify(input)) return undefined;
+  const command = (edited as Record<string, unknown>).command;
+  if (ask.editable === undefined || typeof command !== 'string' || !command.trim()) throw new HttpError(400, 'Only a command can be changed before it runs');
+  // Only the command: its other arguments decide how it runs, and are not shown to whoever answers.
+  return { ...input, command };
+}
+
 const setup: ServerSetup = ctx => {
   const sessions = ctx.use(SessionsService);
   const inbox = ctx.optional(InboxService);
   const chosen = ctx.use(StoreService).collection<Chosen>('ask-first');
   const seconds = Number(process.env.GOALKEEPER_ASK_TO_NEEDS_YOU_SECONDS ?? 60);
   const toNeedsYouMs = (Number.isFinite(seconds) && seconds >= 0 ? seconds : 60) * 1000;
-  const waiting = new Map<string, { ask: Ask; answer: (a: Answer, reason?: string) => void; card?: string }>();
+  const waiting = new Map<string, { ask: Ask; input: Record<string, unknown>; answer: (a: Answer, reason?: string, edited?: Record<string, unknown>) => void; card?: string }>();
 
   const defaultLevel = () => chosen.get('default')?.level ?? 'never';
   // Only sessions a person started ask. A Bot goes by its trust stage; a workflow by its own steps.
@@ -48,11 +57,36 @@ const setup: ServerSetup = ctx => {
         kind,
         what: described(kind, call.input, s.workdir),
         why: typeof input.description === 'string' ? input.description.slice(0, 300) : undefined,
+        // ACP agents take only yes or no: a changed call would be refused.
+        editable: kind === 'command' && typeof input.command === 'string' && !call.tool.startsWith('acp:') ? input.command : undefined,
         at: Date.now(),
       };
-      const [answer, reason] = await new Promise<[Answer, string?]>(resolve => {
-        const entry = { ask, answer: (a: Answer, r?: string) => resolve([a, r]) } as { ask: Ask; answer: (a: Answer, r?: string) => void; card?: string };
+      const [answer, reason, edited] = await new Promise<[Answer, string?, Record<string, unknown>?]>(resolve => {
+        const entry: { ask: Ask; input: Record<string, unknown>; answer: (a: Answer, r?: string, e?: Record<string, unknown>) => void; card?: string } = { ask, input, answer: (a, r, e) => resolve([a, r, e]) };
         waiting.set(ask.id, entry);
+        const live = sessions.live(s.id).findLast(i => i.kind === 'call' && i.tool === call.tool);
+        const over = sessions.pause(s.id, {
+          id: ask.id,
+          reason: 'tool_call',
+          message: `${kind === 'command' ? 'Run' : kind === 'edit' ? 'Change' : 'Use'} ${ask.what}?`,
+          callId: live?.id,
+          schema: {
+            type: 'object',
+            properties: {
+              approved: { type: 'boolean' },
+              always: { type: 'boolean', description: 'Allow this kind for the rest of the session' },
+              reason: { type: 'string', description: 'Why not, or what to do instead' },
+              ...(ask.editable !== undefined && { editedArgs: { type: 'object', description: 'Full replacement of the tool args. Not merged.' } }),
+            },
+            required: ['approved'],
+          },
+          metadata: { 'ag-ui:tool-execution': 'server', kind, what: ask.what, ...(ask.why && { why: ask.why }), args: input },
+          answer: payload => {
+            if (payload === undefined) return entry.answer('deny');
+            if (typeof payload?.approved !== 'boolean') throw new HttpError(400, 'Say approved: true or false');
+            entry.answer(payload.approved ? (payload.always ? 'always' : 'allow') : 'deny', payload.reason ? String(payload.reason).slice(0, 500) : undefined, changed(ask, input, payload.editedArgs));
+          },
+        });
         // Nobody in the session after a minute: it also comes to Needs you, the one place people check.
         const later = setTimeout(() => {
           if (!inbox || !waiting.has(ask.id)) return;
@@ -77,12 +111,13 @@ const setup: ServerSetup = ctx => {
           else if (Date.now() - ask.at > GIVE_UP_MS) entry.answer('deny', 'Nobody answered in 15 minutes');
         }, 1000);
         const done = entry.answer;
-        entry.answer = (a, r) => {
+        entry.answer = (a, r, e) => {
           clearTimeout(later);
           clearInterval(watch);
           if (!waiting.delete(ask.id)) return;
+          over();
           if (entry.card && inbox?.list().find(d => d.id === entry.card)?.status === 'open') void inbox.resolve(entry.card, 'dismiss').catch(() => {});
-          done(a, r);
+          done(a, r, e);
         };
       });
       if (answer === 'deny') throw new Error(reason ? `The person said no: ${reason}` : 'The person said no');
@@ -90,7 +125,7 @@ const setup: ServerSetup = ctx => {
         const mine = chosen.get(s.id) ?? { id: s.id, level: levelOf(s), always: [] };
         chosen.put({ ...mine, always: [...new Set([...mine.always, kind])] });
       }
-      return call;
+      return edited ? { ...call, input: edited } : call;
     },
     { priority: 900 },
   );
@@ -102,6 +137,8 @@ const setup: ServerSetup = ctx => {
     const answer = (['allow', 'always', 'deny'] as const).find(a => a === decision.resolution);
     entry.answer(answer ?? 'deny', answer ? undefined : decision.resolution);
   });
+
+  ctx.provide(AskFirstService, { choose: (sessionId, level) => void chosen.put({ id: sessionId, level, always: [] }) });
 
   ctx.route('GET', '/ask-first', () => ({ levels: LEVELS, default: defaultLevel(), waiting: [...waiting.values()].map(w => w.ask) }));
   ctx.route('POST', '/ask-first', ({ body }) => {
@@ -127,7 +164,8 @@ const setup: ServerSetup = ctx => {
     if (!entry) throw new HttpError(404, 'That ask was already answered or has ended');
     const answer = (['allow', 'always', 'deny'] as const).find(a => a === body.answer);
     if (!answer) throw new HttpError(400, 'Answer allow, always or deny');
-    entry.answer(answer, typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 500) : undefined);
+    const edit = typeof body.command === 'string' && answer !== 'deny' && body.command !== entry.ask.editable ? { command: body.command } : undefined;
+    entry.answer(answer, typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 500) : undefined, edit && changed(entry.ask, entry.input, edit));
     return { ok: true };
   });
 };

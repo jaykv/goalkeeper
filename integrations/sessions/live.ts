@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
-import type { FeedExtra, LiveEvent, LiveItem } from './api.ts';
+import type { FeedExtra, LiveEvent, LiveItem, Pause } from './api.ts';
 
 /** Pieces are gathered this long, so a fast model does not become a thousand messages. */
 const GATHER_MS = 40;
@@ -28,6 +28,7 @@ interface Now {
 /** `clean` is what the mods make of text before a person may read it; undefined withholds it. */
 export function createLive(clean: (sessionId: string, text: string) => string | undefined) {
   const sessions = new Map<string, Now>();
+  const pauses = new Map<string, Pause[]>();
   const watchers = new Map<string, Set<{ see: (event: LiveEvent) => void; ended?: () => void }>>();
 
   const now = (id: string) => {
@@ -140,6 +141,19 @@ export function createLive(clean: (sessionId: string, text: string) => string | 
       flush(id);
       tell(id, extra);
     },
+    pause(id: string, pause: Pause) {
+      flush(id);
+      pauses.set(id, [...(pauses.get(id) ?? []), pause]);
+      const { answer: _, ...shown } = pause;
+      tell(id, { type: 'pause', pause: shown });
+      return () => {
+        const left = (pauses.get(id) ?? []).filter(p => p !== pause);
+        if (left.length) pauses.set(id, left);
+        else pauses.delete(id);
+        tell(id, { type: 'unpause', id: pause.id });
+      };
+    },
+    pauses: (id: string) => pauses.get(id) ?? [],
     items: (id: string): LiveItem[] => (sessions.get(id)?.items ?? []).map(i => ({ ...i })),
     watch(id: string, see: (event: LiveEvent) => void, ended?: () => void) {
       const entry = { see, ended };

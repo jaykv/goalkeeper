@@ -1,7 +1,10 @@
 /** The chat's side of a session's AG-UI stream: events in, what the chat draws out. No server code: the page loads it. */
 import type { AGUIEvent } from '@ag-ui/core';
+import fastJsonPatch from 'fast-json-patch';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import type { LiveItem, Queued } from './api.ts';
+
+const { applyPatch } = fastJsonPatch;
 
 export interface Feed {
   events: SessionEvent[];
@@ -9,11 +12,15 @@ export interface Feed {
   /** What has changed about the session itself since the page read it. */
   session: Partial<Session>;
   queued?: Queued[];
+  /** What its person and agent keep together, as it stands this moment. */
+  state?: Record<string, unknown>;
+  /** What it is stopped for until a person answers. */
+  paused: string[];
   /** The stream skipped something it should have sent: read the session again. */
   lost?: boolean;
 }
 
-export const emptyFeed = (events: SessionEvent[]): Feed => ({ events, live: [], session: {} });
+export const emptyFeed = (events: SessionEvent[]): Feed => ({ events, live: [], session: {}, paused: [] });
 
 /** What an event carries for goalkeeper's own pages. */
 type Marked = { metadata?: { goalkeeper?: { index: number; event: SessionEvent } } };
@@ -49,6 +56,15 @@ export function read(feed: Feed, raw: AGUIEvent): Feed {
       return begin({ kind: 'call', id: event.toolCallId, tool: event.toolCallName, args: '', output: '', at, agent });
     case 'TOOL_CALL_ARGS':
       return patch(event.toolCallId, i => (i.kind === 'call' ? { args: i.args + event.delta } : {}));
+    case 'STATE_SNAPSHOT':
+      return { ...feed, state: event.snapshot };
+    case 'STATE_DELTA': {
+      try {
+        return { ...feed, state: applyPatch(structuredClone(feed.state ?? {}), event.delta).newDocument };
+      } catch {
+        return { ...feed, lost: true };
+      }
+    }
     case 'CUSTOM':
       break;
     default:
@@ -64,6 +80,10 @@ export function read(feed: Feed, raw: AGUIEvent): Feed {
       return { ...feed, live: feed.live.filter(i => i.id !== value.id) };
     case 'goalkeeper.session':
       return { ...feed, session: value };
+    case 'goalkeeper.paused':
+      return { ...feed, paused: [...feed.paused, value.id] };
+    case 'goalkeeper.resumed':
+      return { ...feed, paused: feed.paused.filter(id => id !== value.id) };
     case 'goalkeeper.queued':
       return { ...feed, queued: value };
     default:

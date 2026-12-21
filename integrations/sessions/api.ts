@@ -44,6 +44,24 @@ export type FeedExtra =
   | { type: 'activity-patch'; id: string; activity: string; patch: JsonPatch }
   | { type: 'custom'; name: string; value: unknown };
 
+/**
+ * The agent is stopped until a person answers: may it run this, or a question it asked. Whatever stops it
+ * registers here, so that every place a person can answer from sees the same thing.
+ */
+export interface Pause {
+  id: string;
+  /** What kind of answer it takes: "tool_call" to allow a call, "input_required" for a form, as AG-UI names them. */
+  reason: 'tool_call' | 'input_required';
+  message: string;
+  /** The live call it is about, where that is known. */
+  callId?: string;
+  /** JSON Schema of the answer. */
+  schema: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  /** The person's answer; undefined when they would not say. Throws when it does not fit. */
+  answer(payload: any): void;
+}
+
 export type JsonPatch = { op: 'add' | 'remove' | 'replace' | 'move' | 'copy' | 'test'; path: string; value?: unknown; from?: string }[];
 
 /** A session as it happens. */
@@ -56,6 +74,9 @@ export type LiveEvent =
   /** Added to the session's record, at this position. */
   | { type: 'kept'; index: number; event: SessionEvent }
   | { type: 'session'; session: Session }
+  /** The agent stopped for a person, or goes on. */
+  | { type: 'pause'; pause: Omit<Pause, 'answer'> }
+  | { type: 'unpause'; id: string }
   | FeedExtra;
 
 export interface AgentCommand {
@@ -223,6 +244,13 @@ export interface Sessions {
   live(id: string): LiveItem[];
   /** Tells `see` about everything that happens in a session until the returned function is called; `ended` when the server stops. */
   watch(id: string, see: (event: LiveEvent) => void, ended?: () => void): () => void;
+  /** Says the agent is stopped until a person answers; call what it returns once it goes on. */
+  pause(id: string, pause: Pause): () => void;
+  /** What it is stopped for, oldest first. */
+  pauses(id: string): Pause[];
+  /** What a new watcher is told first about things an integration keeps for a session: its state, what it drew. */
+  addOpening(provide: (sessionId: string) => FeedExtra[]): void;
+  opening(id: string): FeedExtra[];
   /** Tells a session's watchers about something an integration keeps for it. */
   publish(id: string, extra: FeedExtra): void;
   /** A person changed files in the session's copy: commit them. */
@@ -345,3 +373,5 @@ export const lastReply = (events: SessionEvent[]): string => {
 
 // Shared with other integrations. Server-only: a web page that imports this file uses its types and hooks.
 export { fileToolServer, type ToolSpec } from './file-tools.ts';
+export { partOf } from './feed.ts';
+export { createTranslator, sse, tokenUsage, toMessages } from './agui.ts';

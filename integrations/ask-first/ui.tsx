@@ -23,7 +23,9 @@ function Card({ ask, more, keys }: { ask: Ask; more: number; keys: boolean }) {
   const [saying, setSaying] = useState(false);
   const [reason, setReason] = useState('');
   const box = useRef<HTMLInputElement>(null);
-  const send = useSend<{ answer: Answer; reason?: string }>(body => [`/ask-first/asks/${ask.id}`, 'POST', body]);
+  const [command, setCommand] = useState<string>();
+  const changed = command !== undefined && command.trim() !== '' && command !== ask.editable;
+  const send = useSend<{ answer: Answer; reason?: string }>(body => [`/ask-first/asks/${ask.id}`, 'POST', { ...body, ...(changed && body.answer !== 'deny' && { command }) }]);
   useEffect(() => {
     if (!keys) return;
     const onKey = (e: KeyboardEvent) => {
@@ -49,7 +51,19 @@ function Card({ ask, more, keys }: { ask: Ask; more: number; keys: boolean }) {
         {more > 0 && <span className="text-xs font-normal text-muted-foreground">{more} more after this</span>}
       </p>
       {ask.why && <p className="text-xs text-muted-foreground">{ask.why}</p>}
-      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-card px-3 py-2 font-mono text-xs">{ask.what}</pre>
+      {command !== undefined ? (
+        <textarea
+          autoFocus
+          aria-label="The command to run"
+          className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs outline-none focus:border-foreground/40"
+          rows={Math.min(8, command.split('\n').length + 1)}
+          value={command}
+          onChange={e => setCommand(e.target.value)}
+          onKeyDown={e => e.key === 'Escape' && setCommand(undefined)}
+        />
+      ) : (
+        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-card px-3 py-2 font-mono text-xs">{ask.what}</pre>
+      )}
       <Problem error={send.error} />
       {saying ? (
         <form
@@ -76,7 +90,7 @@ function Card({ ask, more, keys }: { ask: Ask; more: number; keys: boolean }) {
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => send.mutate({ answer: 'allow' })} disabled={send.isPending}>
-            Allow once{keys && <kbd className="ml-1 text-[10px] opacity-80">y</kbd>}
+            {changed ? 'Run it like this' : 'Allow once'}{keys && <kbd className="ml-1 text-[10px] opacity-80">y</kbd>}
           </Button>
           <Button variant="ghost" onClick={() => send.mutate({ answer: 'always' })} disabled={send.isPending}>
             Allow every {ask.kind === 'command' ? 'command' : ask.kind === 'edit' ? 'file change' : 'call like it'} in this session
@@ -85,6 +99,11 @@ function Card({ ask, more, keys }: { ask: Ask; more: number; keys: boolean }) {
           <Button variant="ghost" onClick={() => (setSaying(true), setTimeout(() => box.current?.focus()))} disabled={send.isPending}>
             No{keys && <kbd className="ml-1 text-[10px]">n</kbd>}
           </Button>
+          {ask.editable !== undefined && command === undefined && (
+            <Button variant="ghost" onClick={() => setCommand(ask.editable)} disabled={send.isPending}>
+              Edit first
+            </Button>
+          )}
           <span className="text-xs text-muted-foreground">The agent waits for you; it would {VERB[ask.kind]} this inside its own copy.</span>
         </div>
       )}

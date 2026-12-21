@@ -326,7 +326,7 @@ function Growing({ className, children, text }: { className: string; children: R
 }
 
 const DOING: [RegExp, string, string[]][] = [
-  [/(^|_)write|create_file|^write$/i, 'Writing', ['file_path', 'path']],
+  [/(^|_)write|create_file|^write$/i, 'Writing', ['file_path', 'path', 'key']],
   [/edit|str_replace/i, 'Editing', ['file_path', 'path']],
   [/^bash$|execute|shell/i, 'Running', ['description', 'command']],
   [/read|view/i, 'Reading', ['file_path', 'path']],
