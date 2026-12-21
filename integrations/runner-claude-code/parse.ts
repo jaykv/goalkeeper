@@ -12,7 +12,7 @@ const VERBS: Record<string, [string, string]> = {
 
 /** Turns Claude Code's stream-json lines into session events. */
 export function createParser(workdir: string, emit: (event: RunnerEvent) => void) {
-  const pending = new Map<string, { verb: string; target: string }>();
+  const pending = new Map<string, { verb: string; target: string; plan?: string }>();
   const state: { resumeId?: string; error?: string; done?: boolean; usage?: Usage } = {};
   let thinking = false;
   const line = (raw: string) => {
@@ -49,14 +49,24 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
       if (message.type === 'assistant' && block.type === 'tool_use') {
         thinking = false;
         const [verb, key] = VERBS[block.name] ?? [block.name, 'description'];
-        pending.set(block.id, { verb, target: String(block.input?.[key] ?? '').replace(`${workdir}/`, '') });
+        const todos: { content?: string; status?: string }[] | undefined = block.name === 'TodoWrite' && Array.isArray(block.input?.todos) ? block.input.todos : undefined;
+        if (todos) {
+          // Its plan, as a checklist the chat can draw: ✓ done, → doing now, ○ not started.
+          const plan = todos.map(t => `${t.status === 'completed' ? '✓' : t.status === 'in_progress' ? '→' : '○'} ${t.content ?? ''}`).join('\n');
+          pending.set(block.id, { verb: 'Planned', target: `${todos.filter(t => t.status === 'completed').length} of ${todos.length} done`, plan });
+        } else pending.set(block.id, { verb, target: String(block.input?.[key] ?? '').replace(`${workdir}/`, '') });
         // Said once the call is whole and before it runs; its result follows as a step.
         emit({ type: 'progress', label: progressLabel(block.name, block.input, workdir) });
       }
       if (message.type === 'user' && block.type === 'tool_result') {
-        const step = pending.get(block.tool_use_id);
-        if (!step) continue;
+        const found = pending.get(block.tool_use_id);
+        if (!found) continue;
         pending.delete(block.tool_use_id);
+        const { plan, ...step } = found;
+        if (plan !== undefined) {
+          emit({ type: 'step', ...step, output: plan });
+          continue;
+        }
         const output = Array.isArray(block.content) ? block.content.map((c: any) => c.text ?? '').join('') : String(block.content ?? '');
         // A hook turned it down: it did not run, so do not say it did.
         const refused = block.is_error && output.startsWith('PreToolUse:');

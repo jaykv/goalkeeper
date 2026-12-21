@@ -204,6 +204,7 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
   } else {
     if (session.mode === 'normal') {
       emit({ type: 'thought', text: 'There is no health endpoint yet. Check what the tests cover first, then add /healthz and a test for it.\n\nThe load balancer only needs a 200, so the body can stay small.' });
+      emit({ type: 'step', verb: 'Planned', target: '0 of 3 done', output: '→ See what the tests cover\n○ Add /healthz\n○ Test it' });
       emit({ type: 'step', verb: 'Ran', target: 'npm test', output: '12 passed' });
       writeFileSync(join(session.workdir, 'health'), `ok ${++change}\n`);
       emit({ type: 'step', verb: 'Wrote', target: 'health' });
@@ -226,6 +227,7 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
         });
       }
     }
+    emit({ type: 'step', verb: 'Planned', target: '3 of 3 done', output: '✓ See what the tests cover\n✓ Add /healthz\n✓ Test it' });
     emit({ type: 'text', text: 'Added the health check. All 12 tests pass.' });
     return { inputTokens: 12_400, outputTokens: 1_800, costUsd: 0.06 };
   }

@@ -1,7 +1,7 @@
 import { AskFirst, Button, Empty, Markdown } from '@goalkeeper/sdk/ui';
 import type { Session, SessionEvent } from '@goalkeeper/sdk';
 import { useApi, useSend, useSlots } from '@goalkeeper/sdk/web';
-import { ArrowDown, Check, Lightbulb, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
+import { ArrowDown, Check, Circle, CircleCheck, Lightbulb, ListChecks, ChevronRight, Copy, FileText, Globe, LoaderCircle, Pencil, RotateCcw, Search, SquareTerminal, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Composer } from './Composer.tsx';
@@ -84,7 +84,7 @@ function CopyText({ text }: { text: string }) {
   );
 }
 
-function Event({ event, onRestore, onEdit, onRetry }: { event: SessionEvent; onRestore?: () => void; onEdit?: (text: string) => void; onRetry?: () => void }) {
+function Event({ event, onRestore, onEdit, onRetry, latestPlan }: { event: SessionEvent; onRestore?: () => void; onEdit?: (text: string) => void; onRetry?: () => void; latestPlan?: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   if (event.type === 'user' && editing !== null && onEdit) {
     const save = () => editing.trim() && editing.trim() !== event.text && (onEdit(editing.trim()), setEditing(null));
@@ -183,6 +183,34 @@ function Event({ event, onRestore, onEdit, onRetry }: { event: SessionEvent; onR
         </div>
       </details>
     );
+  if (event.verb === 'Planned' && event.output) {
+    // Its plan as a checklist. Only the newest stays open; earlier versions fold to their count.
+    const items = event.output.split('\n').map(line => ({ mark: line[0], text: line.slice(2) }));
+    return (
+      <details open={latestPlan} className="group/step text-sm">
+        <summary className="flex list-none items-center gap-2 rounded-md py-0.5 hover:bg-card [&::-webkit-details-marker]:hidden">
+          <ListChecks size={13} className="shrink-0 text-muted-foreground" aria-hidden />
+          <span className="shrink-0 text-muted-foreground">Plan</span>
+          <span className="text-xs text-muted-foreground">{event.target}</span>
+          <ChevronRight size={13} className="ml-auto shrink-0 text-muted-foreground transition-transform group-open/step:rotate-90" aria-hidden />
+        </summary>
+        <ul className="mt-1 space-y-0.5 pl-1">
+          {items.map((item, i) => (
+            <li key={i} className={`flex items-start gap-2 ${item.mark === '✓' ? 'text-muted-foreground line-through decoration-muted-foreground/40' : item.mark === '→' ? 'font-medium' : ''}`}>
+              {item.mark === '✓' ? (
+                <CircleCheck size={13} className="mt-[3px] shrink-0 text-green-700 dark:text-green-400" aria-label="Done" />
+              ) : item.mark === '→' ? (
+                <LoaderCircle size={13} className="mt-[3px] shrink-0 text-blue-600" aria-label="Doing now" />
+              ) : (
+                <Circle size={13} className="mt-[3px] shrink-0 text-muted-foreground" aria-label="Not started" />
+              )}
+              <span className="min-w-0">{item.text}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  }
   const Icon = stepIcon(event.verb);
   const label = (
     <>
@@ -265,6 +293,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
     );
   const working = session.data.status === 'working';
   const lastAsked = session.data.events.findLastIndex(e => e.type === 'user');
+  const lastPlan = session.data.events.findLastIndex(e => e.type === 'step' && e.verb === 'Planned');
   const asked = session.data.events.findLast(e => e.type === 'user')?.at ?? session.data.createdAt;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -283,7 +312,7 @@ export function Chat({ sessionId, placeholder }: { sessionId: string; placeholde
             group.events[0]!.type === 'step' ? (
               <div key={group.start} className="space-y-0.5 border-l-2 border-border pl-3">
                 {group.events.map((event, j) => (
-                  <Event key={group.start + j} event={event} />
+                  <Event key={group.start + j} event={event} latestPlan={group.start + j === lastPlan} />
                 ))}
               </div>
             ) : (
