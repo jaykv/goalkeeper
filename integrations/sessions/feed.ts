@@ -14,13 +14,15 @@ export interface Feed {
   queued?: Queued[];
   /** What its person and agent keep together, as it stands this moment. */
   state?: Record<string, unknown>;
+  /** What the agent drew while you watched, by id: an activity of the protocol other than its plan. */
+  drawn: Record<string, { type: string; content: Record<string, unknown> }>;
   /** What it is stopped for until a person answers. */
   paused: string[];
   /** The stream skipped something it should have sent: read the session again. */
   lost?: boolean;
 }
 
-export const emptyFeed = (events: SessionEvent[]): Feed => ({ events, live: [], session: {}, paused: [] });
+export const emptyFeed = (events: SessionEvent[]): Feed => ({ events, live: [], session: {}, drawn: {}, paused: [] });
 
 /** What an event carries for goalkeeper's own pages. */
 type Marked = { metadata?: { goalkeeper?: { index: number; event: SessionEvent } } };
@@ -61,6 +63,17 @@ export function read(feed: Feed, raw: AGUIEvent): Feed {
     case 'STATE_DELTA': {
       try {
         return { ...feed, state: applyPatch(structuredClone(feed.state ?? {}), event.delta).newDocument };
+      } catch {
+        return { ...feed, lost: true };
+      }
+    }
+    case 'ACTIVITY_SNAPSHOT':
+      return event.activityType === 'PLAN' ? feed : { ...feed, drawn: { ...feed.drawn, [event.messageId]: { type: event.activityType, content: event.content } } };
+    case 'ACTIVITY_DELTA': {
+      const was = feed.drawn[event.messageId];
+      if (!was) return feed;
+      try {
+        return { ...feed, drawn: { ...feed.drawn, [event.messageId]: { ...was, content: applyPatch(structuredClone(was.content), event.patch).newDocument } } };
       } catch {
         return { ...feed, lost: true };
       }

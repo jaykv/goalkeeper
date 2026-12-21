@@ -2,6 +2,7 @@
  * What `vet` drives: the real server and integrations with a scripted agent in place of a model,
  * a seeded repository and Bot, and the Vite dev server in front. Nothing here ships.
  */
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer as createHttp } from 'node:http';
 import { join, resolve } from 'node:path';
@@ -9,6 +10,7 @@ import { serve } from '@hono/node-server';
 import { createServer } from 'vite';
 import { createApp } from '../../packages/server/src/app.ts';
 import type { Universes } from '../../packages/server/src/universes.ts';
+import { aguiAgent, toolCall } from '../agui-agent.ts';
 import { gitRepo, product, until, useTool } from '../helpers.ts';
 
 // What the "add a provider" flow connects to.
@@ -243,6 +245,48 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
     await useTool(tools.draft, 'draft_write', { key: 'Release notes', value });
     emit({ type: 'step', id: 'd1', verb: 'Drafted', target: 'Release notes', output: 'Written. The person sees it.' });
     emit({ type: 'text', text: 'The first version is in the draft. Change anything you like and tell me when to go on.' });
+  } else if (prompt.startsWith('Plan the launch with me') && tools.ui) {
+    // Draws a form a component at a time; what the person sends back comes as the next message.
+    const args = {
+      surfaceId: 'launch-plan',
+      components: [
+        { id: 'root', component: 'Tabs', tabs: [{ title: 'Plan', child: 'plan' }, { title: 'Last launch', child: 'last' }] },
+        { id: 'plan', component: 'Column', children: ['title', 'name', 'when', 'who', 'share', 'tell', 'line', 'items', 'row'] },
+        { id: 'title', component: 'Text', variant: 'h3', text: 'When do we launch?' },
+        { id: 'name', component: 'TextField', label: 'Name of the release', value: { path: '/plan/name' }, checks: [{ condition: { call: 'required', args: { value: { path: '/plan/name' } } }, message: 'Give it a name' }] },
+        { id: 'when', component: 'DateTimeInput', label: 'Day', value: { path: '/plan/day' }, enableDate: true },
+        { id: 'who', component: 'ChoicePicker', label: 'First to get it', value: { path: '/plan/who' }, options: [{ label: 'Us', value: 'team' }, { label: 'Early users', value: 'early' }, { label: 'Everyone', value: 'all' }] },
+        { id: 'share', component: 'Slider', label: 'Share of users, in percent', value: { path: '/plan/share' }, min: 0, max: 100 },
+        { id: 'tell', component: 'CheckBox', label: 'Write to customers', value: { path: '/plan/tell' } },
+        { id: 'line', component: 'Divider' },
+        { id: 'items', component: 'List', children: { componentId: 'item', path: '/ready' } },
+        { id: 'item', component: 'Row', children: ['mark', 'what'] },
+        { id: 'mark', component: 'Icon', name: 'check' },
+        { id: 'what', component: 'Text', text: { path: 'what' } },
+        { id: 'row', component: 'Row', justify: 'end', children: ['later', 'go'] },
+        { id: 'later', component: 'Button', variant: 'borderless', child: 'later-text', action: { event: { name: 'not_yet' } } },
+        { id: 'later-text', component: 'Text', text: 'Not yet' },
+        { id: 'go', component: 'Button', variant: 'primary', child: 'go-text', checks: [{ condition: { call: 'required', args: { value: { path: '/plan/name' } } }, message: 'Give it a name first' }], action: { event: { name: 'schedule_launch', context: { name: { path: '/plan/name' }, day: { path: '/plan/day' }, who: { path: '/plan/who' }, share: { path: '/plan/share' } } } } },
+        { id: 'go-text', component: 'Text', text: 'Schedule it' },
+        { id: 'last', component: 'Row', children: ['stat', 'bars'] },
+        { id: 'stat', component: 'Stat', label: 'Errors in the first hour', value: '3', tone: 'good' },
+        { id: 'bars', component: 'Bars', title: 'Sign-ups a day', items: [{ label: 'Before', value: 120 }, { label: 'After', value: 190 }] },
+      ],
+      data: { plan: { name: '', day: '2027-01-12', who: ['early'], share: 20, tell: true }, ready: [{ what: 'Tests pass' }, { what: 'Rollback tried' }] },
+    };
+    emit({ type: 'call', id: 'a2', tool: 'mcp__ui__render_a2ui' });
+    for (const piece of JSON.stringify(args).match(/[^}]*\}*,?/g)!) {
+      emit({ type: 'call-args', id: 'a2', text: piece });
+      await new Promise(r => setTimeout(r, 50));
+    }
+    emit({ type: 'call-ready', id: 'a2', input: args });
+    const drawn = await useTool(tools.ui, 'render_a2ui', args);
+    emit({ type: 'step', id: 'a2', verb: 'Drew', target: 'launch plan', output: drawn.text });
+    emit({ type: 'text', text: 'Fill this in and I will schedule it.' });
+  } else if (prompt.startsWith('A2UI user action:')) {
+    const { context } = JSON.parse(prompt.slice(prompt.indexOf('\n'))) as { context: { name?: string; day?: string } };
+    if (tools.ui && context.name) await useTool(tools.ui, 'render_a2ui', { surfaceId: 'launch-plan', components: [{ id: 'root', component: 'Card', child: 'done' }, { id: 'done', component: 'Text', text: `**${context.name}** goes out on ${context.day}.` }] });
+    emit({ type: 'text', text: context.name ? 'Scheduled.' : 'Fine, not yet.' });
   } else if (prompt.startsWith('Try the')) {
     // Two ways side by side; the bigger score wins.
     writeFileSync(join(session.workdir, 'score'), prompt.includes('bold') ? '7\n' : '4\n');
@@ -282,7 +326,7 @@ const { kernel, call, data } = await product(async ({ session, prompt, emit, too
     emit({ type: 'text', text: 'Added the health check. All 12 tests pass.' });
     return { inputTokens: 12_400, outputTokens: 1_800, costUsd: 0.06 };
   }
-}, { universes: true });
+}, { universes: true, remote: true });
 
 // The integrations that are off by default are on here, so their screens are checked too.
 for (const id of ['browser-use', 'issue-triggers', 'voice']) await kernel.setEnabled(id, true);
@@ -393,6 +437,32 @@ for (const wf of [ship, climb, race, watcher]) await call('POST', `/workflows/${
 await until(async () => (await call<{ status: string }[]>('GET', '/workflows/runs')).every(r => r.status !== 'running'));
 // Set up already: the getting-started card would sit on every screen. Its own screen opens the guide.
 await call('POST', '/onboarding', { dismissed: true });
+
+// An AG-UI agent somewhere else, for sessions to run on: it writes a file through goalkeeper's tools, stops to ask, then answers.
+const { url } = await aguiAgent(async (input, say) => {
+  const last = input.messages.at(-1)!;
+  const slowly = async (id: string, text: string, more: object = {}) => {
+    say({ type: 'TEXT_MESSAGE_START', messageId: id, role: 'assistant', ...more });
+    for (const delta of text.match(/\S+\s*/g)!) {
+      say({ type: 'TEXT_MESSAGE_CONTENT', messageId: id, delta, ...more });
+      await new Promise(r => setTimeout(r, 60));
+    }
+    say({ type: 'TEXT_MESSAGE_END', messageId: id, ...more });
+  };
+  if (input.resume?.length) return slowly(randomUUID(), `Packed for ${(input.resume[0]!.payload as { days?: number })?.days ?? 'a few'} days. The list is in packing.md.`);
+  if (last.role === 'tool') return say({ type: 'RUN_FINISHED', outcome: { type: 'interrupt', interrupts: [{ id: randomUUID(), reason: 'input_required', message: 'How many days are you away?', responseSchema: { type: 'object', properties: { days: { type: 'integer', title: 'Days' } }, required: ['days'] } }] } });
+  say({ type: 'REASONING_START', messageId: 'r' });
+  say({ type: 'REASONING_MESSAGE_START', messageId: 'r', role: 'reasoning' });
+  say({ type: 'REASONING_MESSAGE_CONTENT', messageId: 'r', delta: 'Oslo in January is cold: check the weather, then pack for it.' });
+  say({ type: 'REASONING_MESSAGE_END', messageId: 'r' });
+  say({ type: 'REASONING_END', messageId: 'r' });
+  await slowly(randomUUID(), 'Let me check the weather in Oslo first.');
+  say({ type: 'SUBAGENT_STARTED', subagentRunId: 's1', name: 'forecaster', description: 'Look up the forecast' });
+  await slowly(randomUUID(), 'Snow, four below.', { subagentRunId: 's1' });
+  say({ type: 'SUBAGENT_FINISHED', subagentRunId: 's1', result: 'Snow, -4°', outcome: { type: 'success' } });
+  toolCall(randomUUID(), 'write_file', { path: 'packing.md', content: '- Coat\n- Boots\n- Gloves\n' }).forEach(say);
+});
+await call('POST', '/ag-ui-agents', { name: 'Travel agent', url, files: true });
 
 const api = serve({ fetch: createApp(kernel, token).fetch, port: 0, hostname: '127.0.0.1' }, async info => {
   process.env.VITE_GOALKEEPER_DEV_TOKEN = token;

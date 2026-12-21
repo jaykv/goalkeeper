@@ -152,6 +152,8 @@ export interface ToolServer {
 export interface AgentRunner {
   id: string;
   label: string;
+  /** It is someone else's service, so it is never the usual choice while one that runs here can work. */
+  elsewhere?: boolean;
   /** Why it cannot run right now, or undefined when it can. */
   unavailable(): string | undefined;
   /** Models a session may choose from, the default first. */
@@ -324,6 +326,7 @@ export const ModelAttemptHook = defineHook<ModelAttempt, AttemptOutcome>('model.
 export const SessionsService = defineService<Sessions>('sessions');
 
 const PROGRESS: [RegExp, string, string[]][] = [
+  [/(render_a2ui|ui_show)$/, 'Drawing', ['surfaceId', 'panel']],
   [/^(write|create|write_file|mastra_workspace_write_file)$/i, 'Writing', ['file_path', 'path']],
   [/^(edit|multiedit|str_replace|edit_file|mastra_workspace_edit_file)$/i, 'Editing', ['file_path', 'path']],
   [/^(read|view|read_file|mastra_workspace_read_file)$/i, 'Reading', ['file_path', 'path']],

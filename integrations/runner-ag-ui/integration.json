@@ -1,0 +1,9 @@
+{
+  "id": "runner-ag-ui",
+  "name": "AG-UI agents",
+  "description": "Any agent that speaks AG-UI (docs.ag-ui.com) can run a session: LangGraph, CrewAI, Mastra, Pydantic AI, your own. Its replies, reasoning, tool calls, questions, state and panels show like any other agent's, and you decide whether it may use the session's files.",
+  "extra": true,
+  "category": "Agents and models",
+  "requires": ["store", "sessions", "repos", "questions"],
+  "optional": ["shared-state", "generative-ui"]
+}

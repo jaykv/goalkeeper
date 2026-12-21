@@ -64,6 +64,24 @@ function Folded({ text }: { text: string }) {
   );
 }
 
+/** A press in something the agent drew, which reaches it as AG-UI words it: said here as what you did. */
+function Pressed({ text }: { text: string }) {
+  if (!text.startsWith('A2UI user action:')) return <Folded text={text} />;
+  let action: { name?: string; context?: Record<string, unknown> };
+  try {
+    action = JSON.parse(text.slice(text.indexOf('\n')));
+  } catch {
+    return <Folded text={text} />;
+  }
+  const sent = Object.entries(action.context ?? {});
+  return (
+    <>
+      <span className="text-muted-foreground">Pressed</span> {String(action.name).replace(/[-_]/g, ' ')}
+      {sent.length > 0 && <Folded text={`\n${sent.map(([k, v]) => `${k.replace(/[-_]/g, ' ')}: ${Array.isArray(v) && v.every(x => typeof x === 'string') ? v.join(', ') : typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n')}`} />}
+    </>
+  );
+}
+
 /** Copies a reply as written (its Markdown), shown under the pointer so the chat stays quiet. */
 function CopyText({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -200,7 +218,7 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
           </AskFirst>
         )}
         <div className="whitespace-pre-wrap rounded-2xl bg-muted px-4 py-2.5 text-sm" data-testid="user-message">
-          <Folded text={event.text} />
+          <Pressed text={event.text} />
         </div>
       </div>
     );
@@ -209,7 +227,7 @@ export function Event({ event, onRestore, onEdit, onRetry, latestPlan, inside }:
   if (event.type === 'text') {
     const { said, plan } = splitPlan(event.text);
     return (
-      <div className="group relative space-y-1 text-sm">
+      <div className="group relative space-y-1 pr-16 text-sm">
         {said && <Markdown>{said}</Markdown>}
         {plan && <PlanNote plan={plan} />}
         {said && <CopyText text={said} />}

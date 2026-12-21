@@ -38,9 +38,10 @@ export function extrasOn(data: string, integrations: LoadedIntegration[]) {
 
 /**
  * `extras: false` starts with only what a new setup has on; by default every extra is on too, so a test
- * can reach any integration without turning it on first.
+ * can reach any integration without turning it on first. `remote` keeps the AG-UI runner, which has no
+ * agent of its own: it can only reach the address a test gives it.
  */
-export async function product(script: (request: RunRequest) => void | Usage | Promise<void | Usage>, { roots = [] as string[], universes = false, data = tmp(), extras = true } = {}) {
+export async function product(script: (request: RunRequest) => void | Usage | Promise<void | Usage>, { roots = [] as string[], universes = false, data = tmp(), extras = true, remote = false } = {}) {
   const runner: AgentRunner = {
     id: 'scripted',
     label: 'Scripted',
@@ -58,7 +59,7 @@ export async function product(script: (request: RunRequest) => void | Usage | Pr
     setup: ctx => ctx.use(SessionsService).registerRunner(runner),
   };
   // No real runners: a test, or a flow clicking the default agent, must never start a paid model.
-  const integrations = (await discoverIntegrations([join(root, 'integrations'), ...roots])).filter(i => !i.manifest.id.startsWith('runner-'));
+  const integrations = (await discoverIntegrations([join(root, 'integrations'), ...roots])).filter(i => !i.manifest.id.startsWith('runner-') || (remote && i.manifest.id === 'runner-ag-ui'));
   if (extras) extrasOn(data, integrations);
   // With `universes`, the server's real front: several setups to switch between.
   const kernel = universes ? new Universes([...integrations, scripted], data) : new Kernel([...integrations, scripted], data);

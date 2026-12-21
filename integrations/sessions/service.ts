@@ -21,6 +21,8 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   const sessions = store.collection<Session>('sessions');
   const logs = store.collection<{ id: string; events: SessionEvent[] }>('session-events');
   const runners = new Map<string, AgentRunner>();
+  /** One that works elsewhere comes after those that work here, so nobody is handed to it unless they pick it. */
+  const listed = () => [...runners.values()].sort((a, b) => Number(!!a.elsewhere) - Number(!!b.elsewhere));
   const modes = new Map<string, SessionMode>([['normal', { id: 'normal', label: 'Normal', readOnly: false, instructions: '' }]]);
   const contexts: { provide: (session: Session) => string; label: string }[] = [];
   const envs: ((session: Session) => Record<string, string>)[] = [];
@@ -378,7 +380,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
   }
 
   const runnerFor = (wanted?: string) => {
-    const runner = wanted ? runners.get(wanted) : [...runners.values()].find(r => !r.unavailable());
+    const runner = wanted ? runners.get(wanted) : listed().find(r => !r.unavailable());
     if (!runner) throw new HttpError(409, wanted ? `No runner "${wanted}"` : 'No agent runner is available. Check Settings → Integrations.');
     const reason = runner.unavailable();
     if (reason) throw new HttpError(409, `${runner.label}: ${reason}`);
@@ -452,7 +454,7 @@ export function createSessions(store: Store, repos: Repos, hooks: Hooks): Sessio
     rename: (id, title) => sessions.put({ ...get(id), title: title.trim().slice(0, 120) || get(id).title }),
     settled: async id => turns.get(id) ?? get(id),
     registerRunner: runner => void runners.set(runner.id, runner),
-    runners: () => [...runners.values()],
+    runners: listed,
     registerMode: mode => void modes.set(mode.id, mode),
     modes: () => [...modes.values()],
     addContext: (provide, label = 'Other') => void contexts.push({ provide, label }),

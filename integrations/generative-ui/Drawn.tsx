@@ -239,6 +239,9 @@ const drawn: Drawn = {
   Log: ({ props }) => <Log {...(props as any)} />,
 };
 
+/** One of the figures on its own, for a surface described in A2UI. */
+export const Figure = ({ name, props }: { name: string; props: Record<string, unknown> }) => drawn[name]!({ props });
+
 const { registry } = defineRegistry(catalog, { components: drawn as any });
 
 /** A spec, drawn. Reply buttons in it call `send`; on a Bot's page, `botId` is what Wake, Form and Log act on. */

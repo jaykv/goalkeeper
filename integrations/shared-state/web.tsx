@@ -2,6 +2,7 @@
 import { AskFirst, Button, Empty, field, Markdown, Problem, Toggle } from '@goalkeeper/sdk/ui';
 import type { Session } from '@goalkeeper/sdk';
 import { defineWebIntegration, useApi, useSend } from '@goalkeeper/sdk/web';
+import { useQueryClient } from '@tanstack/react-query';
 import { FilePenLine, PenLine, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -11,6 +12,19 @@ type State = Record<string, unknown>;
 type Change = { op: 'add' | 'remove'; path: string; value?: unknown }[];
 const at = (key: string) => `/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`;
 const isText = (value: unknown): value is string => typeof value === 'string';
+
+/** The draft as the chat's stream has it, and as last read once that ends: the stream's last word stands until the next reading. */
+function useDraft(sessionId: string, interval: number) {
+  const path = `/shared-state/${sessionId}`;
+  const kept = useApi<State>(path, { interval });
+  const live = useLive(sessionId);
+  const client = useQueryClient();
+  const streamed = live?.state;
+  useEffect(() => {
+    if (streamed) client.setQueryData([path], streamed);
+  }, [client, path, streamed]);
+  return { live, state: (streamed as State | undefined) ?? kept.data };
+}
 
 /** What the agent is writing right now, by name: its words so far are shown, and yours wait. */
 const beingWritten = (live: ReturnType<typeof useLive>) =>
@@ -84,11 +98,9 @@ function Structured({ name, value, save }: { name: string; value: unknown; save:
 }
 
 function Draft({ session }: { session: Session }) {
-  const kept = useApi<State>(`/shared-state/${session.id}`, { interval: 2000 });
-  const live = useLive(session.id);
+  const { live, state } = useDraft(session.id, 2000);
   const send = useSend<Change>(patch => [`/shared-state/${session.id}`, 'POST', { patch }]);
   const [name, setName] = useState('');
-  const state = live?.state ?? kept.data;
   const writing = beingWritten(live);
   if (!state) return <Empty>Loading…</Empty>;
   const set = (key: string, value: unknown) => send.mutate([{ op: 'add', path: at(key), value }]);
@@ -141,9 +153,8 @@ function Draft({ session }: { session: Session }) {
 
 /** In the chat: that there is something you are writing together, one press from it. */
 function InChat({ sessionId }: { sessionId: string }) {
-  const kept = useApi<State>(`/shared-state/${sessionId}`, { interval: 3000 });
-  const live = useLive(sessionId);
-  const names = Object.keys(live?.state ?? kept.data ?? {});
+  const { live, state } = useDraft(sessionId, 3000);
+  const names = Object.keys(state ?? {});
   if (!names.length) return null;
   const busy = beingWritten(live).size > 0;
   return (

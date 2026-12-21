@@ -196,6 +196,7 @@ const setup: ServerSetup = ctx => {
 
   const runner: AgentRunner = {
     id: 'standard-agents',
+    elsewhere: true,
     label: 'Standard Agents (works away from your repository)',
     models: () => agents,
     unavailable: () => problem,

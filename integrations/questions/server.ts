@@ -4,7 +4,7 @@ import type { Session } from '@goalkeeper/sdk';
 import { HttpError, type ServerSetup } from '@goalkeeper/sdk/server';
 import { InboxService, ResolveHook } from '../needs-you/api.ts';
 import { fileToolServer, SessionsService, type ToolServer } from '../sessions/api.ts';
-import { fitting, schemaOf, type Answers, type Field, type Question } from './api.ts';
+import { fitting, QuestionsService, schemaOf, type Answers, type Field, type Question } from './api.ts';
 
 const GIVE_UP_MS = 25 * 60_000;
 const TO_NEEDS_YOU_MS = 60_000;
@@ -56,15 +56,14 @@ const setup: ServerSetup = ctx => {
   const inbox = ctx.optional(InboxService);
   const open = new Map<string, { question: Question; settle: (answers: Answers | undefined) => void; card?: string }>();
 
-  async function ask(session: Session, args: unknown): Promise<string> {
-    const { title, fields } = formOf(args);
+  async function ask(session: Session, title: string, fields: Field[], callId?: string): Promise<Answers | undefined> {
     const question: Question = { id: randomUUID(), sessionId: session.id, title, fields, at: Date.now() };
-    const answers = await new Promise<Answers | undefined>(resolve => {
+    return new Promise<Answers | undefined>(resolve => {
       const over = sessions.pause(session.id, {
         id: question.id,
         reason: 'input_required',
         message: title,
-        callId: sessions.live(session.id).findLast(i => i.kind === 'call' && i.tool.includes('ask_question'))?.id,
+        callId: callId,
         schema: schemaOf(fields),
         metadata: { fields },
         answer: payload => settle(payload === undefined ? undefined : fitting(fields, payload)),
@@ -100,13 +99,23 @@ const setup: ServerSetup = ctx => {
       };
       open.set(question.id, { question, settle });
     });
+  }
+  async function answer(session: Session, args: unknown): Promise<string> {
+    const { title, fields } = formOf(args);
+    const answers = await ask(session, title, fields, sessions.live(session.id).findLast(i => i.kind === 'call' && i.tool.includes('ask_question'))?.id);
     return answers ? `The person answered.\n${said(fields, answers)}` : 'The person did not answer. Use your best judgment, choose what is easy to undo, and say what you assumed.';
   }
 
   // Only where a person is there to answer: a Bot asks through its decisions, a workflow through its steps.
   const attended = (s: Session) => !s.hidden && !s.botId && !!sessions.events(s.id).find(e => e.type === 'user')?.person;
+  ctx.provide(QuestionsService, {
+    ask: async (sessionId, title, fields, callId) => {
+      const session = sessions.get(sessionId);
+      return attended(session) && fields.length ? ask(session, title.slice(0, 300), fields, callId) : undefined;
+    },
+  });
   sessions.addTools((session): Record<string, ToolServer> =>
-    attended(session) ? { questions: { harmless: true, ...fileToolServer(join(ctx.dataDir, 'questions', session.id), { tools: TOOLS, call: (_, args) => ask(session, args), maxCalls: 20, waitMs: GIVE_UP_MS + 30_000 }) } } : {},
+    attended(session) ? { questions: { harmless: true, ...fileToolServer(join(ctx.dataDir, 'questions', session.id), { tools: TOOLS, call: (_, args) => answer(session, args), maxCalls: 20, waitMs: GIVE_UP_MS + 30_000 }) } } : {},
   );
 
   ctx.after(ResolveHook, decision => {

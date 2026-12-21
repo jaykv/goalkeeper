@@ -1,3 +1,5 @@
+import { defineService } from '@goalkeeper/sdk/server';
+
 /** A question an agent stopped to ask: a short form, answered in the chat. */
 export interface Field {
   id: string;
@@ -13,6 +15,28 @@ export interface Question {
   at: number;
 }
 export type Answers = Record<string, string | number | boolean | string[]>;
+
+interface Questions {
+  /** Asks the person of a session and waits. Undefined when nobody answers, or nobody is there to. */
+  ask(sessionId: string, title: string, fields: Field[], callId?: string): Promise<Answers | undefined>;
+}
+export const QuestionsService = defineService<Questions>('questions');
+
+/** A form for a JSON Schema of an answer, for an agent that asks that way. Parts a person cannot type are left out. */
+export function fieldsOf(schema: unknown): Field[] {
+  const { properties, required } = (schema ?? {}) as { properties?: Record<string, any>; required?: string[] };
+  const fields = Object.entries(properties ?? {}).flatMap(([id, p]): Field[] => {
+    const label = String(p?.title ?? p?.description ?? id.replace(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase())).slice(0, 300);
+    const listed: unknown[] | undefined = p?.enum ?? p?.oneOf?.map((o: { const?: unknown }) => o.const) ?? p?.examples;
+    if (p?.type === 'boolean') return [{ id, label, kind: 'yes-no' }];
+    if (p?.type === 'number' || p?.type === 'integer') return [{ id, label, kind: 'number' }];
+    if (p?.type === 'array' && p.items?.enum) return [{ id, label, kind: 'choices', options: p.items.enum.map(String) }];
+    if (p?.type === 'object' || p?.type === 'array') return [];
+    return [listed?.length ? { id, label, kind: 'choice', options: listed.map(String) } : { id, label, kind: 'text' }];
+  });
+  const needed = fields.filter(f => required?.includes(f.id));
+  return (needed.length ? needed : fields).slice(0, 8);
+}
 
 /** The form as JSON Schema, which is how AG-UI tells another app what answer fits. */
 export const schemaOf = (fields: Field[]) => ({
