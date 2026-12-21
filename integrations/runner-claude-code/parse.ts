@@ -14,6 +14,7 @@ const VERBS: Record<string, [string, string]> = {
 export function createParser(workdir: string, emit: (event: RunnerEvent) => void) {
   const pending = new Map<string, { verb: string; target: string }>();
   const state: { resumeId?: string; error?: string; done?: boolean; usage?: Usage } = {};
+  let thinking = false;
   const line = (raw: string) => {
     let message: any;
     try {
@@ -33,7 +34,9 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
     }
     if (message.type === 'result' && message.is_error) state.error = message.result || message.subtype;
     const delta = message.type === 'stream_event' && !message.parent_tool_use_id ? message.event?.delta : undefined;
-    if (delta?.type === 'text_delta') emit({ type: 'delta', text: delta.text });
+    if (delta?.type === 'text_delta') (thinking = false), emit({ type: 'delta', text: delta.text });
+    // Said once as it starts reasoning, so the wait reads as thinking rather than nothing.
+    if (delta?.type === 'thinking_delta' && !thinking) (thinking = true), emit({ type: 'progress', label: 'Thinking' });
     const content = message.message?.content;
     if (!Array.isArray(content)) return;
     for (const block of content) {
@@ -44,6 +47,7 @@ export function createParser(workdir: string, emit: (event: RunnerEvent) => void
         emit({ type: 'text', text: block.text });
       }
       if (message.type === 'assistant' && block.type === 'tool_use') {
+        thinking = false;
         const [verb, key] = VERBS[block.name] ?? [block.name, 'description'];
         pending.set(block.id, { verb, target: String(block.input?.[key] ?? '').replace(`${workdir}/`, '') });
         // Said once the call is whole and before it runs; its result follows as a step.

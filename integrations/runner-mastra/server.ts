@@ -79,7 +79,10 @@ export async function runMastra(request: RunRequest, model: any, hidden?: Hidden
       text = '';
     };
     for await (const chunk of stream.fullStream) {
-      if (chunk.type === 'reasoning-delta') thinking += chunk.payload.text;
+      if (chunk.type === 'reasoning-delta') {
+        if (!thinking) emit({ type: 'progress', label: 'Thinking' });
+        thinking += chunk.payload.text;
+      }
       if (chunk.type === 'text-delta') {
         think();
         text += chunk.payload.text;

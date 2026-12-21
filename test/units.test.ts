@@ -42,13 +42,18 @@ describe('a Bot plan', () => {
 describe('Claude Code output', () => {
   it('becomes text and steps', () => {
     const events: any[] = [];
-    const parser = createParser('/w', e => e.type !== 'progress' && events.push(e));
+    const said: string[] = [];
+    const parser = createParser('/w', e => (e.type === 'progress' ? said.push(e.label) : events.push(e)));
     parser.line('{"type":"system","subtype":"init","session_id":"abc"}');
     parser.line('{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"Read","input":{"file_path":"/w/a.ts"}}]}}');
     parser.line('{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"1","content":"body"}]}}');
     parser.line('{"type":"assistant","message":{"content":[{"type":"thinking","thinking":" It reads fine. "},{"type":"thinking","thinking":""},{"type":"text","text":"Done"}]}}');
+    parser.line('{"type":"stream_event","event":{"delta":{"type":"thinking_delta","thinking":"a"}}}');
+    parser.line('{"type":"stream_event","event":{"delta":{"type":"thinking_delta","thinking":"b"}}}');
     parser.line('not json');
     expect(parser.state.resumeId).toBe('abc');
+    // Reasoning as it streams is said once, not once a piece.
+    expect(said.filter(l => l === 'Thinking')).toHaveLength(1);
     expect(events).toEqual([{ type: 'step', verb: 'Read', target: 'a.ts', output: 'body' }, { type: 'thought', text: 'It reads fine.' }, { type: 'text', text: 'Done' }]);
   });
 });
